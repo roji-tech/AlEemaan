@@ -830,3 +830,7 @@
 ## TASK-0136: Delete an empty arm (requested 2026-11-27)
 
 [Task file](0136-delete-empty-arm.md). The arm's Edit dialog has Delete while it has no pupils; `DELETE /arms/[id]` refuses an arm anything is connected to and says what. No migration.
+
+## TASK-0137: The school's Arabic report sheets (requested 2026-12-02)
+
+[Task file](0137-arabic-report-sheets.md). One bilingual drawing, three school-wide templates (Primary, Junior secondary, Senior secondary) under superadmin. ONE data-only migration.

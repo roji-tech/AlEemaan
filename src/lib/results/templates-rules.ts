@@ -5,7 +5,18 @@ export const TEMPLATE_NAME_MAX = 60;
 export const TEMPLATE_DESCRIPTION_MAX = 200;
 /// The look of a printed card, by code. DEFAULT and LEGACY are the branch layouts that always existed; PRESCHOOL, BASIC, JUNIOR and SENIOR are the school's four printed report cards (task 0116):
 /// the card draws that card's sections (trait groups, the grade legend, the term's dates) from its template's data.
-export const LAYOUT_CODES = ["DEFAULT", "LEGACY", "PRESCHOOL", "BASIC", "JUNIOR", "SENIOR"] as const;
+/// ARABIC_PRIMARY, ARABIC_JUNIOR and ARABIC_SENIOR are the three printed Arabic report sheets (task 0137): one drawing, the level differs (lib/results/arabic-sheet.ts).
+export const LAYOUT_CODES = [
+  "DEFAULT",
+  "LEGACY",
+  "PRESCHOOL",
+  "BASIC",
+  "JUNIOR",
+  "SENIOR",
+  "ARABIC_PRIMARY",
+  "ARABIC_JUNIOR",
+  "ARABIC_SENIOR",
+] as const;
 export type LayoutCode = (typeof LAYOUT_CODES)[number];
 /// `classArm` (the arm after the class, like the A of "SSS 1 A") and `verifyLinks` (the "Verify these results" block) are shown only when true: a layout or template that says nothing about them hides
 /// them, so every card made before they existed prints without them (task 0121).
