@@ -55,6 +55,10 @@ test("the primary sheet: bilingual, read right to left, with the paper's rows, a
   const template = await db.resultTemplate.create({ data: { branchId: branch.id, name: "Arabic primary", layoutCode: "ARABIC_PRIMARY" } });
   await db.resultTemplateClass.create({ data: { branchId: branch.id, templateId: template.id, classGroupId: w.group.id } });
 
+  // Task 0138: the school's own Arabic names, printed on their lines.
+  await db.studentRecord.update({ where: { id: w.student.id }, data: { arabicText: "أمينة يوسف" } });
+  await db.classGroup.update({ where: { id: w.group.id }, data: { arabicText: "الأول الابتدائي" } });
+  await db.academicSession.update({ where: { id: w.session.id }, data: { arabicText: "١٤٤٧ - ١٤٤٨" } });
   const by = (await db.user.findFirstOrThrow()).id;
   for (const [i, name] of SUBJECTS.entries()) {
     const subject = await db.subject.create({ data: { branchId: branch.id, name } });
@@ -100,6 +104,7 @@ test("the primary sheet: bilingual, read right to left, with the paper's rows, a
   await expect(card.getByText("Primary school level")).toBeVisible();
   await expect(card.getByText("المرحلة الابتدائية")).toBeVisible();
   await expect(card.getByText(w.student.admissionNo)).toBeVisible();
+  for (const written of ["أمينة يوسف", "الأول الابتدائي", "١٤٤٧ - ١٤٤٨"]) await expect(card.getByText(written)).toBeVisible();
 
   const table = card.getByRole("table", { name: "Subjects, marks and grades" });
   await expect(table).toHaveAttribute("dir", "rtl");

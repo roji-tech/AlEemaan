@@ -4,6 +4,8 @@
 // The same English word is printed differently by level ("Theology" is التوحيد on primary and junior, العقيدة on senior; "Reading" is القراءة on primary, المطالعة on junior), so each level has
 // its own list. The paper's slips are not copied (the junior sheet swaps the Arabic of "Grand total" and "Percentage").
 
+import { armLabel } from "@/lib/academics/class-label";
+
 export const ARABIC_LAYOUTS = ["ARABIC_PRIMARY", "ARABIC_JUNIOR", "ARABIC_SENIOR"] as const;
 export type ArabicLayout = (typeof ARABIC_LAYOUTS)[number];
 export const isArabicSheet = (code: string | undefined | null): code is ArabicLayout =>
@@ -105,18 +107,37 @@ export function arabicKey(name: string): string {
 
 const HAS_ARABIC = /[\u0600-\u06ff]/;
 
-/// The two names to print for a subject on a level's sheet. The school's own name is kept on its side; the other side is the paper's, or empty when the sheet does not have the subject.
-export function sheetNames(layout: ArabicLayout, name: string): { english: string; arabic: string } {
+/// The paper's own entry for a subject of this English name on a level, if it has one.
+function paperEntry(layout: ArabicLayout, name: string): Entry | undefined {
   const list = SHEET_SUBJECTS[layout];
+  const key = englishKey(name);
+  // The sheet's own wording first, so "Dictation" on the junior sheet does not take another subject's alias.
+  return list.find(([en]) => englishKey(en) === key) ?? list.find(([, , ...others]) => others.some((o) => englishKey(o) === key));
+}
+
+/// The Arabic of the sheet's classes: the class's, then the arm's (its Arabic name, else its own) when the card shows arms. "" when the class has no Arabic name.
+export function classArabic(cls: { arabicText?: string | null; armArabicText?: string | null; arm: string }, withArm: boolean): string {
+  if (!cls.arabicText) return "";
+  return [cls.arabicText, withArm ? (cls.armArabicText ?? armLabel(cls.arm)) : ""].filter((part) => part !== "").join(" ");
+}
+
+/// The two names to print for a subject on a level's sheet. The school's own name is kept on its side; the other side is what the school stored for the subject (task 0138), else the paper's,
+/// or empty when there is neither. Where the stored text is one of the paper's wordings for that subject on ANY level, this level's own wording is printed (Theology, Reading and Literature
+/// are worded differently by level, and one stored value covers all of a school's levels).
+export function sheetNames(layout: ArabicLayout, name: string, stored?: string | null): { english: string; arabic: string } {
   const own = name.trim();
+  const written = stored?.trim() ?? "";
   if (HAS_ARABIC.test(own)) {
     const key = arabicKey(own);
-    return { english: list.find(([, ar]) => arabicKey(ar) === key)?.[0] ?? "", arabic: own };
+    return { english: SHEET_SUBJECTS[layout].find(([, ar]) => arabicKey(ar) === key)?.[0] ?? "", arabic: written || own };
   }
-  const key = englishKey(own);
-  // The sheet's own wording first, so "Dictation" on the junior sheet does not take another subject's alias.
-  const hit = list.find(([en]) => englishKey(en) === key) ?? list.find(([, , ...others]) => others.some((o) => englishKey(o) === key));
-  return { english: own, arabic: hit?.[1] ?? "" };
+  const paper = paperEntry(layout, own)?.[1] ?? "";
+  if (!written) return { english: own, arabic: paper };
+  const isPapers = ARABIC_LAYOUTS.some((level) => {
+    const word = paperEntry(level, own)?.[1];
+    return word !== undefined && arabicKey(word) === arabicKey(written);
+  });
+  return { english: own, arabic: isPapers && paper ? paper : written };
 }
 
 /// The scale band an average falls in: the highest band whose lower bound it reaches.

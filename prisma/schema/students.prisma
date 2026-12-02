@@ -24,6 +24,8 @@ model StudentRecord {
   firstName     String
   middleName    String?
   lastName      String
+  /// The Arabic form of the name (task 0138), optional; written as it should print.
+  arabicText    String?
   gender        Gender
   /// Not required (the maintainer, 2026-11-18: only the first name, the last name and the gender are).
   dateOfBirth   DateTime?     @db.Date

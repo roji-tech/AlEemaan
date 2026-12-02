@@ -1,5 +1,6 @@
 "use client";
 
+import { ArabicText } from "@/components/ui/ArabicText";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
@@ -14,6 +15,7 @@ export type StaffDetail = StaffLike & {
   title: string | null;
   firstName: string;
   lastName: string;
+  arabicText?: string | null;
   /// A short display role label (e.g. "Head of Science", "Form Tutor"). Optional.
   role: string | null;
   phone: string | null;
@@ -95,6 +97,7 @@ export function StaffDetailsDialog({
             <Row label="Title">{person.title ?? notGiven}</Row>
             <Row label="First name">{person.firstName}</Row>
             <Row label="Last name">{person.lastName}</Row>
+            <Row label="Arabic name">{person.arabicText ? <ArabicText value={person.arabicText} /> : notGiven}</Row>
             <Row label="Gender">{person.gender ? GENDER_TEXT[person.gender] : notGiven}</Row>
             <Row label="Kind of staff">{CATEGORY_TEXT[person.category]}</Row>
             {person.category === "NON_TEACHING" && <Row label="Job title">{person.designation ?? notGiven}</Row>}

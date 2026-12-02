@@ -36,7 +36,7 @@ export const classKind: ServerKind<ClassRow, ClassBulkCtx> = {
     const idOf = new Map(subjects.map((s) => [s.name.toLowerCase(), s.id]));
     for (const { row } of rows) {
       const group = await tx.classGroup.create({
-        data: { branchId: ctx.branchId, name: row.name, gradeLabel: row.gradeLabel ?? null },
+        data: { branchId: ctx.branchId, name: row.name, gradeLabel: row.gradeLabel ?? null, arabicText: row.arabicText ?? null },
         select: { id: true, name: true },
       });
       await tx.auditLog.create({

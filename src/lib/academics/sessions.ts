@@ -1,3 +1,4 @@
+import { arabicText } from "@/lib/arabic-text";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { SessionStatus, PeriodKind } from "@prisma/client";
@@ -12,6 +13,7 @@ export const createSessionSchema = z
   .object({
     branchId: z.string().min(1, "Branch ID is required"),
     label: z.string().trim().min(4, "Session label must be at least 4 characters").max(30),
+    arabicText: arabicText.optional(),
     startDate: z.coerce.date(),
     endDate: z.coerce.date(),
     status: z.nativeEnum(SessionStatus).optional().default(SessionStatus.PLANNED),
@@ -33,6 +35,7 @@ export const createSessionSchema = z
 export const updateSessionSchema = z
   .object({
     label: z.string().trim().min(4).max(30).optional(),
+    arabicText: arabicText.optional(),
     startDate: z.coerce.date().optional(),
     endDate: z.coerce.date().optional(),
     status: z.nativeEnum(SessionStatus).optional(),
@@ -133,6 +136,7 @@ export async function createSession(input: CreateSessionInput) {
       data: {
         branchId: data.branchId,
         label: data.label,
+        arabicText: data.arabicText ?? null,
         startDate: data.startDate,
         endDate: data.endDate,
         status: data.status,

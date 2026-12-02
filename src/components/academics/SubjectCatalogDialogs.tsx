@@ -7,6 +7,7 @@ import { CheckboxField } from "@/components/ui/CheckboxField";
 import { Dialog } from "@/components/ui/Dialog";
 import { SelectField } from "@/components/ui/SelectField";
 import { TextField } from "@/components/ui/TextField";
+import { ArabicTextField } from "@/components/ui/ArabicTextField";
 import { Pill } from "@/components/academics/StaffDetails";
 import { getJson, sendJson } from "@/components/auth/postJson";
 import { say } from "@/components/academics/common";
@@ -19,6 +20,7 @@ export type CatalogEntry = {
   id: string;
   name: string;
   code: string | null;
+  arabicText?: string | null;
   tags: string[];
   archivedAt: string | null;
   branches: { branchId: string; branchName: string; subjectId: string; live: boolean; classes: number }[];
@@ -195,6 +197,7 @@ export function CatalogEntryDialog({
 }) {
   const [name, setName] = useState(entry?.name ?? "");
   const [code, setCode] = useState(entry?.code ?? "");
+  const [arabicName, setArabicName] = useState(entry?.arabicText ?? "");
   const [tags, setTags] = useState((entry?.tags ?? []).join(", "));
   const [everywhere, setEverywhere] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -208,6 +211,7 @@ export function CatalogEntryDialog({
     const body = {
       name,
       code: code.trim() === "" ? null : code,
+      arabicText: arabicName,
       tags: tags
         .split(/[,;]/)
         .map((t) => t.trim())
@@ -232,6 +236,12 @@ export function CatalogEntryDialog({
     <Dialog open={open} onClose={onClose} title={entry ? `Edit ${entry.name}` : "New catalogue subject"}>
       <form onSubmit={submit} noValidate className="mt-4 space-y-4">
         <TextField label="Subject name" value={name} onChange={(e) => setName(e.target.value)} maxLength={60} disabled={pending} required />
+        <ArabicTextField
+          value={arabicName}
+          onChange={setArabicName}
+          disabled={pending}
+          hint="Optional. Printed on the Arabic report sheet; a branch subject without its own uses this one."
+        />
         <TextField
           label="Code"
           value={code}

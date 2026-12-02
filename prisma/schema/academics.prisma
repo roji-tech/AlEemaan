@@ -13,12 +13,14 @@ enum PeriodKind {
 
 /// An academic year/session scoped to a branch (English branches run 3 terms, Arabic branches run 2 terms).
 model AcademicSession {
-  id        String        @id @default(cuid())
-  branchId  String
-  label     String // e.g. "2026/2027"
-  startDate DateTime      @db.Date
-  endDate   DateTime      @db.Date
-  status    SessionStatus @default(PLANNED)
+  id         String        @id @default(cuid())
+  branchId   String
+  label      String // e.g. "2026/2027"
+  /// The Arabic form of the name (task 0138), optional; written as it should print.
+  arabicText String?
+  startDate  DateTime      @db.Date
+  endDate    DateTime      @db.Date
+  status     SessionStatus @default(PLANNED)
 
   archivedAt  DateTime?
   closeAt     DateTime?
@@ -101,6 +103,8 @@ model ClassGroup {
   id         String    @id @default(cuid())
   branchId   String
   name       String
+  /// The Arabic form of the name (task 0138), optional; written as it should print.
+  arabicText String?
   sortOrder  Int       @default(0)
   /// An optional second name for the class, like "Grade 7" for JSS 1 (task 0123): shown beside the class name on the report card and in the Classes list. Free text, at most 30 characters; null = none.
   gradeLabel String?
@@ -158,6 +162,8 @@ model ClassArm {
   branchId       String
   classGroupId   String
   name           String
+  /// The Arabic form of the name (task 0138), optional; written as it should print.
+  arabicText     String?
   capacity       Int?
   classTeacherId String?
   /// The arm a class gets when it is used without arms (task 0132): the pupils, marks and attendance of such a class sit in it, and the Classes tab does not show it as an arm. At most one live one per class.
@@ -187,6 +193,8 @@ model Subject {
   id           String    @id @default(cuid())
   branchId     String
   name         String
+  /// The Arabic form of the name (task 0138), optional; written as it should print.
+  arabicText   String?
   code         String?
   /// The department this subject belongs to, when the branch uses departments (task 0101 D7). At most one; null = in none. Of the same branch (the composite key below). It is NO ACTION,
   /// not SET NULL, because a composite key would null the branch too; a department is archived and never deleted, so nothing needs it.
@@ -223,6 +231,8 @@ model Subject {
 model SubjectCatalog {
   id         String    @id @default(cuid())
   name       String
+  /// The Arabic form of the name (task 0138), optional; written as it should print.
+  arabicText String?
   code       String?
   /// Labels only (Pre-school, Basic, Arabic, Core...): lower-case, trimmed, no repeats, at most 10 of 30 characters (the application normalises; a CHECK in the migration bounds the count). They
   /// give no access and change no result. A branch subject shows its entry's tags through `catalogId`. Only a superadmin edits them.
@@ -411,6 +421,8 @@ model StaffRecord {
   firstName             String
   middleName            String?
   lastName              String
+  /// The Arabic form of the name (task 0138), optional; written as it should print.
+  arabicText            String?
   gender                Gender?
   dateOfBirth           DateTime?     @db.Date
   phone                 String?

@@ -59,6 +59,7 @@ async function pupilRows(body: ExportRequest): Promise<{ values: Record<string, 
       firstName: true,
       middleName: true,
       lastName: true,
+      arabicText: true,
       gender: true,
       dateOfBirth: true,
       admissionNo: true,
@@ -108,6 +109,7 @@ async function staffRows(body: ExportRequest) {
       category: true,
       firstName: true,
       lastName: true,
+      arabicText: true,
       phone: true,
       email: true,
       title: true,
@@ -138,6 +140,7 @@ async function classRows(body: ExportRequest) {
     select: {
       name: true,
       gradeLabel: true,
+      arabicText: true,
       arms: { where: { archivedAt: null }, orderBy: { name: "asc" }, select: { name: true } },
       offerings: {
         where: { subject: { archivedAt: null } },
@@ -150,6 +153,7 @@ async function classRows(body: ExportRequest) {
     exportValues.classes({
       name: r.name,
       gradeLabel: r.gradeLabel,
+      arabicText: r.arabicText,
       arms: r.arms.map((a) => armLabel(a.name)).filter(Boolean), // not the hidden default arm of a class without arms (task 0133)
       subjects: r.offerings.map((o) => o.subject.name),
     }),
@@ -164,9 +168,11 @@ async function subjectRows(body: ExportRequest) {
     },
     orderBy: [{ name: "asc" }, { id: "asc" }],
     take: EXPORT_MAX_ROWS + 1,
-    select: { name: true, code: true, catalog: { select: { tags: true } } },
+    select: { name: true, code: true, arabicText: true, catalog: { select: { tags: true, arabicText: true } } },
   });
-  return rows.map((r) => exportValues.subjects({ name: r.name, code: r.code, tags: r.catalog?.tags }));
+  return rows.map((r) =>
+    exportValues.subjects({ name: r.name, code: r.code, arabicText: r.arabicText ?? r.catalog?.arabicText, tags: r.catalog?.tags }),
+  );
 }
 
 export const POST = withAuth(

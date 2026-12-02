@@ -1,5 +1,7 @@
 "use client";
 
+import { ArabicText } from "@/components/ui/ArabicText";
+import { ArabicTextField } from "@/components/ui/ArabicTextField";
 import { armLabel, isHiddenArm } from "@/lib/academics/class-label";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useNotice } from "@/components/ui/Toaster";
@@ -46,6 +48,7 @@ type Student = {
   firstName: string;
   middleName: string | null;
   lastName: string;
+  arabicText?: string | null;
   gender: "MALE" | "FEMALE";
   /// Not required: null when it was not given.
   dateOfBirth: string | null;
@@ -528,14 +531,11 @@ export function StudentsPanel({
                 leading={<ItemInitials text={initialsOf(s.firstName, s.lastName)} />}
                 title={`${s.firstName} ${s.middleName ? `${s.middleName} ` : ""}${s.lastName}`}
                 subtitle={
-                  s.isDraft && s.missing.length > 0 ? (
-                    <>
-                      <span className="block">{`${s.admissionNo} · ${s.gender === "MALE" ? "Male" : "Female"}`}</span>
-                      <span className="block">Missing: {s.missing.join(", ")}</span>
-                    </>
-                  ) : (
-                    `${s.admissionNo} · ${s.gender === "MALE" ? "Male" : "Female"}`
-                  )
+                  <>
+                    <ArabicText value={s.arabicText} className="block w-fit" />
+                    <span className="block">{`${s.admissionNo} · ${s.gender === "MALE" ? "Male" : "Female"}`}</span>
+                    {s.isDraft && s.missing.length > 0 && <span className="block">Missing: {s.missing.join(", ")}</span>}
+                  </>
                 }
                 facts={facts}
                 badges={
@@ -713,6 +713,7 @@ function StudentDialog({
     firstName: item?.firstName ?? "",
     middleName: item?.middleName ?? "",
     lastName: item?.lastName ?? "",
+    arabicText: item?.arabicText ?? "",
     gender: item?.gender ?? "",
     dateOfBirth: item?.dateOfBirth ?? "",
     admissionNo: item && !/^\d{4}\/\d+$/.test(item.admissionNo) ? item.admissionNo : "",
@@ -782,6 +783,7 @@ function StudentDialog({
       firstName: f.firstName,
       middleName: f.middleName.trim() || null,
       lastName: f.lastName,
+      arabicText: f.arabicText.trim(),
       gender: f.gender,
       dateOfBirth: f.dateOfBirth,
       ...guardian,
@@ -862,6 +864,13 @@ function StudentDialog({
             maxLength={60}
             autoComplete="off"
             disabled={pending}
+          />
+          <ArabicTextField
+            value={f.arabicText}
+            onChange={(v) => set("arabicText", v)}
+            error={fieldProblems.arabicText}
+            disabled={pending}
+            hint="Optional. The whole name in Arabic, as it should print on the Arabic report sheet."
           />
           <SelectField
             label="Gender"

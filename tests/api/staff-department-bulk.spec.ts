@@ -118,8 +118,8 @@ test.describe("the export carries the departments", () => {
     });
     expect(exported.status, exported.text).toBe(200);
     const headers = exported.json.data.headers as string[];
-    expect(headers.at(-1)).toBe("Department");
-    expect((exported.json.data.rows as string[][])[0].at(-1)).toBe("Languages; Sciences");
+    expect(headers.slice(-2)).toEqual(["Department", "Arabic name"]);
+    expect((exported.json.data.rows as string[][])[0].slice(-2)).toEqual(["Languages; Sciences", ""]);
   });
 });
 

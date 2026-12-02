@@ -10,13 +10,14 @@ import { classText } from "@/lib/academics/report-card-rules";
 export type Card = {
   school: { name: string; principal: string | null; motto: string | null; address: string | null; phone: string | null };
   branch: { id: string; name: string };
-  student: { id: string; name: string; admissionNo: string; gender: string; dateOfBirth?: string | null };
+  student: { id: string; name: string; arabicText?: string | null; admissionNo: string; gender: string; dateOfBirth?: string | null };
   /// `gradeLabel` is the class's optional second name, like "Grade 7" (task 0123).
-  class: { group: string; arm: string; gradeLabel?: string | null } | null;
-  period: { id: string; label: string; session: string };
+  class: { group: string; arm: string; gradeLabel?: string | null; arabicText?: string | null; armArabicText?: string | null } | null;
+  period: { id: string; label: string; session: string; sessionArabicText?: string | null };
   subjects: {
     subjectId: string;
     name: string;
+    arabicText?: string | null;
     caTotal: number;
     exam: number;
     total: number;
