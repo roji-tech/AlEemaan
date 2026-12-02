@@ -95,7 +95,7 @@ export function englishKey(name: string): string {
 /// An Arabic subject name as compared: vowel marks and the lengthening stroke dropped, the forms of alef made one, final ى as ي and ة as ه.
 export function arabicKey(name: string): string {
   return name
-    .replace(/[ً-ٰٟـ]/g, "")
+    .replace(/[\u064b-\u065f\u0670\u0640]/g, "")
     .replace(/[أإآٱ]/g, "ا")
     .replace(/ى/g, "ي")
     .replace(/ة/g, "ه")
@@ -103,7 +103,7 @@ export function arabicKey(name: string): string {
     .trim();
 }
 
-const HAS_ARABIC = /[؀-ۿ]/;
+const HAS_ARABIC = /[\u0600-\u06ff]/;
 
 /// The two names to print for a subject on a level's sheet. The school's own name is kept on its side; the other side is the paper's, or empty when the sheet does not have the subject.
 export function sheetNames(layout: ArabicLayout, name: string): { english: string; arabic: string } {
