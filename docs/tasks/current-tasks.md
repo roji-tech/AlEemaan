@@ -837,4 +837,4 @@
 
 ## TASK-0138: Arabic names beside the English ones (requested 2026-12-02)
 
-[Task file](0138-arabic-text.md). Optional `arabicText` on subjects and the catalogue, classes and arms, sessions, staff and pupils: forms, lists, bulk import and export, and the Arabic report sheet. ONE migration (nullable columns only): run "Migrate production" straight after merging into prod.
+[Task file](0138-arabic-text.md). Optional `arabicText` on subjects and the catalogue, classes and arms, sessions, staff and pupils: forms, lists, bulk import and export, and the Arabic report sheet. ONE migration (nullable columns only). **Done 2026-12-02:** in production and migrated.
