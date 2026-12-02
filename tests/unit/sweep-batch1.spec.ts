@@ -100,6 +100,7 @@ test.describe("export", () => {
       "", // Scholarship: none (task 0113 S1)
       "", // Scholarship %
       "", // Admission status: not exported (task 0122)
+      "", // Arabic name (task 0138): none
     ]);
     const csv = toCsv(table.headers, table.rows);
     expect(csv).toContain(`"'=HYPERLINK(""x"")"`);
@@ -128,12 +129,13 @@ test.describe("export", () => {
       "",
       "Yes",
       "",
+      "", // Arabic name (task 0138)
     ]);
     expect(
       exportTable("classes", [
         exportValues.classes({ name: "JSS 1", gradeLabel: "Grade 7", arms: ["A", "B"], subjects: ["English", "Maths"] }),
       ]).rows[0],
-    ).toEqual(["JSS 1", "Grade 7", "A, B", "English, Maths"]);
+    ).toEqual(["JSS 1", "Grade 7", "A, B", "English, Maths", ""]);
   });
   test("the file name is letters, digits and dashes only", () => {
     expect(exportFileStem("pupils", "Primary (English)", "2026-11-19", "shown")).toBe("pupils-primary-english-filtered-2026-11-19");

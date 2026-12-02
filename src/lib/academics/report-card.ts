@@ -82,10 +82,26 @@ export async function reportCardVisibleTo(studentId: string, viewer: ReportCardV
 export const studentBranch = async (studentId: string) =>
   (await prisma.studentRecord.findUnique({ where: { id: studentId }, select: { branchId: true } }))?.branchId ?? null;
 
+/// The class as the card carries it: its names, and the Arabic ones where the school has written them (task 0138).
+function classOf(
+  arm: {
+    name: string;
+    arabicText: string | null;
+    classGroup: { name: string; gradeLabel: string | null; arabicText: string | null };
+  } | null,
+) {
+  if (!arm) return null;
+  const group = arm.classGroup;
+  return { group: group.name, arm: arm.name, gradeLabel: group.gradeLabel, arabicText: group.arabicText, armArabicText: arm.arabicText };
+}
+
 export async function getReportCard(branchId: string, studentId: string, periodId: string, includeUnpublished: boolean) {
   const [student, period, branch] = await Promise.all([
     prisma.studentRecord.findFirst({ where: { id: studentId, branchId } }),
-    prisma.academicPeriod.findFirst({ where: { id: periodId, branchId }, include: { session: { select: { label: true } } } }),
+    prisma.academicPeriod.findFirst({
+      where: { id: periodId, branchId },
+      include: { session: { select: { label: true, arabicText: true } } },
+    }),
     prisma.branch.findUnique({ where: { id: branchId }, select: { id: true, name: true } }),
   ]);
   if (!student || !period || !branch) return null;
@@ -93,8 +109,10 @@ export async function getReportCard(branchId: string, studentId: string, periodI
   const rows = await prisma.result.findMany({
     where: { branchId, studentId, periodId, ...(statuses ? { status: statuses } : {}) },
     include: {
-      subject: { select: { name: true } },
-      classArm: { select: { name: true, classGroup: { select: { id: true, name: true, gradeLabel: true } } } },
+      subject: { select: { name: true, arabicText: true, catalog: { select: { arabicText: true } } } },
+      classArm: {
+        select: { name: true, arabicText: true, classGroup: { select: { id: true, name: true, gradeLabel: true, arabicText: true } } },
+      },
       scale: { include: { bands: { orderBy: { minScore: "asc" } } } },
     },
     orderBy: [{ subject: { name: "asc" } }, { id: "asc" }],
@@ -115,6 +133,8 @@ export async function getReportCard(branchId: string, studentId: string, periodI
   const subjects = ordered.map((r) => ({
     subjectId: r.subjectId,
     name: r.subject.name,
+    // The subject's own Arabic name, else its catalogue entry's (task 0138).
+    arabicText: r.subject.arabicText ?? r.subject.catalog?.arabicText ?? null,
     parts: (r.componentScores as { name: string; max: number; score: number }[]).map((p) => ({ name: p.name, max: p.max, score: p.score })),
     caTotal: num(r.caTotal),
     exam: num(r.examScore),
@@ -228,16 +248,13 @@ export async function getReportCard(branchId: string, studentId: string, periodI
     student: {
       id: student.id,
       name: [student.firstName, student.middleName, student.lastName].filter(Boolean).join(" "),
+      arabicText: student.arabicText,
       admissionNo: student.admissionNo,
       gender: student.gender,
       dateOfBirth: student.dateOfBirth ? student.dateOfBirth.toISOString().slice(0, 10) : null,
     },
-    class: first
-      ? { group: first.classArm.classGroup.name, arm: first.classArm.name, gradeLabel: first.classArm.classGroup.gradeLabel }
-      : enrolled
-        ? { group: enrolled.classGroup.name, arm: enrolled.name, gradeLabel: enrolled.classGroup.gradeLabel }
-        : null,
-    period: { id: period.id, label: period.label, session: period.session.label },
+    class: classOf(first?.classArm ?? enrolled ?? null),
+    period: { id: period.id, label: period.label, session: period.session.label, sessionArabicText: period.session.arabicText },
     subjects: detailed,
     summary,
     traits: extras.traits,

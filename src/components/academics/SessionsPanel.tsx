@@ -1,5 +1,7 @@
 "use client";
 
+import { ArabicText } from "@/components/ui/ArabicText";
+import { ArabicTextField } from "@/components/ui/ArabicTextField";
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
@@ -49,7 +51,16 @@ type Period = {
   isCurrent: boolean;
   breaks: BreakRow[];
 };
-type SessionRow = { id: string; branchId: string; label: string; startDate: string; endDate: string; status: Status; periods: Period[] };
+type SessionRow = {
+  id: string;
+  branchId: string;
+  label: string;
+  arabicText?: string | null;
+  startDate: string;
+  endDate: string;
+  status: Status;
+  periods: Period[];
+};
 type Action =
   | { kind: "create" }
   | { kind: "rename"; session: SessionRow }
@@ -119,7 +130,7 @@ export function SessionsPanel({
 
   const active = sessions?.find((s) => s.status === "ACTIVE") ?? null;
 
-  async function change(session: SessionRow, body: { status?: Status; label?: string }, done: string): Promise<Reply> {
+  async function change(session: SessionRow, body: { status?: Status; label?: string; arabicText?: string }, done: string): Promise<Reply> {
     const reply = await sendJson(`/api/v1/academics/sessions/${session.id}`, "PATCH", body);
     setNotice(reply.ok ? { variant: "success", text: done } : { variant: "error", text: say(reply, "That didn't work.") });
     if (reply.ok) setAction(null);
@@ -212,6 +223,7 @@ export function SessionsPanel({
                   </ItemTile>
                 }
                 title={s.label}
+                subtitle={s.arabicText ? <ArabicText value={s.arabicText} /> : undefined}
                 badges={<StatusBadge status={s.status} />}
                 actions={
                   branch.canEdit
@@ -373,7 +385,7 @@ export function SessionsPanel({
         open={action?.kind === "rename"}
         session={action?.kind === "rename" ? action.session : null}
         onClose={() => setAction(null)}
-        onSubmit={(session, label) => change(session, { label }, `${label} saved.`)}
+        onSubmit={(session, label, arabicText) => change(session, { label, arabicText }, `${label} saved.`)}
       />
       <ConfirmDialog
         open={action?.kind === "activate"}
@@ -469,7 +481,7 @@ function RenameDialog({
   open: boolean;
   session: SessionRow | null;
   onClose: () => void;
-  onSubmit: (session: SessionRow, label: string) => Promise<Reply>;
+  onSubmit: (session: SessionRow, label: string, arabicText: string) => Promise<Reply>;
 }) {
   return (
     <Dialog open={open} onClose={onClose} title={session ? `Rename ${session.label}` : "Rename session"}>
@@ -485,9 +497,10 @@ function RenameForm({
 }: {
   session: SessionRow;
   onClose: () => void;
-  onSubmit: (session: SessionRow, label: string) => Promise<Reply>;
+  onSubmit: (session: SessionRow, label: string, arabicText: string) => Promise<Reply>;
 }) {
   const [label, setLabel] = useState(session.label);
+  const [arabicName, setArabicName] = useState(session.arabicText ?? "");
   const [problem, setProblem] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -497,9 +510,9 @@ function RenameForm({
     if (trimmed.length < 4) return setProblem("Use at least 4 characters, for example 2026/2027.");
     setProblem(null);
     setPending(true);
-    const reply = await onSubmit(session, trimmed);
+    const reply = await onSubmit(session, trimmed, arabicName.trim());
     setPending(false);
-    if (!reply.ok) setProblem(problemFor(reply, "label") ?? say(reply, "That didn't work."));
+    if (!reply.ok) setProblem(problemFor(reply, "label") ?? problemFor(reply, "arabicText") ?? say(reply, "That didn't work."));
   }
   return (
     <form onSubmit={submit} noValidate className="space-y-4">
@@ -513,6 +526,7 @@ function RenameForm({
         disabled={pending}
         autoComplete="off"
       />
+      <ArabicTextField value={arabicName} onChange={setArabicName} disabled={pending} />
       <div className="flex flex-col-reverse gap-3 pt-1 sm:flex-row sm:justify-end">
         <Button variant="ghost" onClick={onClose} disabled={pending}>
           Cancel
@@ -594,6 +608,7 @@ function CreateForm({
   // The suggestion is read once, when the form opens: the next school year the branch being looked at does not have yet.
   const [suggested] = useState(() => suggestSession(new Date(), [...labelsOf(firstChoice)]));
   const [label, setLabel] = useState(suggested.label);
+  const [arabicName, setArabicName] = useState("");
   const [startDate, setStartDate] = useState(suggested.startDate);
   const [endDate, setEndDate] = useState(suggested.endDate);
   // Terms or semesters, and how many (task 0097). It starts at the usual number of the branch being looked at (3, or 2 for the Arabic branches); the same choice is made for every branch chosen.
@@ -641,6 +656,7 @@ function CreateForm({
       const reply = await sendJson("/api/v1/academics/sessions", "POST", {
         branchId: b.id,
         label: trimmed,
+        ...(arabicName.trim() ? { arabicText: arabicName.trim() } : {}),
         startDate,
         endDate,
         kind,
@@ -727,6 +743,7 @@ function CreateForm({
         disabled={pending}
         autoComplete="off"
       />
+      <ArabicTextField value={arabicName} onChange={setArabicName} disabled={pending} />
       <div className="grid gap-4 sm:grid-cols-2">
         <TextField
           label="First day"

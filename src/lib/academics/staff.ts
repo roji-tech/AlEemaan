@@ -1,3 +1,4 @@
+import { arabicText } from "@/lib/arabic-text";
 import { classLabel } from "@/lib/academics/class-label";
 import { Prisma, Role, type StaffCategory } from "@prisma/client";
 import { z } from "zod";
@@ -31,6 +32,7 @@ export const staffInput = z.strictObject({
   category,
   firstName: personName,
   lastName: personName,
+  arabicText: arabicText.optional(),
   phone: phone.nullable().optional(),
   email: email.nullable().optional(),
   /// Task 0111: a title (Mr, Mrs…), gender, a job title (`designation`), a qualification, and whether they are an NYSC corps member.
@@ -49,6 +51,7 @@ export const staffPatch = z
     category: category.optional(),
     firstName: personName.optional(),
     lastName: personName.optional(),
+    arabicText: arabicText.optional(),
     phone: phone.nullable().optional(),
     email: email.nullable().optional(),
     title: staffTitle.nullable().optional(),
@@ -121,6 +124,7 @@ function toStaff(row: Row, alsoIn: { branchId: string; branchName: string }[] = 
     category: row.category,
     firstName: row.firstName,
     lastName: row.lastName,
+    arabicText: row.arabicText,
     phone: row.phone,
     email: row.email,
     /// Task 0111: the title (Mr, Mrs…), gender, the job title, the qualification and the NYSC corps member flag.
@@ -197,6 +201,7 @@ function listFilter(opts: { status?: "live" | "archived" | "all"; q?: string }):
       OR: [
         { firstName: { contains: t, mode: "insensitive" as const } },
         { lastName: { contains: t, mode: "insensitive" as const } },
+        { arabicText: { contains: t } },
         { email: { contains: t, mode: "insensitive" as const } },
         { phone: { contains: t } },
       ],
@@ -257,6 +262,7 @@ export async function unplacedStaffForExport(opts: { ids: string[] | null; inclu
       category: true,
       firstName: true,
       lastName: true,
+      arabicText: true,
       phone: true,
       email: true,
       title: true,
@@ -338,6 +344,7 @@ export async function createStaff(actorUserId: string, input: Omit<z.infer<typeo
         category: input.category,
         firstName: input.firstName,
         lastName: input.lastName,
+        arabicText: input.arabicText ?? null,
         phone: input.phone ?? null,
         email: input.email ?? null,
         title: detailOrNull(input.title),
@@ -369,6 +376,7 @@ export async function updateStaff(actorUserId: string, id: string, patch: z.infe
     category: patch.category ?? before.category,
     firstName: patch.firstName ?? before.firstName,
     lastName: patch.lastName ?? before.lastName,
+    arabicText: patch.arabicText === undefined ? before.arabicText : patch.arabicText,
     phone: patch.phone === undefined ? before.phone : patch.phone,
     email: patch.email === undefined ? before.email : patch.email,
     title: patch.title === undefined ? before.title : detailOrNull(patch.title),

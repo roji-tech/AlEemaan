@@ -94,6 +94,7 @@ test.describe("the bulk staff file", () => {
       "Qualification",
       "Corps member",
       "Department",
+      "Arabic name",
     ]);
     const t = mapTable(
       [

@@ -1,5 +1,7 @@
 "use client";
 
+import { ArabicText } from "@/components/ui/ArabicText";
+import { ArabicTextField } from "@/components/ui/ArabicTextField";
 import { useCallback, useEffect, useState } from "react";
 import { useNotice } from "@/components/ui/Toaster";
 import { Alert } from "@/components/ui/Alert";
@@ -71,6 +73,7 @@ type Staff = {
   title: string | null;
   firstName: string;
   lastName: string;
+  arabicText?: string | null;
   gender: "MALE" | "FEMALE" | null;
   designation: string | null;
   qualification: string | null;
@@ -804,6 +807,7 @@ export function StaffPanel({
                 }
                 subtitle={
                   <>
+                    <ArabicText value={p.arabicText} className="block w-fit" />
                     <span className="block text-fg-2">{roleLine(p)}</span>
                     {p.isDraft && p.missing.length > 0 && <span className="block">Missing: {p.missing.join(", ")}</span>}
                     {viewAll && <span className="block font-medium">{p.branchName}</span>}
@@ -1049,6 +1053,7 @@ function RecordDialog({
     title: item?.title ?? "",
     firstName: item?.firstName ?? "",
     lastName: item?.lastName ?? "",
+    arabicText: item?.arabicText ?? "",
     gender: item?.gender ?? "",
     designation: item?.designation ?? "",
     qualification: item?.qualification ?? "",
@@ -1074,6 +1079,7 @@ function RecordDialog({
       title: f.title.trim() || null,
       firstName: f.firstName,
       lastName: f.lastName,
+      arabicText: f.arabicText.trim(),
       gender: f.gender || null,
       // The job title is asked for non-teaching staff only (the maintainer); a teacher's stays as it was.
       ...(f.category === "NON_TEACHING" ? { designation: f.designation.trim() || null } : {}),
@@ -1165,6 +1171,13 @@ function RecordDialog({
             maxLength={80}
             autoComplete="off"
             disabled={pending}
+          />
+          <ArabicTextField
+            value={f.arabicText}
+            onChange={(v) => set("arabicText", v)}
+            error={fieldProblems.arabicText}
+            disabled={pending}
+            hint="Optional. The whole name in Arabic."
           />
           <SelectField
             label="Gender (optional)"

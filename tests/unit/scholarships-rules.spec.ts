@@ -266,7 +266,8 @@ test.describe("the import columns", () => {
   });
   test("the template has both columns, after Day or boarding", () => {
     const keys = pupilEntity.columns.map((c) => c.key);
-    expect(keys.slice(-2)).toEqual(["scholarship", "scholarshipPercent"]);
+    // only the later Arabic name (task 0138) follows them
+    expect(keys.slice(-3)).toEqual(["scholarship", "scholarshipPercent", "arabicText"]);
   });
   test("the export writes the live scholarships' names and their shares added up", () => {
     const row = exportValues.pupils({

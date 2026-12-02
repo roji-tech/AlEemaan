@@ -1,6 +1,6 @@
 import "@/lib/zod-csp";
 import { z } from "zod";
-import { blankToUndefined, optionalEmail, optionalPhone, optionalText, toGender } from "./fields";
+import { arabicTextColumn, blankToUndefined, optionalArabicText, optionalEmail, optionalPhone, optionalText, toGender } from "./fields";
 import type { BulkColumn, BulkEntity } from "./types";
 
 // The pupil kind of the bulk entry (task 0084), client-safe: the columns and the rules of a row. The server half (what the database knows, and the save) is `pupils-server.ts`.
@@ -10,6 +10,7 @@ export type PupilRow = {
   firstName: string;
   middleName?: string;
   lastName: string;
+  arabicText?: string | null;
   gender: "MALE" | "FEMALE";
   dateOfBirth?: string;
   admissionNo?: string;
@@ -106,6 +107,7 @@ const pupilRowBase = z.object({
   firstName: name,
   middleName: optionalText(60),
   lastName: name,
+  arabicText: optionalArabicText,
   gender: z.preprocess(toGender, z.enum(["MALE", "FEMALE"], { error: "Choose Male or Female." })),
   dateOfBirth,
   admissionNo,
@@ -227,6 +229,8 @@ const columns = (classNames: readonly string[]): BulkColumn[] => [
     required: false,
     help: "1 to 100: this pupil's share; empty takes the type's own share",
   },
+  // Task 0138: last, so a file filled or a block pasted the old way still lands in the right cells.
+  arabicTextColumn,
 ];
 
 /// The kind for a branch: its classes become the dropdown of the Class column.

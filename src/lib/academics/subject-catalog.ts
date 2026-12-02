@@ -26,7 +26,15 @@ export async function listCatalog(input: { q?: string; archived?: boolean; tag?:
     where: {
       archivedAt: input.archived ? { not: null } : null,
       ...(input.tag ? { tags: { has: input.tag } } : {}),
-      ...(q ? { OR: [{ name: { contains: q, mode: "insensitive" } }, { code: { contains: q, mode: "insensitive" } }] } : {}),
+      ...(q
+        ? {
+            OR: [
+              { name: { contains: q, mode: "insensitive" } },
+              { code: { contains: q, mode: "insensitive" } },
+              { arabicText: { contains: q } },
+            ],
+          }
+        : {}),
     },
     orderBy: [{ name: "asc" }, { id: "asc" }],
     take: MAX_CATALOG_LIST,
@@ -34,6 +42,7 @@ export async function listCatalog(input: { q?: string; archived?: boolean; tag?:
       id: true,
       name: true,
       code: true,
+      arabicText: true,
       tags: true,
       archivedAt: true,
       subjects: {
@@ -54,6 +63,7 @@ export async function listCatalog(input: { q?: string; archived?: boolean; tag?:
       id: e.id,
       name: e.name,
       code: e.code,
+      arabicText: e.arabicText,
       tags: e.tags,
       archivedAt: e.archivedAt,
       branches,
@@ -65,14 +75,16 @@ export async function listCatalog(input: { q?: string; archived?: boolean; tag?:
 export async function createCatalogEntry(actorUserId: string, input: z.infer<typeof catalogInput>) {
   try {
     return await prisma.$transaction(async (tx) => {
-      const created = await tx.subjectCatalog.create({ data: { name: input.name, code: input.code ?? null, tags: input.tags ?? [] } });
+      const created = await tx.subjectCatalog.create({
+        data: { name: input.name, code: input.code ?? null, tags: input.tags ?? [], arabicText: input.arabicText ?? null },
+      });
       await tx.auditLog.create({
         data: {
           actorUserId,
           action: "SUBJECT_CATALOG_CREATED",
           targetType: "SubjectCatalog",
           targetId: created.id,
-          afterValue: { name: created.name, code: created.code, tags: created.tags },
+          afterValue: { name: created.name, code: created.code, tags: created.tags, arabicText: created.arabicText },
         },
       });
       return created;
@@ -130,6 +142,7 @@ export async function updateCatalogEntry(actorUserId: string, id: string, patch:
           ...(patch.name !== undefined ? { name: patch.name } : {}),
           ...(patch.code !== undefined ? { code: patch.code } : {}),
           ...(patch.tags !== undefined ? { tags: patch.tags } : {}),
+          ...(patch.arabicText !== undefined ? { arabicText: patch.arabicText } : {}),
           ...(patch.archived !== undefined ? { archivedAt: patch.archived ? (before.archivedAt ?? new Date()) : null } : {}),
         },
       });
@@ -151,10 +164,17 @@ export async function updateCatalogEntry(actorUserId: string, id: string, patch:
             name: updated.name,
             code: updated.code,
             tags: updated.tags,
+            arabicText: updated.arabicText,
             archived: updated.archivedAt !== null,
             renamedInBranches: renamed,
           },
-          beforeValue: { name: before.name, code: before.code, tags: before.tags, archived: before.archivedAt !== null },
+          beforeValue: {
+            name: before.name,
+            code: before.code,
+            tags: before.tags,
+            arabicText: before.arabicText,
+            archived: before.archivedAt !== null,
+          },
         },
       });
       return { ...updated, renamedInBranches: renamed };

@@ -31,8 +31,8 @@ export const subjectKind: ServerKind<SubjectRow, SubjectBulkCtx> = {
       // Linked to the catalogue entry of the same name when there is one (task 0119); never creates an entry.
       const catalogId = await catalogIdForName(tx, ctx.branchId, row.name);
       const created = await tx.subject.create({
-        data: { branchId: ctx.branchId, name: row.name, code: row.code ?? null, catalogId },
-        select: { id: true, name: true, code: true },
+        data: { branchId: ctx.branchId, name: row.name, code: row.code ?? null, arabicText: row.arabicText ?? null, catalogId },
+        select: { id: true, name: true, code: true, arabicText: true },
       });
       await tx.auditLog.create({
         data: {
@@ -40,7 +40,13 @@ export const subjectKind: ServerKind<SubjectRow, SubjectBulkCtx> = {
           action: "SUBJECT_CREATED",
           targetType: "Subject",
           targetId: created.id,
-          afterValue: { name: created.name, code: created.code, branchId: ctx.branchId, ...(catalogId ? { catalogId } : {}) },
+          afterValue: {
+            name: created.name,
+            code: created.code,
+            arabicText: created.arabicText,
+            branchId: ctx.branchId,
+            ...(catalogId ? { catalogId } : {}),
+          },
         },
       });
     }

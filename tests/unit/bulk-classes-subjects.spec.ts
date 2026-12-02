@@ -25,6 +25,7 @@ test("a list cell: commas, semicolons, bars and new lines separate; blanks go; a
 const SUBJECT_SAMPLES: Record<string, { pass: string[]; fail: string[] }> = {
   name: { pass: ["Mathematics", "A", "x".repeat(60)], fail: ["", "   ", "x".repeat(61)] },
   code: { pass: ["", "MTH", "mth-1", "A.B_C", "x".repeat(12)], fail: ["x".repeat(13), "bad code", "a/b", "é"] },
+  arabicText: { pass: ["", "التوحيد", "x".repeat(120)], fail: ["x".repeat(121), "a\u202eb"] },
 };
 test("subjects: every column has samples; each passing value passes and each failing value is a problem on that column alone", () => {
   expect(Object.keys(SUBJECT_SAMPLES).sort()).toEqual(subjectEntity.columns.map((c) => c.key).sort());

@@ -74,8 +74,8 @@ const updateInBranch = withBranch<z.infer<typeof updateSessionSchema>, { userId:
           action: "ACADEMIC_SESSION_UPDATED",
           targetType: "AcademicSession",
           targetId: id,
-          beforeValue: { status: before.status, label: before.label },
-          afterValue: { status: updated.status, label: updated.label },
+          beforeValue: { status: before.status, label: before.label, arabicText: before.arabicText },
+          afterValue: { status: updated.status, label: updated.label, arabicText: updated.arabicText },
         },
       });
 
