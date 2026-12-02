@@ -57,7 +57,7 @@ test("classes, arms, subjects and sessions: optional, saved, cleared with an emp
   const refused = await api("/api/v1/academics/subjects", {
     method: "POST",
     cookie,
-    body: { branchId: home.id, name: "Spoof", arabicText: "ا‮ب" },
+    body: { branchId: home.id, name: "Spoof", arabicText: "ا\u202eب" },
   });
   expect(refused.status, refused.text).toBe(400);
 
