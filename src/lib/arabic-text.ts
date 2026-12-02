@@ -9,7 +9,7 @@ export const ARABIC_TEXT_LABEL = "Arabic name";
 export const ARABIC_TEXT_HINT = "Optional. Printed on the Arabic report sheet.";
 
 // Control characters, and the characters that force a text direction (they can make a line read differently from what is stored). The ordinary Arabic joiners and marks are allowed.
-const FORBIDDEN = /[\p{Cc}‪-‮⁦-⁩]/u;
+const FORBIDDEN = /[\p{Cc}\u202a-\u202e\u2066-\u2069]/u;
 
 /// "" and null mean "none"; leaving the field out of a request leaves what is stored alone.
 export const arabicText = z

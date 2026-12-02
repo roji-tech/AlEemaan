@@ -29,9 +29,9 @@ test("the rule: optional, trimmed, bounded, and no hidden direction characters",
   expect(parse("   ")).toMatchObject({ success: true, data: null });
   expect(parse("  التوحيد  ")).toMatchObject({ success: true, data: "التوحيد" });
   // vowel marks and the joiner are ordinary Arabic
-  expect(parse("مُحَمَّد‍").success).toBe(true);
+  expect(parse("مُحَمَّد\u200d").success).toBe(true);
   expect(parse("ا".repeat(121)).success).toBe(false);
-  for (const hidden of ["‮", "⁧", "\n", "\u0000"]) expect(parse(`ا${hidden}ب`).success, JSON.stringify(hidden)).toBe(false);
+  for (const hidden of ["\u202e", "\u2067", "\n", "\u0000"]) expect(parse(`ا${hidden}ب`).success, JSON.stringify(hidden)).toBe(false);
 });
 
 test("every bulk kind reads the column under 'arabicText' or 'Arabic name', and a file without it imports as before", () => {
