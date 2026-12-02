@@ -58,6 +58,7 @@ const SAMPLES: Record<string, { pass: string[]; fail: string[] }> = {
   feeAdmission: { pass: ["", "New", "returning", "OLD STUDENT"], fail: ["sometimes", "newish"] },
   scholarship: { pass: ["", "Academic merit", "x".repeat(80)], fail: ["x".repeat(81)] },
   scholarshipPercent: { pass: ["", "50", "100", "50%", " 1 % "], fail: ["0", "101", "abc", "12.5"] },
+  arabicText: { pass: ["", "التوحيد", "x".repeat(120)], fail: ["x".repeat(121), "a\u202eb"] },
 };
 test("every column has samples; each passing value passes and each failing value is a problem on that column alone", () => {
   expect(Object.keys(SAMPLES).sort()).toEqual(pupilEntity.columns.map((c) => c.key).sort());

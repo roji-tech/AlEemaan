@@ -1,5 +1,7 @@
 "use client";
 
+import { ArabicText } from "@/components/ui/ArabicText";
+import { ArabicTextField } from "@/components/ui/ArabicTextField";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useNotice } from "@/components/ui/Toaster";
 import { Alert } from "@/components/ui/Alert";
@@ -39,6 +41,7 @@ type Arm = {
   capacity: number | null;
   /// The arm of a class used without arms (task 0132): left out of the arm list while it is the class's only arm.
   isDefault?: boolean;
+  arabicText?: string | null;
   archivedAt: string | null;
   enrolments: number;
   classTeacher: { id: string; name: string } | null;
@@ -48,6 +51,7 @@ type ClassGroup = {
   name: string;
   sortOrder: number;
   gradeLabel?: string | null;
+  arabicText?: string | null;
   archivedAt: string | null;
   subjectIds: string[];
   arms: Arm[];
@@ -57,6 +61,9 @@ type Subject = {
   id: string;
   name: string;
   code: string | null;
+  /// Its own Arabic name, and its catalogue entry's, which is shown while it has none (task 0138).
+  arabicText?: string | null;
+  catalogArabicText?: string | null;
   archivedAt: string | null;
   department?: { id: string; name: string } | null;
   /// The tags of the catalogue entry it is linked to (task 0119): labels only.
@@ -215,13 +222,17 @@ export function ClassesPanel({
     (g) =>
       (search.trim() === "" ||
         same(g.name, search) ||
+        same(g.arabicText ?? "", search) ||
         g.arms.some((a) => !isHiddenArm(a) && same(a.name, search)) ||
         g.subjectIds.some((id) => same(subjectName(id), search))) &&
       (gap === "" || (gap === "noSubjects" ? g.subjectIds.length === 0 : g.arms.length === 0)),
   );
   const shownSubjects = (subjects ?? []).filter(
     (s) =>
-      (search.trim() === "" || same(s.name, search) || same(s.code ?? "", search)) &&
+      (search.trim() === "" ||
+        same(s.name, search) ||
+        same(s.code ?? "", search) ||
+        same(s.arabicText ?? s.catalogArabicText ?? "", search)) &&
       (gap === "" || usedBy(s.id) === 0) &&
       (tagFilter === "" || (s.tags ?? []).includes(tagFilter)),
   );
@@ -335,6 +346,7 @@ export function ClassesPanel({
                     </ItemTile>
                   }
                   title={g.gradeLabel ? `${g.name} (${g.gradeLabel})` : g.name}
+                  subtitle={g.arabicText ? <ArabicText value={g.arabicText} /> : undefined}
                   factsStyle="stats"
                   facts={[
                     {
@@ -414,7 +426,7 @@ export function ClassesPanel({
                     shownArms.length > 0 ? (
                       <ul aria-label={`Arms of ${g.name}`} className="flex flex-wrap gap-2">
                         {shownArms.map((a) => {
-                          const label = `${armLabel(a) || "Whole class"}${a.capacity ? ` · cap ${a.capacity}` : ""} · ${a.enrolments}`;
+                          const label = `${armLabel(a) || "Whole class"}${a.arabicText ? ` · ${a.arabicText}` : ""}${a.capacity ? ` · cap ${a.capacity}` : ""} · ${a.enrolments}`;
                           return (
                             <li key={a.id}>
                               {branch.canEdit ? (
@@ -577,8 +589,13 @@ export function ClassesPanel({
                   }
                   title={s.name}
                   subtitle={
-                    s.code || (branch.departments && s.department) || (s.tags && s.tags.length > 0) ? (
+                    s.code ||
+                    s.arabicText ||
+                    s.catalogArabicText ||
+                    (branch.departments && s.department) ||
+                    (s.tags && s.tags.length > 0) ? (
                       <>
+                        <ArabicText value={s.arabicText ?? s.catalogArabicText} className="mr-2" />
                         {s.code && <span className="font-mono text-xs">{s.code}</span>}
                         {branch.departments && s.department && (
                           <span className={s.code ? "ml-2" : undefined}>Department: {s.department.name}</span>
@@ -687,16 +704,18 @@ export function ClassesPanel({
           maxLength: 30,
           initial: editing?.kind === "class" ? (editing.item?.gradeLabel ?? "") : "",
         }}
+        arabic={{ initial: editing?.kind === "class" ? (editing.item?.arabicText ?? "") : "" }}
         submitLabel={editing?.kind === "class" && editing.item ? "Save" : "Create class"}
         onClose={() => setEditing(null)}
-        onSubmit={async (name, gradeLabel, noArms) => {
+        onSubmit={async (name, gradeLabel, noArms, arabicText) => {
           const item = editing?.kind === "class" ? editing.item : null;
           const reply = item
-            ? await sendJson(`/api/v1/academics/class-groups/${item.id}`, "PATCH", { name, gradeLabel: gradeLabel || null })
+            ? await sendJson(`/api/v1/academics/class-groups/${item.id}`, "PATCH", { name, gradeLabel: gradeLabel || null, arabicText })
             : await sendJson("/api/v1/academics/class-groups", "POST", {
                 branchId,
                 name,
                 ...(gradeLabel ? { gradeLabel } : {}),
+                ...(arabicText ? { arabicText } : {}),
                 ...(noArms ? { withoutArms: true } : {}),
               });
           if (reply.ok) await done(`${name} ${item ? "saved" : "created"}.`);
@@ -710,6 +729,7 @@ export function ClassesPanel({
         }
         label="Arm name"
         initial={editing?.kind === "arm" ? (editing.item?.name ?? "") : ""}
+        arabic={{ initial: editing?.kind === "arm" ? (editing.item?.arabicText ?? "") : "" }}
         submitLabel={editing?.kind === "arm" && editing.item ? "Save" : "Add arm"}
         // Delete is offered for an arm with no pupils; the server decides whether anything else is connected to it (task 0136).
         onDelete={
@@ -725,11 +745,15 @@ export function ClassesPanel({
             : undefined
         }
         onClose={() => setEditing(null)}
-        onSubmit={async (name) => {
+        onSubmit={async (name, _extra, _toggled, arabicText) => {
           if (editing?.kind !== "arm") return null;
           const reply = editing.item
-            ? await sendJson(`/api/v1/academics/arms/${editing.item.id}`, "PATCH", { name })
-            : await sendJson("/api/v1/academics/arms", "POST", { classGroupId: editing.classGroup.id, name });
+            ? await sendJson(`/api/v1/academics/arms/${editing.item.id}`, "PATCH", { name, arabicText })
+            : await sendJson("/api/v1/academics/arms", "POST", {
+                classGroupId: editing.classGroup.id,
+                name,
+                ...(arabicText ? { arabicText } : {}),
+              });
           if (reply.ok) await done(`Arm ${name} ${editing.item ? "saved" : "added"}.`);
           return reply;
         }}
@@ -739,13 +763,17 @@ export function ClassesPanel({
         title={editing?.kind === "subject" && editing.item ? `Edit ${editing.item.name}` : "New subject"}
         label="Subject name"
         initial={editing?.kind === "subject" ? (editing.item?.name ?? "") : ""}
+        arabic={{
+          initial: editing?.kind === "subject" ? (editing.item?.arabicText ?? "") : "",
+          placeholder: editing?.kind === "subject" ? (editing.item?.catalogArabicText ?? undefined) : undefined,
+        }}
         submitLabel={editing?.kind === "subject" && editing.item ? "Save" : "Create subject"}
         onClose={() => setEditing(null)}
-        onSubmit={async (name) => {
+        onSubmit={async (name, _extra, _toggled, arabicText) => {
           const item = editing?.kind === "subject" ? editing.item : null;
           const reply = item
-            ? await sendJson(`/api/v1/academics/subjects/${item.id}`, "PATCH", { name })
-            : await sendJson("/api/v1/academics/subjects", "POST", { branchId, name });
+            ? await sendJson(`/api/v1/academics/subjects/${item.id}`, "PATCH", { name, arabicText })
+            : await sendJson("/api/v1/academics/subjects", "POST", { branchId, name, ...(arabicText ? { arabicText } : {}) });
           if (reply.ok) await done(`${name} ${item ? "saved" : "created"}.`);
           return reply;
         }}
@@ -840,6 +868,7 @@ export function ClassesPanel({
 }
 
 type Extra = { label: string; hint?: string; maxLength: number; initial: string };
+type Arabic = { initial: string; placeholder?: string };
 
 function NameDialog({
   open,
@@ -848,6 +877,7 @@ function NameDialog({
   initial,
   extra,
   toggle,
+  arabic,
   onDelete,
   submitLabel,
   onClose,
@@ -865,17 +895,20 @@ function NameDialog({
   onDelete?: () => void;
   submitLabel: string;
   onClose: () => void;
-  onSubmit: (name: string, extra: string, toggled: boolean) => Promise<Reply | null>;
+  /// The optional Arabic name (task 0138), under the name; its text is the fourth argument of `onSubmit` ("" = none).
+  arabic?: Arabic;
+  onSubmit: (name: string, extra: string, toggled: boolean, arabicText: string) => Promise<Reply | null>;
 }) {
   return (
     <Dialog open={open} onClose={onClose} title={title}>
       {open && (
         <NameForm
-          key={`${title}|${initial}|${extra?.initial ?? ""}`}
+          key={`${title}|${initial}|${extra?.initial ?? ""}|${arabic?.initial ?? ""}`}
           label={label}
           initial={initial}
           extra={extra}
           toggle={toggle}
+          arabic={arabic}
           onDelete={onDelete}
           submitLabel={submitLabel}
           onClose={onClose}
@@ -891,6 +924,7 @@ function NameForm({
   initial,
   extra,
   toggle,
+  arabic,
   onDelete,
   submitLabel,
   onClose,
@@ -903,9 +937,12 @@ function NameForm({
   onDelete?: () => void;
   submitLabel: string;
   onClose: () => void;
-  onSubmit: (name: string, extra: string, toggled: boolean) => Promise<Reply | null>;
+  arabic?: Arabic;
+  onSubmit: (name: string, extra: string, toggled: boolean, arabicText: string) => Promise<Reply | null>;
 }) {
   const [toggled, setToggled] = useState(false);
+  const [arabicName, setArabicName] = useState(arabic?.initial ?? "");
+  const [arabicProblem, setArabicProblem] = useState<string | null>(null);
   const [name, setName] = useState(initial);
   const [second, setSecond] = useState(extra?.initial ?? "");
   const [secondProblem, setSecondProblem] = useState<string | null>(null);
@@ -919,11 +956,14 @@ function NameForm({
     setProblem(null);
     setPending(true);
     setSecondProblem(null);
-    const reply = await onSubmit(trimmed, second.trim(), toggled);
+    setArabicProblem(null);
+    const reply = await onSubmit(trimmed, second.trim(), toggled, arabicName.trim());
     setPending(false);
     if (reply && !reply.ok) {
       setSecondProblem(problemFor(reply, "gradeLabel") ?? null);
-      setProblem(problemFor(reply, "name") ?? (problemFor(reply, "gradeLabel") ? null : say(reply, "That didn't work.")));
+      setArabicProblem(problemFor(reply, "arabicText") ?? null);
+      const onAField = problemFor(reply, "gradeLabel") || problemFor(reply, "arabicText");
+      setProblem(problemFor(reply, "name") ?? (onAField ? null : say(reply, "That didn't work.")));
     }
   }
   return (
@@ -938,6 +978,15 @@ function NameForm({
         disabled={pending}
         autoComplete="off"
       />
+      {arabic && (
+        <ArabicTextField
+          value={arabicName}
+          onChange={setArabicName}
+          placeholder={arabic.placeholder}
+          error={arabicProblem}
+          disabled={pending}
+        />
+      )}
       {extra && (
         <TextField
           label={extra.label}

@@ -1,6 +1,7 @@
 import "@/lib/zod-csp";
 import { z } from "zod";
 import { structureName, subjectCode } from "@/lib/academics/structure-rules";
+import { arabicText } from "@/lib/arabic-text";
 
 // The rules of the shared subject catalogue (task 0119), CLIENT-SAFE (no database): the routes (`subject-catalog.ts`), the bulk kind and the screens use the same words and limits.
 // The catalogue is the school's list of subjects; each branch keeps its own `Subject` row linked to an entry by `catalogId`. These rules decide nothing about who may act: the routes do.
@@ -44,12 +45,18 @@ export const splitTagCell = (cell: string): string[] =>
     .map((t) => t.trim())
     .filter((t) => t !== "");
 
-export const catalogInput = z.strictObject({ name: structureName, code: subjectCode.nullable().optional(), tags: tagList.optional() });
+export const catalogInput = z.strictObject({
+  name: structureName,
+  code: subjectCode.nullable().optional(),
+  tags: tagList.optional(),
+  arabicText: arabicText.optional(),
+});
 export const catalogPatch = z
   .strictObject({
     name: structureName.optional(),
     code: subjectCode.nullable().optional(),
     tags: tagList.optional(),
+    arabicText: arabicText.optional(),
     archived: z.boolean().optional(),
     /// Also rename the branches' own subjects that are linked to this entry (default: no). Refused as a whole when a branch already has another live subject with the new name.
     renameInBranches: z.boolean().optional(),

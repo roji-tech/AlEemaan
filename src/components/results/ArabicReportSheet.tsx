@@ -9,6 +9,7 @@ import {
   ROW_GRAND_TOTAL,
   ROW_PERCENTAGE,
   bandFor,
+  classArabic,
   sheetNames,
   type ArabicLayout,
 } from "@/lib/results/arabic-sheet";
@@ -35,6 +36,12 @@ function Ar({ children, className = "" }: { children: ReactNode; className?: str
 }
 
 /// "STUDENT'S NAME: ______ اسم الطالب": the English label on the left, what is filled in on the line, the Arabic label on the right.
+/// The Arabic name the school wrote, after the English one on its line (task 0138). Nothing when there is none.
+function Stored({ value }: { value: string | null | undefined }) {
+  if (!value) return null;
+  return <Ar className="ml-4 inline-block text-[1.15em] [unicode-bidi:isolate]">{value}</Ar>;
+}
+
 function Line({ en, ar, children }: { en: string; ar: string; children: ReactNode }) {
   return (
     <p className="flex items-end gap-2">
@@ -160,12 +167,15 @@ export function ArabicReportSheet({ card, origin }: { card: Card; origin: string
       <div className="mt-1 space-y-1.5">
         <Line en="Student's name" ar="اسم الطالب/الطالبة">
           {card.student.name}
+          <Stored value={card.student.arabicText} />
         </Line>
         <Line en="Session" ar="العام الدراسي">
           {card.period.session} · {card.period.label}
+          <Stored value={card.period.sessionArabicText} />
         </Line>
         <Line en="Class" ar="الصف">
           {card.class ? classText(card.class, options?.classArm === true) : "—"}
+          <Stored value={card.class ? classArabic(card.class, options?.classArm === true) : ""} />
         </Line>
       </div>
 
@@ -197,7 +207,7 @@ export function ArabicReportSheet({ card, origin }: { card: Card; origin: string
               </tr>
             )}
             {card.subjects.map((x, i) => {
-              const names = sheetNames(layout, x.name);
+              const names = sheetNames(layout, x.name, x.arabicText);
               return (
                 <Row
                   key={x.subjectId}

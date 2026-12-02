@@ -36,6 +36,7 @@ const SAMPLES: Record<string, { pass: string[]; fail: string[] }> = {
   corpsMember: { pass: ["", "Yes", "no", "Y", "0"], fail: ["maybe", "2"] },
   // Task 0101 D7: a department's name (matched to the branch's departments by the server, not here).
   department: { pass: ["", "Sciences", "Arabic and Islamic Studies"], fail: ["x".repeat(81)] },
+  arabicText: { pass: ["", "التوحيد", "x".repeat(120)], fail: ["x".repeat(121), "a\u202eb"] },
 };
 test("every column has samples, and each passing value passes while each failing value is a problem on that column", () => {
   expect(Object.keys(SAMPLES).sort()).toEqual(staffColumns.map((c) => c.key).sort());

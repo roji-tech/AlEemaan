@@ -100,6 +100,7 @@ test.describe("export", () => {
       "", // Scholarship: none (task 0113 S1)
       "", // Scholarship %
       "", // Admission status: not exported (task 0122)
+      "", // Arabic name (task 0138): none
     ]);
     const csv = toCsv(table.headers, table.rows);
     expect(csv).toContain(`"'=HYPERLINK(""x"")"`);
@@ -128,6 +129,7 @@ test.describe("export", () => {
       "",
       "Yes",
       "",
+      "", // Arabic name (task 0138)
     ]);
     expect(
       exportTable("classes", [

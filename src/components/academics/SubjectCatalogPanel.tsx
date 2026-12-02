@@ -1,5 +1,6 @@
 "use client";
 
+import { ArabicText } from "@/components/ui/ArabicText";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNotice } from "@/components/ui/Toaster";
@@ -57,7 +58,9 @@ export function SubjectCatalogPanel({ branches }: { branches: BranchChoice[] }) 
 
   const tags = useMemo(() => [...new Set((entries ?? []).flatMap((e) => e.tags))].sort((a, b) => a.localeCompare(b)), [entries]);
   const shown = (entries ?? []).filter(
-    (e) => (search.trim() === "" || same(e.name, search) || same(e.code ?? "", search)) && (tag === "" || e.tags.includes(tag)),
+    (e) =>
+      (search.trim() === "" || same(e.name, search) || same(e.code ?? "", search) || same(e.arabicText ?? "", search)) &&
+      (tag === "" || e.tags.includes(tag)),
   );
   const rows = paginate(shown, page, layout.size);
   const allShown = shown.length > 0 && shown.every((e) => chosen.has(e.id));
@@ -170,7 +173,14 @@ export function SubjectCatalogPanel({ branches }: { branches: BranchChoice[] }) 
               </ItemTile>
             }
             title={e.name}
-            subtitle={e.code ? <span className="font-mono text-xs">{e.code}</span> : undefined}
+            subtitle={
+              e.code || e.arabicText ? (
+                <>
+                  <ArabicText value={e.arabicText} className="mr-2" />
+                  {e.code && <span className="font-mono text-xs">{e.code}</span>}
+                </>
+              ) : undefined
+            }
             badges={e.archivedAt ? <Pill tone="neutral">Archived</Pill> : undefined}
             facts={[
               { label: "Offered by", value: e.liveBranches === 0 ? "No branch yet" : `${e.liveBranches} of ${branches.length} branches` },

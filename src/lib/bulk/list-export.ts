@@ -58,6 +58,7 @@ export type PupilExportRow = {
   firstName: string;
   middleName: string | null;
   lastName: string;
+  arabicText?: string | null;
   gender: string | null;
   dateOfBirth: Date | null;
   admissionNo: string;
@@ -76,6 +77,7 @@ export type StaffExportRow = {
   category: string;
   firstName: string;
   lastName: string;
+  arabicText?: string | null;
   phone: string | null;
   email: string | null;
   title: string | null;
@@ -86,8 +88,8 @@ export type StaffExportRow = {
   /// The names of the live departments the person is in (task 0101 D7), joined with "; " in the file.
   departments?: string[];
 };
-export type ClassExportRow = { name: string; gradeLabel?: string | null; arms: string[]; subjects: string[] };
-export type SubjectExportRow = { name: string; code: string | null; tags?: readonly string[] };
+export type ClassExportRow = { name: string; gradeLabel?: string | null; arabicText?: string | null; arms: string[]; subjects: string[] };
+export type SubjectExportRow = { name: string; code: string | null; arabicText?: string | null; tags?: readonly string[] };
 
 /// One record's cells, keyed by the import's column keys.
 export const exportValues = {
@@ -106,6 +108,7 @@ export const exportValues = {
     residence: r.residence === "DAY" ? "Day" : r.residence === "BOARDING" ? "Boarding" : "",
     scholarship: text(r.scholarship),
     scholarshipPercent: r.scholarshipPercent ? String(r.scholarshipPercent) : "",
+    arabicText: text(r.arabicText),
   }),
   staff: (r: StaffExportRow): Record<string, string> => ({
     category: STAFF_CATEGORY_LABELS[r.category as keyof typeof STAFF_CATEGORY_LABELS] ?? r.category,
@@ -119,14 +122,21 @@ export const exportValues = {
     qualification: text(r.qualification),
     corpsMember: r.corpsMember ? "Yes" : "No",
     department: (r.departments ?? []).join("; "),
+    arabicText: text(r.arabicText),
   }),
   classes: (r: ClassExportRow): Record<string, string> => ({
     name: r.name,
     gradeLabel: r.gradeLabel ?? "",
     arms: r.arms.join(", "),
     subjects: r.subjects.join(", "),
+    arabicText: text(r.arabicText),
   }),
-  subjects: (r: SubjectExportRow): Record<string, string> => ({ name: r.name, code: text(r.code), tags: (r.tags ?? []).join("; ") }),
+  subjects: (r: SubjectExportRow): Record<string, string> => ({
+    name: r.name,
+    code: text(r.code),
+    arabicText: text(r.arabicText),
+    tags: (r.tags ?? []).join("; "),
+  }),
 };
 
 /// The header row and the rows, in the template's column order.

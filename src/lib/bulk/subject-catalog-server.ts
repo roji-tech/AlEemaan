@@ -25,8 +25,8 @@ export const subjectCatalogKind: ServerKind<SubjectCatalogRow, Record<string, ne
   async save(tx, rows, _ctx, actorUserId) {
     for (const { row } of rows) {
       const created = await tx.subjectCatalog.create({
-        data: { name: row.name, code: row.code ?? null, tags: row.tags },
-        select: { id: true, name: true, code: true, tags: true },
+        data: { name: row.name, code: row.code ?? null, arabicText: row.arabicText ?? null, tags: row.tags },
+        select: { id: true, name: true, code: true, arabicText: true, tags: true },
       });
       await tx.auditLog.create({
         data: {
@@ -34,7 +34,7 @@ export const subjectCatalogKind: ServerKind<SubjectCatalogRow, Record<string, ne
           action: "SUBJECT_CATALOG_CREATED",
           targetType: "SubjectCatalog",
           targetId: created.id,
-          afterValue: { name: created.name, code: created.code, tags: created.tags },
+          afterValue: { name: created.name, code: created.code, arabicText: created.arabicText, tags: created.tags },
         },
       });
     }

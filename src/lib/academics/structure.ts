@@ -2,6 +2,7 @@ import { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { DomainError } from "@/lib/academics/sessions";
+import { arabicText } from "@/lib/arabic-text";
 import { DEFAULT_ARM_NAME, armLabel } from "@/lib/academics/class-label";
 import { CLASS_TAKEN, SUBJECT_TAKEN, armName, structureName, subjectCode } from "@/lib/academics/structure-rules";
 import { NOT_DRAFT } from "@/lib/drafts/live";
@@ -29,6 +30,7 @@ export const classGroupInput = z.strictObject({
   name,
   sortOrder: z.number().int().min(0).max(999).optional(),
   gradeLabel: gradeLabel.optional(),
+  arabicText: arabicText.optional(),
   /// Make the class used without arms (task 0135): it gets its hidden default arm in the same step.
   withoutArms: z.boolean().optional(),
 });
@@ -38,24 +40,37 @@ export const classGroupPatch = z
     sortOrder: z.number().int().min(0).max(999).optional(),
     archived: z.boolean().optional(),
     gradeLabel: gradeLabel.optional(),
+    arabicText: arabicText.optional(),
   })
   .refine((v) => Object.keys(v).length > 0, "Nothing to change.");
 export const armInput = z.strictObject({
   classGroupId: z.string().min(1),
   name: armName,
   capacity: z.number().int().min(1).max(500).nullable().optional(),
+  arabicText: arabicText.optional(),
 });
 export const armPatch = z
   .strictObject({
     name: armName.optional(),
     capacity: z.number().int().min(1).max(500).nullable().optional(),
     archived: z.boolean().optional(),
+    arabicText: arabicText.optional(),
   })
   .refine((v) => Object.keys(v).length > 0, "Nothing to change.");
 const code = subjectCode;
-export const subjectInput = z.strictObject({ branchId: z.string().min(1), name, code: code.nullable().optional() });
+export const subjectInput = z.strictObject({
+  branchId: z.string().min(1),
+  name,
+  code: code.nullable().optional(),
+  arabicText: arabicText.optional(),
+});
 export const subjectPatch = z
-  .strictObject({ name: name.optional(), code: code.nullable().optional(), archived: z.boolean().optional() })
+  .strictObject({
+    name: name.optional(),
+    code: code.nullable().optional(),
+    archived: z.boolean().optional(),
+    arabicText: arabicText.optional(),
+  })
   .refine((v) => Object.keys(v).length > 0, "Nothing to change.");
 export const offeringsInput = z.strictObject({ subjectIds: z.array(z.string().min(1)).max(100) });
 
@@ -111,11 +126,13 @@ export async function listClassGroups(branchId: string, includeArchived = false)
     name: g.name,
     sortOrder: g.sortOrder,
     gradeLabel: g.gradeLabel,
+    arabicText: g.arabicText,
     archivedAt: g.archivedAt,
     subjectIds: g.offerings.map((o) => o.subjectId),
     arms: g.arms.map((a) => ({
       id: a.id,
       name: a.name,
+      arabicText: a.arabicText,
       capacity: a.capacity,
       isDefault: a.isDefault,
       archivedAt: a.archivedAt,
@@ -139,7 +156,13 @@ export async function createClassGroup(actorUserId: string, input: z.infer<typeo
   try {
     return await prisma.$transaction(async (tx) => {
       const created = await tx.classGroup.create({
-        data: { branchId: input.branchId, name: input.name, sortOrder: input.sortOrder ?? 0, gradeLabel: input.gradeLabel ?? null },
+        data: {
+          branchId: input.branchId,
+          name: input.name,
+          sortOrder: input.sortOrder ?? 0,
+          gradeLabel: input.gradeLabel ?? null,
+          arabicText: input.arabicText ?? null,
+        },
       });
       await tx.auditLog.create({
         data: {
@@ -151,6 +174,7 @@ export async function createClassGroup(actorUserId: string, input: z.infer<typeo
             name: created.name,
             branchId: created.branchId,
             gradeLabel: created.gradeLabel,
+            arabicText: created.arabicText,
             withoutArms: input.withoutArms === true,
           },
         },
@@ -173,6 +197,7 @@ export async function updateClassGroup(actorUserId: string, id: string, patch: z
         ...(patch.name !== undefined ? { name: patch.name } : {}),
         ...(patch.sortOrder !== undefined ? { sortOrder: patch.sortOrder } : {}),
         ...(patch.gradeLabel !== undefined ? { gradeLabel: patch.gradeLabel } : {}),
+        ...(patch.arabicText !== undefined ? { arabicText: patch.arabicText } : {}),
         ...(patch.archived !== undefined ? { archivedAt: patch.archived ? (before.archivedAt ?? new Date()) : null } : {}),
       },
     });
@@ -181,8 +206,20 @@ export async function updateClassGroup(actorUserId: string, id: string, patch: z
       patch.archived === true ? "CLASS_GROUP_ARCHIVED" : patch.archived === false ? "CLASS_GROUP_RESTORED" : "CLASS_GROUP_UPDATED",
       "ClassGroup",
       id,
-      { name: updated.name, sortOrder: updated.sortOrder, gradeLabel: updated.gradeLabel, archived: updated.archivedAt !== null },
-      { name: before.name, sortOrder: before.sortOrder, gradeLabel: before.gradeLabel, archived: before.archivedAt !== null },
+      {
+        name: updated.name,
+        sortOrder: updated.sortOrder,
+        gradeLabel: updated.gradeLabel,
+        arabicText: updated.arabicText,
+        archived: updated.archivedAt !== null,
+      },
+      {
+        name: before.name,
+        sortOrder: before.sortOrder,
+        gradeLabel: before.gradeLabel,
+        arabicText: before.arabicText,
+        archived: before.archivedAt !== null,
+      },
     );
     return updated;
   } catch (error) {
@@ -196,10 +233,17 @@ export async function createArm(actorUserId: string, input: z.infer<typeof armIn
   if (group.archivedAt) throw new ConflictError("That class is archived. Restore it before adding an arm.");
   try {
     const created = await prisma.classArm.create({
-      data: { branchId: group.branchId, classGroupId: group.id, name: input.name, capacity: input.capacity ?? null },
+      data: {
+        branchId: group.branchId,
+        classGroupId: group.id,
+        name: input.name,
+        capacity: input.capacity ?? null,
+        arabicText: input.arabicText ?? null,
+      },
     });
     await audit(actorUserId, "CLASS_ARM_CREATED", "ClassArm", created.id, {
       name: created.name,
+      arabicText: created.arabicText,
       classGroupId: group.id,
       branchId: group.branchId,
     });
@@ -355,6 +399,7 @@ export async function updateArm(actorUserId: string, id: string, patch: z.infer<
       data: {
         ...(patch.name !== undefined ? { name: patch.name } : {}),
         ...(patch.capacity !== undefined ? { capacity: patch.capacity } : {}),
+        ...(patch.arabicText !== undefined ? { arabicText: patch.arabicText } : {}),
         ...(patch.archived !== undefined ? { archivedAt: patch.archived ? (before.archivedAt ?? new Date()) : null } : {}),
       },
     });
@@ -363,8 +408,8 @@ export async function updateArm(actorUserId: string, id: string, patch: z.infer<
       patch.archived === true ? "CLASS_ARM_ARCHIVED" : patch.archived === false ? "CLASS_ARM_RESTORED" : "CLASS_ARM_UPDATED",
       "ClassArm",
       id,
-      { name: updated.name, capacity: updated.capacity, archived: updated.archivedAt !== null },
-      { name: before.name, capacity: before.capacity, archived: before.archivedAt !== null },
+      { name: updated.name, capacity: updated.capacity, arabicText: updated.arabicText, archived: updated.archivedAt !== null },
+      { name: before.name, capacity: before.capacity, arabicText: before.arabicText, archived: before.archivedAt !== null },
     );
     return updated;
   } catch (error) {
@@ -443,16 +488,19 @@ export async function listSubjects(branchId: string, includeArchived = false, ta
         branchId: true,
         name: true,
         code: true,
+        arabicText: true,
         archivedAt: true,
         department: { select: { id: true, name: true, archivedAt: true } },
         // The catalogue entry it is linked to (task 0119): its tags are shown on the branch's subject (labels only).
-        catalog: { select: { tags: true } },
+        catalog: { select: { tags: true, arabicText: true } },
       },
     })
     .then((rows) =>
       rows.map(({ department, catalog, ...row }) => ({
         ...row,
         tags: catalog?.tags ?? [],
+        // A subject with no Arabic name of its own shows its catalogue entry's (task 0138).
+        catalogArabicText: catalog?.arabicText ?? null,
         department: department && department.archivedAt === null ? { id: department.id, name: department.name } : null,
       })),
     );
@@ -463,11 +511,12 @@ export async function createSubject(actorUserId: string, input: z.infer<typeof s
     // Linked to the catalogue entry of the same name when there is one (task 0119); never creates an entry.
     const catalogId = await catalogIdForName(prisma, input.branchId, input.name);
     const created = await prisma.subject.create({
-      data: { branchId: input.branchId, name: input.name, code: input.code ?? null, catalogId },
+      data: { branchId: input.branchId, name: input.name, code: input.code ?? null, arabicText: input.arabicText ?? null, catalogId },
     });
     await audit(actorUserId, "SUBJECT_CREATED", "Subject", created.id, {
       name: created.name,
       code: created.code,
+      arabicText: created.arabicText,
       branchId: created.branchId,
       ...(created.catalogId ? { catalogId: created.catalogId } : {}),
     });
@@ -486,6 +535,7 @@ export async function updateSubject(actorUserId: string, id: string, patch: z.in
       data: {
         ...(patch.name !== undefined ? { name: patch.name } : {}),
         ...(patch.code !== undefined ? { code: patch.code } : {}),
+        ...(patch.arabicText !== undefined ? { arabicText: patch.arabicText } : {}),
         ...(patch.archived !== undefined ? { archivedAt: patch.archived ? (before.archivedAt ?? new Date()) : null } : {}),
       },
     });
@@ -494,8 +544,8 @@ export async function updateSubject(actorUserId: string, id: string, patch: z.in
       patch.archived === true ? "SUBJECT_ARCHIVED" : patch.archived === false ? "SUBJECT_RESTORED" : "SUBJECT_UPDATED",
       "Subject",
       id,
-      { name: updated.name, code: updated.code, archived: updated.archivedAt !== null },
-      { name: before.name, code: before.code, archived: before.archivedAt !== null },
+      { name: updated.name, code: updated.code, arabicText: updated.arabicText, archived: updated.archivedAt !== null },
+      { name: before.name, code: before.code, arabicText: before.arabicText, archived: before.archivedAt !== null },
     );
     return updated;
   } catch (error) {

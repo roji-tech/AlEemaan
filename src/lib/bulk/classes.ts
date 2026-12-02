@@ -1,7 +1,7 @@
 import "@/lib/zod-csp";
 import { z } from "zod";
 import { armName, structureName } from "@/lib/academics/structure-rules";
-import { listItems, optionalText, repeatedItems } from "./fields";
+import { arabicTextColumn, listItems, optionalArabicText, optionalText, repeatedItems } from "./fields";
 import type { BulkColumn, BulkEntity } from "./types";
 
 // The class kind of the bulk entry (task 0084, requested 2026-11-17), client-safe: one row is one class, with its arms and the subjects it studies written in one cell each ("A, B, C").
@@ -10,7 +10,7 @@ import type { BulkColumn, BulkEntity } from "./types";
 
 export const MAX_ARMS = 30;
 export const MAX_SUBJECTS_PER_CLASS = 100;
-export type ClassRow = { name: string; gradeLabel?: string; arms: string[]; subjects: string[] };
+export type ClassRow = { name: string; gradeLabel?: string; arabicText?: string | null; arms: string[]; subjects: string[] };
 
 export const classColumns: BulkColumn[] = [
   {
@@ -41,6 +41,7 @@ export const classColumns: BulkColumn[] = [
     required: false,
     help: "Names of subjects that already exist in the branch, separated by commas; may be left empty",
   },
+  arabicTextColumn,
 ];
 
 const listOf = (what: string, max: number, item: z.ZodType<string> = structureName) =>
@@ -59,6 +60,7 @@ const listOf = (what: string, max: number, item: z.ZodType<string> = structureNa
 export const classRowSchema: z.ZodType<ClassRow> = z.object({
   name: structureName,
   gradeLabel: optionalText(30),
+  arabicText: optionalArabicText,
   arms: listOf("the arms", MAX_ARMS, armName).default([]),
   subjects: listOf("the subjects", MAX_SUBJECTS_PER_CLASS).default([]),
 }) as unknown as z.ZodType<ClassRow>;

@@ -49,7 +49,13 @@ async function placement(branchId: string, studentId: string, sessionId: string)
       select: {
         branchId: true,
         classArm: {
-          select: { id: true, name: true, classTeacherId: true, classGroup: { select: { id: true, name: true, gradeLabel: true } } },
+          select: {
+            id: true,
+            name: true,
+            arabicText: true,
+            classTeacherId: true,
+            classGroup: { select: { id: true, name: true, gradeLabel: true, arabicText: true } },
+          },
         },
       },
     })

@@ -1,3 +1,4 @@
+import { arabicText } from "@/lib/arabic-text";
 import { classLabel } from "@/lib/academics/class-label";
 import { z } from "zod";
 import { resolveArmId } from "@/lib/academics/structure";
@@ -15,6 +16,7 @@ export const studentInputSchema = z.object({
   firstName: z.string().trim().min(2, "First name must be at least 2 characters").max(60),
   middleName: z.string().trim().max(60).nullable().optional(),
   lastName: z.string().trim().min(2, "Last name must be at least 2 characters").max(60),
+  arabicText: arabicText.optional(),
   gender: z.nativeEnum(Gender),
   // The date of birth is not required (the maintainer, 2026-11-18: only the first name, the last name and the gender are): blank or missing is "not given".
   dateOfBirth: z.preprocess(
@@ -46,6 +48,7 @@ export const studentUpdateSchema = z.object({
   firstName: z.string().trim().min(2).max(60).optional(),
   middleName: z.string().trim().max(60).nullable().optional(),
   lastName: z.string().trim().min(2).max(60).optional(),
+  arabicText: arabicText.optional(),
   gender: z.nativeEnum(Gender).optional(),
   // null clears the date of birth, undefined leaves it as it is.
   dateOfBirth: z.preprocess(
@@ -204,6 +207,7 @@ export async function createStudent(actorUserId: string, rawInput: StudentInput)
           firstName: input.firstName,
           middleName: input.middleName || null,
           lastName: input.lastName,
+          arabicText: input.arabicText ?? null,
           gender: input.gender,
           dateOfBirth: input.dateOfBirth ? new Date(input.dateOfBirth) : null,
           admissionNo,
@@ -357,6 +361,7 @@ export async function updateStudent(
         ...(input.firstName !== undefined ? { firstName: input.firstName } : {}),
         ...(input.middleName !== undefined ? { middleName: input.middleName } : {}),
         ...(input.lastName !== undefined ? { lastName: input.lastName } : {}),
+        ...(input.arabicText !== undefined ? { arabicText: input.arabicText } : {}),
         ...(input.gender !== undefined ? { gender: input.gender } : {}),
         ...(input.dateOfBirth !== undefined ? { dateOfBirth: input.dateOfBirth ? new Date(input.dateOfBirth) : null } : {}),
         ...(input.admissionNo !== undefined ? { admissionNo: input.admissionNo } : {}),
@@ -682,6 +687,7 @@ export async function studentListWhere(
       OR: [
         { firstName: { contains: query, mode: "insensitive" } },
         { lastName: { contains: query, mode: "insensitive" } },
+        { arabicText: { contains: query } },
         { admissionNo: { contains: query, mode: "insensitive" } },
       ],
     });
@@ -743,6 +749,7 @@ export async function listStudents(args: StudentListFilters & { page?: number; l
       firstName: s.firstName,
       middleName: s.middleName,
       lastName: s.lastName,
+      arabicText: s.arabicText,
       gender: s.gender,
       dateOfBirth: dayText(s.dateOfBirth),
       admissionNo: s.admissionNo,

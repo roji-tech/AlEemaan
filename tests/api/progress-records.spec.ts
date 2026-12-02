@@ -659,7 +659,8 @@ test.describe("what a pupil and a guardian see", () => {
     expect(guardian.status).toBe(200);
     const theirs = guardian.json.data.programs[0];
     expect(theirs).toMatchObject({ detail: "SUMMARY", entries: null, profile: null });
-    expect(theirs.summary.month.daysRecorded).toBe(1);
+    // The month starts on the 1st: on the 1st and 2nd, two days ago is still last month.
+    expect(theirs.summary.month.daysRecorded).toBe(day(-2) >= `${day(0).slice(0, 8)}01` ? 1 : 0);
     expect(guardian.text).not.toContain("Private remark");
     expect(guardian.text).not.toContain("Confuses the endings");
     expect(guardian.text).not.toContain("guardianPhone");

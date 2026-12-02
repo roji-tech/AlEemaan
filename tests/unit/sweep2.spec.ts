@@ -79,8 +79,9 @@ test.describe("a draft invitation (task 0101 D2)", () => {
 
 test.describe("the Department column of the bulk staff file (task 0101 D7)", () => {
   const base = { category: "Teaching", firstName: "Amina", lastName: "Yusuf" };
-  test("it is the last column, optional, and read as text", () => {
-    const last = staffColumns[staffColumns.length - 1];
+  test("it comes after every older column (only the later Arabic name follows), optional, and read as text", () => {
+    const [last, after] = staffColumns.slice(-2);
+    expect(after).toMatchObject({ key: "arabicText", required: false });
     expect(last).toMatchObject({ key: "department", label: "Department", required: false });
     expect(staffRowSchema.safeParse({ ...base, department: "Sciences" })).toMatchObject({
       success: true,
@@ -119,8 +120,9 @@ test.describe("the Department column of the bulk staff file (task 0101 D7)", () 
     expect(exportValues.staff({ ...row, departments: ["Languages", "Sciences"] }).department).toBe("Languages; Sciences");
     expect(exportValues.staff(row).department).toBe("");
     const table = exportTable("staff", [exportValues.staff({ ...row, departments: ["Sciences"] })]);
-    expect(table.headers.at(-1)).toBe("Department");
-    expect(table.rows[0].at(-1)).toBe("Sciences");
+    // only the later Arabic name (task 0138) follows the department
+    expect(table.headers.slice(-2)).toEqual(["Department", "Arabic name"]);
+    expect(table.rows[0].slice(-2)).toEqual(["Sciences", ""]);
   });
 });
 

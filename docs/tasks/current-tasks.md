@@ -834,3 +834,7 @@
 ## TASK-0137: The school's Arabic report sheets (requested 2026-12-02)
 
 [Task file](0137-arabic-report-sheets.md). One bilingual drawing, three school-wide templates (Primary, Junior secondary, Senior secondary) under superadmin. ONE data-only migration.
+
+## TASK-0138: Arabic names beside the English ones (requested 2026-12-02)
+
+[Task file](0138-arabic-text.md). Optional `arabicText` on subjects and the catalogue, classes and arms, sessions, staff and pupils: forms, lists, bulk import and export, and the Arabic report sheet. ONE migration (nullable columns only): run "Migrate production" straight after merging into prod.
