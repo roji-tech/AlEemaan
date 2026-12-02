@@ -1,8 +1,20 @@
+import type { BulkColumn } from "./types";
+import { ARABIC_TEXT_LABEL, arabicText } from "@/lib/arabic-text";
 import "@/lib/zod-csp";
 import { z } from "zod";
 import { staffEmail, staffPhone } from "@/lib/academics/staff-rules";
 
 // Field rules the bulk kinds share (task 0084), client-safe. An empty cell means "not given" for an optional column.
+
+/// The optional Arabic name column (task 0138), shared by the kinds that store one: subjects, the catalogue, classes, pupils and staff. A header "arabicText" or "Arabic name" is read.
+export const arabicTextColumn: BulkColumn = {
+  key: "arabicText",
+  label: ARABIC_TEXT_LABEL,
+  aliases: ["arabictext", "arabicname"],
+  required: false,
+  help: "The name in Arabic, as it should print; may be left empty",
+};
+export const optionalArabicText = z.preprocess((v) => (typeof v === "string" && v.trim() === "" ? undefined : v), arabicText.optional());
 
 export const blankToUndefined = (v: unknown) => (typeof v === "string" && v.trim() === "" ? undefined : v);
 /// Excel keeps a phone typed as 08031234567 as a NUMBER and drops the zero: ten digits that do not start with 0 get it back.

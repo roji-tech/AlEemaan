@@ -11,7 +11,7 @@ import {
   STAFF_CATEGORY_LABELS,
   STAFF_DETAIL_MAX,
 } from "@/lib/academics/staff-rules";
-import { blankToUndefined, letters, phoneText, toGender } from "./fields";
+import { arabicTextColumn, blankToUndefined, letters, optionalArabicText, phoneText, toGender } from "./fields";
 import type { BulkColumn, BulkEntity } from "./types";
 
 // The staff kind of the bulk entry (task 0084), client-safe: columns and the row's rules, which are the SAME field rules as the single form (`staff-rules.ts`).
@@ -44,6 +44,7 @@ export type StaffRow = {
   title?: string;
   firstName: string;
   lastName: string;
+  arabicText?: string | null;
   phone?: string;
   email?: string;
   gender?: "MALE" | "FEMALE";
@@ -133,6 +134,7 @@ export const staffColumns: BulkColumn[] = [
     required: false,
     help: "The name of one of the branch's departments; only used when the branch uses departments; may be left empty",
   },
+  arabicTextColumn,
 ];
 
 /// The staff kind with the branch's own departments offered as a dropdown in the template and the grid (task 0101 D7). `null` = the branch does not use departments: the column stays (a file
@@ -152,6 +154,7 @@ export const staffRowSchema: z.ZodType<StaffRow> = z.object({
   title: z.preprocess(blankToUndefined, staffTitle.optional()),
   firstName: personName,
   lastName: personName,
+  arabicText: optionalArabicText,
   phone: z.preprocess(phoneText, staffPhone.optional()),
   email: z.preprocess(blankToUndefined, staffEmail.optional()),
   gender: z.preprocess(toGender, staffGender.optional()),

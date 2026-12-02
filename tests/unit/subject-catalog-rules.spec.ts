@@ -126,7 +126,7 @@ const row = (values: Record<string, string>, line = 2): SourceRow => ({
 });
 
 test("the catalogue file: Subject, Code and an optional Tags column with semicolons, the single form's rules", () => {
-  expect(subjectCatalogEntity.columns.map((c) => c.key)).toEqual(["name", "code", "tags"]);
+  expect(subjectCatalogEntity.columns.map((c) => c.key)).toEqual(["name", "code", "arabicText", "tags"]);
   expect(subjectCatalogEntity.columns.find((c) => c.key === "tags")?.required).toBe(false);
   const ok = validateRows(subjectCatalogEntity, [row({ code: "mth", tags: "Core; Basic ;core" })]);
   expect(ok.verdicts[0]?.status).toBe("ready");
@@ -144,6 +144,6 @@ test("the catalogue file: Subject, Code and an optional Tags column with semicol
 
 test("a branch's subjects export carries the tags as a last column", () => {
   const table = exportTable("subjects", [{ name: "English", code: "ENG", tags: "core; basic" }]);
-  expect(table.headers).toEqual(["Subject", "Code", "Tags"]);
-  expect(table.rows).toEqual([["English", "ENG", "core; basic"]]);
+  expect(table.headers).toEqual(["Subject", "Code", "Arabic name", "Tags"]);
+  expect(table.rows).toEqual([["English", "ENG", "", "core; basic"]]);
 });

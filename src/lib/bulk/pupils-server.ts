@@ -201,6 +201,7 @@ export const pupilKind: ServerKind<PupilRow, PupilBulkCtx> = {
           firstName: row.firstName,
           middleName: row.middleName ?? null,
           lastName: row.lastName,
+          arabicText: row.arabicText ?? null,
           gender: row.gender,
           dateOfBirth: row.dateOfBirth ? new Date(row.dateOfBirth) : null,
           admissionNo,
