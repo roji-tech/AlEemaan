@@ -383,6 +383,20 @@ export async function ensureDefaultReportCardLayouts() {
       isLegacy: false,
       options: { logo: true, signatureLine: true, nextTermDate: true },
     })),
+    // The three printed Arabic report sheets (task 0137): looks only, too.
+    ...(
+      [
+        ["ARABIC_PRIMARY", "Arabic report sheet (primary)"],
+        ["ARABIC_JUNIOR", "Arabic report sheet (junior secondary)"],
+        ["ARABIC_SENIOR", "Arabic report sheet (senior secondary)"],
+      ] as const
+    ).map(([code, name]) => ({
+      code,
+      name,
+      type: "DEFAULT" as const,
+      isLegacy: false,
+      options: { logo: true, signatureLine: true, nextTermDate: false },
+    })),
     {
       code: "LEGACY",
       name: "Legacy Layout",

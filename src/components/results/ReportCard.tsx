@@ -1,4 +1,6 @@
 import type { ReactNode } from "react";
+import { ArabicReportSheet } from "@/components/results/ArabicReportSheet";
+import { isArabicSheet } from "@/lib/results/arabic-sheet";
 import { TemplateReportCard, isTemplateLayout } from "@/components/results/TemplateReportCard";
 import { classText } from "@/lib/academics/report-card-rules";
 
@@ -78,6 +80,8 @@ function Tile({ label, children }: { label: string; children: ReactNode }) {
 }
 
 export function ReportCard({ card, origin }: { card: Card; origin: string }) {
+  // The Arabic report sheets (task 0137) have their own bilingual drawing.
+  if (isArabicSheet(card.layout?.code)) return <ArabicReportSheet card={card} origin={origin} />;
   // The school's four printed cards (task 0116) have their own drawing.
   if (isTemplateLayout(card.layout?.code)) return <TemplateReportCard card={card} origin={origin} />;
   const s = card.summary;

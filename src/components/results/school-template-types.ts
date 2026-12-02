@@ -33,6 +33,9 @@ export const LAYOUT_NAMES: Record<string, string> = {
   BASIC: "Basic class card",
   JUNIOR: "Junior secondary card",
   SENIOR: "Senior secondary card",
+  ARABIC_PRIMARY: "Arabic report sheet (primary)",
+  ARABIC_JUNIOR: "Arabic report sheet (junior secondary)",
+  ARABIC_SENIOR: "Arabic report sheet (senior secondary)",
 };
 export const layoutName = (code: string | null): string => (code ? (LAYOUT_NAMES[code] ?? code) : "The branch's standard layout");
 
