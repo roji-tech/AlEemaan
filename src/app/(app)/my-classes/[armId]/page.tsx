@@ -8,9 +8,9 @@ import { resolveBranchRole } from "@/lib/auth/branch-access";
 import { checkArmAttendanceAccess } from "@/lib/attendance/access";
 import { classLabel, isHiddenArm } from "@/lib/academics/class-label";
 import { classSubjectChoices } from "@/lib/academics/class-subjects";
-import { gradingInUse, marksOf, statusRows, termNow } from "@/lib/academics/staff-overview";
+import { gradingInUse, marksOf, statusRows, termNow, todayText } from "@/lib/academics/staff-overview";
 import { staffPermissionsOf } from "@/lib/academics/staff-permissions";
-import { withPhotos } from "@/lib/photos/service";
+import { photosAvailable, withPhotos } from "@/lib/photos/service";
 import { teachingArms } from "@/lib/academics/teaching";
 import { CURRENT_PLACE } from "@/lib/students/visibility";
 import { LIVE_STAFF } from "@/lib/drafts/live";
@@ -21,6 +21,7 @@ import { CollapsibleSection } from "@/components/ui/CollapsibleSection";
 import { Avatar } from "@/components/ui/Avatar";
 import { ArrowLeftIcon } from "@/components/ui/icons";
 import { AddClassSubjects } from "@/components/teaching/AddClassSubjects";
+import { AddPupil } from "@/components/students/AddPupil";
 import { GradingCards } from "@/components/teaching/GradingCards";
 import { MarksBar, marksStages } from "@/components/teaching/TeachingSections";
 
@@ -109,6 +110,8 @@ export default async function MyClassPage({ params }: { params: Promise<{ armId:
   const mayEnter = (subjectId: string) =>
     isAdmin || (mayWrite && (teaches.has(subjectId) || (isClassTeacher && permissions.classTeacherEnterMarks)));
   const mayAdd = isAdmin || (mayWrite && isClassTeacher && permissions.classTeacherAddSubjects);
+  // Administrators register pupils on the Students page, with their guardians; this is the class teacher's (task 0149).
+  const mayAddPupils = !isAdmin && mayWrite && isClassTeacher && permissions.classTeacherAddPupils;
   const offered = offerings.map((o) => o.subject);
   const mayTakeFromCatalogue = isAdmin || permissions.classTeacherAddFromCatalogue;
   const choices = mayAdd ? await classSubjectChoices(arm.branchId, arm.classGroupId, mayTakeFromCatalogue) : null;
@@ -276,7 +279,20 @@ export default async function MyClassPage({ params }: { params: Promise<{ armId:
         )}
       </CollapsibleSection>
 
-      <CollapsibleSection id="class-pupils" title={`Pupils (${pupils.length})`} bodyClassName="mt-3 space-y-3">
+      <CollapsibleSection
+        id="class-pupils"
+        title={`Pupils (${pupils.length})`}
+        bodyClassName="mt-3 space-y-3"
+        actions={
+          mayAddPupils && (
+            <AddPupil
+              classes={[{ armId: arm.id, label, photos: photosAvailable() && permissions.classTeacherEditPupils }]}
+              today={todayText()}
+              className={PRIMARY}
+            />
+          )
+        }
+      >
         {isClassTeacher && permissions.classTeacherEditPupils && pupils.length > 0 && (
           <p className="text-sm text-fg-muted">To correct a pupil&apos;s name or details, open the pupil.</p>
         )}

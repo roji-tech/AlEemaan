@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
+import { ProgramPlaceStatus, Role } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { requirePageSession } from "@/lib/auth/page-session";
-import { adminScope, branchIdsFor, mayAdminister } from "@/lib/auth/branch-access";
+import { adminScope, branchIdsFor, mayAdminister, resolveBranchRole } from "@/lib/auth/branch-access";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { StudentsPanel } from "@/components/students/StudentsPanel";
+import type { AddableClass } from "@/components/students/AddPupil";
 import { branchAdminMaySuspend } from "@/lib/standing/settings-service";
 import { staffPermissionsIn } from "@/lib/academics/staff-permissions";
 import { teachingArms } from "@/lib/academics/teaching";
-import { ProgramPlaceStatus } from "@prisma/client";
 import { todayText } from "@/lib/academics/staff-overview";
 import { photosAvailable } from "@/lib/photos/service";
 import { viewerOf } from "@/lib/programs/access";
@@ -54,6 +55,16 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
   // Whether this person corrects the details of some pupils themself: class teacher of an arm, in a branch that lets class teachers (task 0142).
   const correctsOwn = arms.some((a) => a.isClassTeacher && permissions.get(a.branchId)?.classTeacherEditPupils);
   const ownClasses = Object.fromEntries(narrowed.map((id) => [id, arms.filter((a) => a.branchId === id).map((a) => a.armId)]));
+  // The classes this person adds pupils to as their class teacher (task 0149): a teaching sign-in in the branch, while the branch lets class teachers. The route asks again.
+  const canStore = photosAvailable();
+  const addTo: Record<string, AddableClass[]> = {};
+  for (const id of asStaff) {
+    const allowed = permissions.get(id)!;
+    const own = arms.filter((a) => a.branchId === id && a.isClassTeacher);
+    if (own.length === 0 || !allowed.classTeacherAddPupils || (await resolveBranchRole(session.userId, id)) !== Role.TEACHING_STAFF)
+      continue;
+    addTo[id] = own.map((a) => ({ armId: a.armId, label: a.label, photos: canStore && allowed.classTeacherEditPupils }));
+  }
 
   // A branch made for a program (task 0043, 8.6) says how pupils of the other branches join it (task 0110), to whoever has a place in that program: a super admin may add them (while
   // programs are on for the school), and a super admin or program admin sees how many there are. Display only: the program's API decides on every request.
@@ -87,9 +98,13 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
           isAdmin
             ? "Register pupils, put them in a class, keep guardian contacts, and import a whole class from a spreadsheet. Nothing is ever deleted - pupils are archived."
             : `The pupils of your ${narrowed.length > 0 ? "classes" : "branches"}. ${
-                correctsOwn
-                  ? "As a class teacher you can correct your own pupils' names and details with Edit. An administrator makes other changes."
-                  : "Only an administrator of a branch can change them."
+                correctsOwn && Object.keys(addTo).length > 0
+                  ? "As a class teacher you can add a pupil to your class and correct your own pupils' details with Edit. An administrator makes other changes."
+                  : correctsOwn
+                    ? "As a class teacher you can correct your own pupils' names and details with Edit. An administrator makes other changes."
+                    : Object.keys(addTo).length > 0
+                      ? "As a class teacher you can add a pupil to your class. An administrator makes other changes."
+                      : "Only an administrator of a branch can change them."
               }`
         }
       />
@@ -101,7 +116,8 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
         <StudentsPanel
           standingCan={standingCan}
           today={todayText()}
-          photos={photosAvailable()}
+          photos={canStore}
+          addTo={addTo}
           programs={programs}
           ownClasses={ownClasses}
           initialBranchId={one(query.branch)}
