@@ -160,12 +160,6 @@ test("a card carries them only when published, whole, in the current session and
   expect(signed.teacher?.src).toMatch(/^data:image\/png/);
   expect((await card(w, admin.cookie, true)).signatures).toBeNull(); // a preview is never signed
 
-  const second = await db.subject.create({ data: { branchId: home.id, name: "English mine" } });
-  await db.subjectOffering.create({ data: { branchId: home.id, classGroupId: w.group.id, subjectId: second.id } });
-  const waiting = await mark(w, admin.user.id, "SUBMITTED", second.id);
-  expect((await card(w, admin.cookie)).signatures).toBeNull(); // part of the term is still unpublished
-  await db.result.delete({ where: { id: waiting.id } });
-
   await db.academicSession.update({ where: { id: w.session.id }, data: { status: "CLOSED" } });
   expect((await card(w, admin.cookie)).signatures).toBeNull(); // an old session's card keeps its lines
   await db.academicSession.update({ where: { id: w.session.id }, data: { status: "ACTIVE" } });
@@ -173,7 +167,17 @@ test("a card carries them only when published, whole, in the current session and
   await db.classArm.update({ where: { id: w.arm.id }, data: { classTeacherId: null } });
   expect((await card(w, admin.cookie)).signatures?.teacher).toBeNull();
 
-  await api("/api/v1/settings/report-signatures", { method: "PUT", cookie: admin.cookie, body: { branchId: home.id, enabled: false } });
+  const turn = (enabled: boolean) =>
+    api("/api/v1/settings/report-signatures", { method: "PUT", cookie: admin.cookie, body: { branchId: home.id, enabled } });
+  await turn(false);
+  expect((await card(w, admin.cookie)).signatures).toBeNull();
+  await turn(true);
+  expect((await card(w, admin.cookie)).signatures).not.toBeNull();
+
+  // part of the term still unpublished (last: a submitted result cannot be deleted again)
+  const second = await db.subject.create({ data: { branchId: home.id, name: "English mine" } });
+  await db.subjectOffering.create({ data: { branchId: home.id, classGroupId: w.group.id, subjectId: second.id } });
+  await mark(w, admin.user.id, "SUBMITTED", second.id);
   expect((await card(w, admin.cookie)).signatures).toBeNull();
 });
 
