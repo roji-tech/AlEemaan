@@ -88,7 +88,7 @@ test("a class teacher edits from the Students list: Edit on their own pupils ope
   const form = page.getByRole("dialog");
   await expect(form).toContainText(mine.student.admissionNo);
   await expect(form.getByText("No changes yet")).toBeVisible();
-  await form.getByRole("group", { name: "Day or boarding" }).getByText("Boarding").click();
+  await form.getByRole("group", { name: "Day or boarding" }).getByText("Boarding", { exact: true }).click();
   await form.getByLabel("Middle name (optional)").fill("Aishah");
   await expect(form.getByText("2 changes")).toBeVisible();
   await expectAccessible(page, "the edit window on the list");
