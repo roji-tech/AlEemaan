@@ -473,7 +473,8 @@ test.describe("superadmins and branch administrators", () => {
     const nav = page.getByRole("navigation", { name: "Main" });
     await expect(nav.getByRole("link", { name: "Users" })).toBeVisible();
     await expect(nav.getByRole("link", { name: "Branches" })).toHaveCount(0);
-    await expect(nav.getByRole("link", { name: "Settings" })).toHaveCount(0);
+    await expect(nav.getByRole("link", { name: "Settings", exact: true })).toHaveCount(0);
+    await expect(nav.getByRole("link", { name: "Branch settings" })).toBeVisible(); // theirs, since task 0151
     for (const path of ["/branches", "/settings"]) {
       await page.goto(path);
       await expect(page.getByText("You don't have access to this page")).toBeVisible();

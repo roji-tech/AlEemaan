@@ -151,10 +151,19 @@ export async function generateAdmissionNo(tx: Tx, year: number): Promise<string>
 
 export type StudentResult<T> = { ok: true; data: T } | { ok: false; error: string; code: string; details?: Record<string, unknown> };
 
+/// Where a pupil added from a class goes (task 0149): that arm, decided by the route from the address, never by the request. `armName` is null for a class used without arms.
+export type ArmPlace = { armId: string; className: string; armName: string | null };
+
 /**
  * Creates a student record with namesake duplicate protection and audited override.
+ * `place` (task 0149): the pupil is added from a class. They are placed in that arm in the active session, and refused when there is none, so nothing is made outside the class.
+ * `via: "CLASS_TEACHER"`: the person is the arm's class teacher. A namesake's admission number is not told to them, and the audit says so.
  */
-export async function createStudent(actorUserId: string, rawInput: StudentInput): Promise<StudentResult<{ student: unknown }>> {
+export async function createStudent(
+  actorUserId: string,
+  rawInput: StudentInput,
+  by: { place?: ArmPlace; via?: "CLASS_TEACHER" } = {},
+): Promise<StudentResult<{ student: unknown }>> {
   const input = studentInputSchema.parse(rawInput);
   const now = new Date();
   const year = now.getFullYear();
@@ -162,6 +171,17 @@ export async function createStudent(actorUserId: string, rawInput: StudentInput)
   return prisma
     .$transaction(async (tx): Promise<StudentResult<{ student: unknown; enrolled: boolean }>> => {
       await lockStudents(tx);
+
+      const place = by.place;
+      if (
+        place &&
+        (await tx.academicSession.count({ where: { branchId: input.branchId, status: SessionStatus.ACTIVE, archivedAt: null } })) === 0
+      )
+        return {
+          ok: false,
+          error: "This branch has no active session yet, so a pupil can't be added to a class. Ask an administrator.",
+          code: "NO_ACTIVE_SESSION",
+        };
 
       // 1. Duplicate detection
       const duplicate = await findDuplicate(
@@ -175,12 +195,18 @@ export async function createStudent(actorUserId: string, rawInput: StudentInput)
       );
 
       if (duplicate && !input.allowDuplicate) {
-        return {
-          ok: false,
-          error: `A student with this ${namesakeText(!!input.dateOfBirth, duplicate)} already exists (Admission No: ${duplicate.admissionNo}). Confirm namesake override to register.`,
-          code: "POSSIBLE_DUPLICATE",
-          details: { existingAdmissionNo: duplicate.admissionNo },
-        };
+        return by.via
+          ? {
+              ok: false,
+              error: `A pupil of this branch already has the same ${namesakeText(!!input.dateOfBirth, duplicate)}. Check that this is a different child, then confirm to add.`,
+              code: "POSSIBLE_DUPLICATE",
+            }
+          : {
+              ok: false,
+              error: `A student with this ${namesakeText(!!input.dateOfBirth, duplicate)} already exists (Admission No: ${duplicate.admissionNo}). Confirm namesake override to register.`,
+              code: "POSSIBLE_DUPLICATE",
+              details: { existingAdmissionNo: duplicate.admissionNo },
+            };
       }
 
       // 2. Admission Number resolution
@@ -245,7 +271,9 @@ export async function createStudent(actorUserId: string, rawInput: StudentInput)
 
       // 4. Optional active session enrolment
       let enrolled = false;
-      if (input.className) {
+      const className = place?.className ?? input.className;
+      const armName = place ? place.armName : input.arm || null;
+      if (className) {
         const activeSession = await tx.academicSession.findFirst({
           where: { branchId: input.branchId, status: SessionStatus.ACTIVE, archivedAt: null },
         });
@@ -255,9 +283,9 @@ export async function createStudent(actorUserId: string, rawInput: StudentInput)
               studentId: student.id,
               branchId: input.branchId,
               sessionId: activeSession.id,
-              className: input.className,
-              arm: input.arm || null,
-              classArmId: await resolveArmId(tx, input.branchId, input.className, input.arm),
+              className,
+              arm: armName,
+              classArmId: place?.armId ?? (await resolveArmId(tx, input.branchId, className, armName)),
               status: EnrollmentStatus.ACTIVE,
             },
           });
@@ -277,6 +305,8 @@ export async function createStudent(actorUserId: string, rawInput: StudentInput)
             admissionNo,
             branchId: input.branchId,
             ...(input.isDraft ? { isDraft: true } : {}),
+            ...(by.via ? { via: by.via } : {}),
+            ...(place ? { classArmId: place.armId } : {}),
             ...(duplicate && input.allowDuplicate ? { duplicateOverridden: true, existingAdmissionNo: duplicate.admissionNo } : {}),
           },
         },

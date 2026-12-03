@@ -12,6 +12,7 @@ import { getJson, sendJson } from "@/components/auth/postJson";
 type Permissions = {
   viewAllPupils: boolean;
   classTeacherEditPupils: boolean;
+  classTeacherAddPupils: boolean;
   classTeacherEnterMarks: boolean;
   classTeacherAddSubjects: boolean;
   classTeacherAddFromCatalogue: boolean;
@@ -27,6 +28,11 @@ const SWITCHES: { name: keyof Permissions; label: string; hint: string; under?: 
     name: "classTeacherEditPupils",
     label: "Class teachers correct their pupils' names and details",
     hint: "Names, Arabic name, gender, date of birth, day or boarding. Admission number, class, guardians and standing stay with administrators.",
+  },
+  {
+    name: "classTeacherAddPupils",
+    label: "Class teachers add new pupils to their class",
+    hint: "To their own class only. The admission number is given automatically; guardians are added by an administrator.",
   },
   {
     name: "classTeacherEnterMarks",

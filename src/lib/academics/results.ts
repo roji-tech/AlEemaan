@@ -117,14 +117,34 @@ const sameParts = (a: StoredPart[], b: StoredPart[]) =>
   a.length === b.length &&
   a.every((p, i) => p.name === b[i].name && hundredths(p.score) === hundredths(b[i].score) && hundredths(p.max) === hundredths(b[i].max));
 
-/// The sheet: the arm's students for the term, the scheme's parts, and what has been entered so far.
-export async function getSheet(branchId: string, q: z.infer<typeof sheetQuery>) {
+/// The names of the people who entered these, as the staff of the branch know them: the staff record linked to the account, else the account's own name.
+async function enteredByNames(branchId: string, userIds: string[]): Promise<Map<string, string>> {
+  if (userIds.length === 0) return new Map();
+  const [records, users] = await Promise.all([
+    prisma.staffRecord.findMany({
+      where: { branchId, userId: { in: userIds } },
+      select: { userId: true, title: true, firstName: true, lastName: true },
+    }),
+    prisma.user.findMany({ where: { id: { in: userIds } }, select: { id: true, name: true } }),
+  ]);
+  const named = new Map(records.map((r) => [r.userId!, [r.title, r.firstName, r.lastName].filter(Boolean).join(" ")]));
+  for (const u of users) if (!named.has(u.id) && u.name) named.set(u.id, u.name);
+  return named;
+}
+
+/// The sheet: the arm's students for the term, the scheme's parts, and what has been entered so far. For each draft it says whether `viewer` may submit it (their own, or any for an
+/// administrator - the rule `transitionResults` applies) and, when someone else entered it, who (task 0150): several teachers can share a sheet.
+export async function getSheet(branchId: string, q: z.infer<typeof sheetQuery>, viewer: { userId: string; role: Role }) {
   const ctx = await loadContext(branchId, q.periodId, q.classArmId, q.subjectId);
   const roster = await rosterOf(branchId, ctx.period.sessionId, q.classArmId);
   const results = await prisma.result.findMany({
     where: { branchId, periodId: q.periodId, subjectId: q.subjectId, classArmId: q.classArmId },
   });
   const byStudent = new Map(results.map((r) => [r.studentId, r]));
+  const others = [
+    ...new Set(results.flatMap((r) => (r.status === "DRAFT" && r.enteredByUserId !== viewer.userId ? [r.enteredByUserId] : []))),
+  ];
+  const names = await enteredByNames(branchId, others);
   return {
     period: { id: ctx.period.id, label: ctx.period.label, session: ctx.period.session.label },
     classArm: { id: ctx.arm.id, name: ctx.arm.name, classGroupName: ctx.arm.classGroup.name },
@@ -160,6 +180,9 @@ export async function getSheet(branchId: string, q: z.infer<typeof sheetQuery>) 
               total: num(r.total),
               gradeLetter: r.gradeLetter,
               gradeRemark: r.gradeRemark,
+              submittable: r.status === "DRAFT" && (viewer.role === Role.ADMIN || r.enteredByUserId === viewer.userId),
+              enteredBy:
+                r.status === "DRAFT" && r.enteredByUserId !== viewer.userId ? (names.get(r.enteredByUserId) ?? "another person") : null,
             }
           : null,
       };

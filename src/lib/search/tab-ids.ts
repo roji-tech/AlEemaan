@@ -13,6 +13,8 @@ export const SETTINGS_TAB_IDS = [
   "discipline",
   "signin",
 ] as const;
+/// Branch settings (administrators who are not superadmins, task 0151).
+export const BRANCH_SETTINGS_TAB_IDS = ["staff", "details", "signatures", "signin", "programs", "discipline"] as const;
 /// Academics (administrators): the same ids as `components/academics/sections.ts`, which is the page's own list and is compared with this one by a test.
 export const ACADEMICS_TAB_IDS = ["classes", "subjects", "catalogue", "sessions", "grading", "staff", "departments", "promotion"] as const;
 /// Approvals: `self` is shown to superadmins only.
