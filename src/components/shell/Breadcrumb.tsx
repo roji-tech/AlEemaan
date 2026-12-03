@@ -7,8 +7,9 @@ import { PAGE_LABELS } from "./nav";
 /// and the page. `aria-current="page"` marks the last crumb.
 export function Breadcrumb({ section }: { section: string }) {
   const pathname = usePathname();
-  // A class's own page (task 0139) is the one address with an id in it.
-  const page = PAGE_LABELS[pathname] ?? (pathname.startsWith("/my-classes/") ? "My class" : undefined);
+  // The two addresses with an id in them: a class's own page (task 0139) and a pupil's file (task 0141).
+  const page =
+    PAGE_LABELS[pathname] ?? (pathname.startsWith("/my-classes/") ? "My class" : pathname.startsWith("/students/") ? "Student" : undefined);
 
   return (
     <nav aria-label="Breadcrumb">

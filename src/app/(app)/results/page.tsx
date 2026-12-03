@@ -64,6 +64,7 @@ export default async function ResultsPage({ searchParams }: { searchParams: Prom
           initialTab={one(query.tab)}
           initialArmId={one(query.arm)}
           initialSubjectId={one(query.subject)}
+          initialStudentId={one(query.student)}
         />
       )}
     </div>
