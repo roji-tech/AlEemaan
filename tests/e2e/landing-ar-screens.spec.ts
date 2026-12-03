@@ -9,7 +9,7 @@ import { brand } from "@/lib/brand";
 import { labelsAr, landingAr, nameAr } from "@/lib/landing-ar";
 
 // The landing page in Arabic (task 0050) in a real browser, on the desktop and on a phone: right to left and mirrored, in the Arabic font, readable by a screen reader (language and direction on the
-// page's own element), the link between the two languages both ways, no script needed, a signed-in person never sees it. Axe (WCAG 2.2 A/AA) and horizontal overflow in BOTH themes, also at
+// page's own element), the link between the two languages both ways, no script needed, a signed-in person can read it too. Axe (WCAG 2.2 A/AA) and horizontal overflow in BOTH themes, also at
 // 320 px wide and with larger text.
 
 const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
@@ -132,7 +132,7 @@ test.describe("what a signed-out visitor sees at /ar", () => {
     for (const c of landingAr.covers) await expect(section(landingAr.coversHeading)).toContainText(c.text);
     for (const p of landingAr.people) await expect(section(landingAr.peopleHeading)).toContainText(p.text);
     // the hero, the branches, the people, the programs, what the school stands for and the closing band (no contact section while the profile has no contact detail)
-    await expect(page.getByRole("region")).toHaveCount(6);
+    await expect(page.getByRole("main").getByRole("region")).toHaveCount(6);
     await expect(section(landingAr.coversHeading).locator("svg")).toHaveCount(0);
   });
 });
@@ -184,15 +184,18 @@ test.describe("mirrored", () => {
 });
 
 test.describe("between the two languages", () => {
-  test("from the Arabic page the English link says English, is marked as English, and opens the English page", async ({ page }) => {
+  test("from the Arabic page the English link says English, is marked as English, and opens the school's English home page", async ({
+    page,
+  }) => {
     await page.goto("/ar");
     const link = page.getByRole("banner").getByRole("link", { name: "English", exact: true });
-    await expect(link).toHaveAttribute("href", "/product");
+    await expect(link).toHaveAttribute("href", "/");
     await expect(link).toHaveAttribute("lang", "en");
     await expect(link).toHaveAttribute("hreflang", "en");
     await link.click();
-    await expect(page).toHaveURL(/\/product$/);
-    await expect(page.getByRole("heading", { level: 1, name: brand.landing.headline })).toBeVisible();
+    await expect(page).toHaveURL(/:\d+\/$/); // the school's English home page
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: landingAr.headline })).toHaveCount(0);
   });
 
   test("from the English page the Arabic link says Arabic in Arabic, is marked as Arabic, and opens the Arabic page", async ({ page }) => {
@@ -208,14 +211,14 @@ test.describe("between the two languages", () => {
 });
 
 test.describe("its links and buttons", () => {
-  test("the way in says so in Arabic in four places and leads to /login; the portal link is in the hero and the footer and works", async ({
+  test("the way in says so in Arabic in four places and leads to /select-role; the portal link is in the hero and the footer and works", async ({
     page,
   }) => {
     await page.goto("/ar");
     await expect(page.getByRole("link", { name: labelsAr.signIn, exact: true })).toHaveCount(4);
     await expect(page.getByRole("link", { name: extra.label })).toHaveCount(2);
     await page.getByRole("main").getByRole("link", { name: labelsAr.signIn, exact: true }).first().click();
-    await expect(page).toHaveURL(/\/login$/);
+    await expect(page).toHaveURL(/\/select-role$/);
     await page.goto("/ar");
     await page.getByRole("main").getByRole("link", { name: extra.label }).click();
     await expect(page).toHaveURL(/\/portal$/);
@@ -279,16 +282,16 @@ test.describe("without a script", () => {
     await expect(page.getByRole("heading", { level: 1, name: landingAr.headline })).toBeVisible();
     await expect(page.getByRole("region", { name: landingAr.coversHeading }).getByRole("listitem")).toHaveCount(landingAr.covers.length);
     await page.getByRole("banner").getByRole("link", { name: "English", exact: true }).click();
-    await expect(page).toHaveURL(/\/product$/);
+    await expect(page).toHaveURL(/:\d+\/$/);
   });
 });
 
-test.describe("who does not see it", () => {
-  test("a signed-in person who opens /ar is taken to their dashboard, and never sees the page", async ({ page }) => {
+test.describe("signed in", () => {
+  test("a signed-in person who opens /ar reads the page like anyone else (the website is for everyone)", async ({ page }) => {
     const teacher = await createUser({ role: Role.TEACHING_STAFF, name: "Arabic Landing Teacher" });
     await signInThroughUi(page, teacher);
     await page.goto("/ar");
-    await expect(page).toHaveURL(/\/dashboard$/);
-    await expect(page.getByRole("heading", { level: 1, name: landingAr.headline })).toHaveCount(0);
+    await expect(page).toHaveURL(/\/ar$/);
+    await expect(page.getByRole("heading", { level: 1, name: landingAr.headline })).toBeVisible();
   });
 });
