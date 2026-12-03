@@ -3,6 +3,7 @@ import type { Page } from "@playwright/test";
 import { Gender } from "@prisma/client";
 import { test, expect } from "../support/fixtures";
 import { BRANCH_NAMES, Role, createUser, db, resetDatabase, seedInstance } from "../support/db";
+import { letStaffSeeEveryPupil } from "../support/results-world";
 import { HTTP_URL } from "../support/env";
 import { openRowActions, rowAction, signInThroughUi, switchBranch } from "./helpers";
 
@@ -238,6 +239,7 @@ test.describe("students: a branch administrator", () => {
   test("a teacher only looks: no standing buttons, and the badge shows", async ({ page }) => {
     const { amina } = await seedSchool();
     await db.studentRecord.update({ where: { id: amina.id }, data: { standing: "SUSPENDED" } });
+    await letStaffSeeEveryPupil(amina.branchId); // otherwise a teacher with no class sees no pupil (task 0139)
     await signInThroughUi(page, await createUser({ role: Role.TEACHING_STAFF, name: "Hassan Teacher" }));
     await page.goto("/students");
     await expect(row(page, "Amina Musa").getByText("Suspended", { exact: true })).toBeVisible();

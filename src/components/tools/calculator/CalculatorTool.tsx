@@ -228,7 +228,7 @@ export function CalculatorTool() {
         <button
           type="button"
           onClick={handleEvaluate}
-          className="rounded-xl bg-brand py-3 text-base font-bold text-white shadow-md shadow-brand/20 hover:bg-brand/90 active:scale-95 transition-all"
+          className="rounded-xl bg-brand-strong py-3 text-base font-bold text-white shadow-md shadow-brand-strong/20 hover:bg-brand-strong-hover active:scale-95 transition-all"
         >
           =
         </button>

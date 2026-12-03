@@ -53,7 +53,7 @@ test("staff with no branch: a superadmin adds one under 'Not placed in a branch'
 
   // Not in any branch's list.
   await page.goto(`/academics?tab=staff&branch=${home.id}`);
-  await expect(page.getByRole("heading", { level: 2, name: "Staff" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: "Staff", exact: true })).toBeVisible();
   await expect(page.getByText("Zed Unplaced")).toHaveCount(0);
 
   // Place it.
