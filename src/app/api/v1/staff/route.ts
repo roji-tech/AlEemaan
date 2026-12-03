@@ -7,6 +7,7 @@ import { withBranch } from "@/lib/auth/with-branch";
 import { READ_ROLES, structureCall } from "@/lib/academics/structure-http";
 import { createStaff, listStaff, listStaffAcross, staffInput } from "@/lib/academics/staff";
 import { ALL_BRANCHES } from "@/components/ui/branch-selection";
+import { withPhotos } from "@/lib/photos/service";
 
 // GET  /api/v1/staff?branchId=&status=live|archived|all&q=   the branch's staff records. Any staff role held IN that branch; another branch's id is a 404.
 //      ...?branchId=all   (task 0117) the staff of every branch the caller holds a staff role in (a superadmin: every branch), never more; at most 1000, `truncated` says there were more.
@@ -24,14 +25,18 @@ type Query = Parsed<undefined, z.infer<typeof query>>;
 export const GET = withAuth(
   validate({ query }, async (req, auth: AuthContext, ctx: unknown, input) => {
     if (input.query.branchId === ALL_BRANCHES) {
-      return structureCall("STAFF_LIST_ALL", async () =>
-        ok(await listStaffAcross(auth.userId, { status: input.query.status, q: input.query.q })),
-      );
+      return structureCall("STAFF_LIST_ALL", async () => {
+        const found = await listStaffAcross(auth.userId, { status: input.query.status, q: input.query.q });
+        return ok({ ...found, staff: await withPhotos("staff", found.staff, (p) => p.id) });
+      });
     }
     return withBranch<Query, AuthContext, unknown>(
       { of: ({ query }) => query.branchId, as: "staff-read" },
       async (_req, _auth, _ctx, { query }) =>
-        structureCall("STAFF_LIST", async () => ok({ staff: await listStaff(query.branchId, { status: query.status, q: query.q }) })),
+        structureCall("STAFF_LIST", async () => {
+          const staff = await listStaff(query.branchId, { status: query.status, q: query.q });
+          return ok({ staff: await withPhotos("staff", staff, (p) => p.id) });
+        }),
     )(req, auth, ctx, input);
   }),
   { roles: READ_ROLES },

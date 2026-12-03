@@ -15,6 +15,8 @@ import { QuickToolsTrigger } from "@/components/tools/QuickToolsTrigger";
 export type ShellUser = {
   name: string | null;
   email: string | null;
+  /// Their own photograph (task 0144), when they have one.
+  photo?: string | null;
   /// e.g. "Administrator" — shown under the name.
   roleLabel: string;
   isAdmin: boolean;
@@ -65,7 +67,7 @@ export function AppShell({
         Skip to content
       </a>
 
-      <SidebarFrame person={{ name: user.name, email: user.email, roleLabel: user.roleLabel }}>
+      <SidebarFrame person={{ name: user.name, email: user.email, roleLabel: user.roleLabel, photo: user.photo }}>
         <SidebarNav
           isAdmin={user.isAdmin}
           isSuperAdmin={user.isSuperAdmin}
@@ -92,7 +94,13 @@ export function AppShell({
           <div className="flex items-center gap-2">
             <GlobalSearchButton viewer={viewer} />
             <ThemeToggle />
-            <ProfileMenu name={user.name} email={user.email} roleLabel={user.roleLabel} isSuperAdmin={user.isSuperAdmin} />
+            <ProfileMenu
+              name={user.name}
+              email={user.email}
+              photo={user.photo}
+              roleLabel={user.roleLabel}
+              isSuperAdmin={user.isSuperAdmin}
+            />
           </div>
         </header>
 
@@ -106,6 +114,7 @@ export function AppShell({
       <MobileNav
         name={user.name}
         email={user.email}
+        photo={user.photo}
         roleLabel={user.roleLabel}
         isAdmin={user.isAdmin}
         isSuperAdmin={user.isSuperAdmin}

@@ -162,7 +162,7 @@ test("Export: the subjects as CSV, with the template's header", async ({ page })
   await expect(dialog).toContainText("2 rows saved");
 });
 
-test("the top-bar search finds a member of staff and opens the list on them", async ({ page, isMobile }) => {
+test("the top-bar search finds a member of staff and opens their file", async ({ page, isMobile }) => {
   test.skip(isMobile, "the field is in the top bar from the wide layout; the phone sheet uses the same box");
   await setUp(page);
   await page.goto("/dashboard");
@@ -172,6 +172,7 @@ test("the top-bar search finds a member of staff and opens the list on them", as
   const option = page.getByRole("option").filter({ hasText: "Mrs Amina Yusuf" });
   await expect(option).toContainText("Staff");
   await option.click();
-  await expect(page).toHaveURL(/\/academics\?tab=staff&branch=.+&q=Amina\+Yusuf/);
-  await expect(page.getByRole("searchbox", { name: "Search staff" })).toHaveValue("Amina Yusuf");
+  // someone who may open the person's file goes to it (task 0143), not to the list
+  await expect(page).toHaveURL(/\/staff\/[a-z0-9]+$/);
+  await expect(page.getByRole("heading", { level: 1, name: /Amina Yusuf/ })).toBeVisible();
 });

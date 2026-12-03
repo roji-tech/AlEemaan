@@ -393,6 +393,7 @@ The one screen for adding many people at once (task 0084), the same for every ki
 | `app/(app)/students/[id]/print/page.tsx` | The pupil's profile on one A4 sheet (task 0145), from `pupilFile`; `data-a4-sheet` makes printing leave out the app around it. |
 | `app/(app)/staff/[id]/page.tsx` | A member of staff's file (task 0143), for the branch's administrators and the person themself (`lib/academics/staff-file.ts`). |
 | `people/file-parts.tsx`, `ui/Avatar.tsx` | What the file pages are made of: the profile head, labelled facts, shared button and chip styles; a face or initials. |
+| `photos/PhotoDialog.tsx`, `PhotoEditor.tsx`, `PhotoPickField.tsx` | Photographs (task 0144): the cropper; "Add / Change photo" saved at once; the optional picture on a new-person form. `lib/photos/service.ts` holds who may see and change; `GET /api/v1/photos/[photoId]` serves one. |
 | `ui/ProgressBar.tsx` | A bar with an explicit track and fill, hidden from screen readers (the words beside it carry the figure). |
 | `academics/ArchivedItems.tsx` | "Archived (n)" under the Classes and Subjects lists, each with Restore. |
 | `settings/StaffPermissionsPanel.tsx` | The four per-branch switches: staff see every pupil (off), class teachers enter marks (off), add subjects (on), also from the catalogue (on). On Settings > Staff access and Academics > Staff. |

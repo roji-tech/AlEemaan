@@ -6,11 +6,13 @@ import { classLabel } from "@/lib/academics/class-label";
 import { todayText } from "@/lib/academics/staff-overview";
 import { teachingArms } from "@/lib/academics/teaching";
 import { detailsEditor } from "@/lib/students/details";
+import { photoOf, photosAvailable } from "@/lib/photos/service";
 import { inWords, pupilFile } from "@/lib/students/file";
 import { mayReadPupilResults } from "@/lib/students/visibility";
 import { CHIP, EMPTY, FOCUS, Facts, LINK, ProfileHeader, SECONDARY, TILE, ageOn, formatDay } from "@/components/people/file-parts";
 import { initialsOf } from "@/components/shell/nav";
 import { EditPupilDetails } from "@/components/students/EditPupilDetails";
+import { PhotoEditor } from "@/components/photos/PhotoEditor";
 import { StandingBadge } from "@/components/standing/StandingBadge";
 import { Avatar } from "@/components/ui/Avatar";
 import { CollapsibleSection } from "@/components/ui/CollapsibleSection";
@@ -21,19 +23,12 @@ export const dynamic = "force-dynamic";
 
 // One pupil's file (task 0141): the page the Student Lookup tool, the Students list and a class page link to. Who may open it is who may read the pupil (the same rule as
 // `GET students/[id]`): anyone else, and another branch, gets "not found". An administrator, and the pupil's class teacher while the branch allows it, correct the personal details here
-// (task 0142; `?edit=1` opens the form); everything else is changed on the Students page. An administrator sees the pupil's guardians; other staff see the main contact the Students list
+// (task 0142); everything else is changed on the Students page. An administrator sees the pupil's guardians; other staff see the main contact the Students list
 // already shows them.
 
-export default async function StudentPage({
-  params,
-  searchParams,
-}: {
-  params: Promise<{ id: string }>;
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
-}) {
+export default async function StudentPage({ params }: { params: Promise<{ id: string }> }) {
   const { session } = await requirePageSession();
   const { id } = await params;
-  const { edit } = await searchParams;
   const file = await pupilFile(session.userId, id);
   if (!file) notFound();
   const { student, role, isAdmin, name, className, armId, contacts, guardiansLinked, attendance } = file;
@@ -43,6 +38,8 @@ export default async function StudentPage({
   ]);
   const opensClass = armId !== null && (isAdmin || mine.some((a) => a.armId === armId));
   const editor = await detailsEditor(session.userId, student);
+  const photo = await photoOf("student", student.id);
+  const initials = initialsOf(`${student.firstName} ${student.lastName}`, null);
 
   const details: [string, string][] = [
     ["Admission number", student.admissionNo],
@@ -69,7 +66,14 @@ export default async function StudentPage({
           Students
         </Link>
         <ProfileHeader
-          photo={<Avatar initials={initialsOf(`${student.firstName} ${student.lastName}`, null)} size="xl" />}
+          photo={
+            // Whoever may correct the details may also set the photograph (task 0144), where this deployment can store one.
+            editor && photosAvailable() ? (
+              <PhotoEditor name={name} initials={initials} photo={photo} endpoint={`/api/v1/students/${student.id}/photo`} />
+            ) : (
+              <Avatar initials={initials} src={photo} size="xl" />
+            )
+          }
           name={name}
           description={`${student.admissionNo} · ${student.branch.name} · ${className ?? "No class yet"}`}
           arabicText={student.arabicText}
@@ -86,21 +90,25 @@ export default async function StudentPage({
             <>
               {editor && (
                 <EditPupilDetails
-                  // A new form after each save, filled with what was saved.
-                  key={student.updatedAt.toISOString()}
-                  studentId={student.id}
-                  name={name}
                   today={todayText()}
-                  startOpen={edit === "1"}
+                  photos={photosAvailable()}
                   className={SECONDARY}
-                  saved={{
-                    firstName: student.firstName,
-                    middleName: student.middleName ?? "",
-                    lastName: student.lastName,
-                    arabicText: student.arabicText ?? "",
-                    gender: student.gender,
-                    dateOfBirth: student.dateOfBirth ?? "",
-                    residence: student.residence ?? "",
+                  pupil={{
+                    id: student.id,
+                    name,
+                    initials,
+                    admissionNo: student.admissionNo,
+                    className,
+                    photo,
+                    saved: {
+                      firstName: student.firstName,
+                      middleName: student.middleName ?? "",
+                      lastName: student.lastName,
+                      arabicText: student.arabicText ?? "",
+                      gender: student.gender,
+                      dateOfBirth: student.dateOfBirth ?? "",
+                      residence: student.residence ?? "",
+                    },
                   }}
                 />
               )}

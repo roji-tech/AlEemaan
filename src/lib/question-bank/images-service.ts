@@ -5,7 +5,19 @@ import { getEffectiveBankSettings } from "@/lib/question-bank/settings-service";
 import { loadViewer } from "@/lib/question-bank/viewer";
 import { mayDecide, mayEditAsSubmitter, staffMaySee, type BankViewer } from "@/lib/question-bank/rules";
 import { ImageRejectedError, processQuestionImage } from "@/lib/question-bank/images";
-import { ITEM_SELECT, NOT_FOUND, factsOf, fail, lockItem, snapshotOf, viewOf, type Fail, type ItemRow, type ItemView, type Tx } from "@/lib/question-bank/items-common";
+import {
+  ITEM_SELECT,
+  NOT_FOUND,
+  factsOf,
+  fail,
+  lockItem,
+  snapshotOf,
+  viewOf,
+  type Fail,
+  type ItemRow,
+  type ItemView,
+  type Tx,
+} from "@/lib/question-bank/items-common";
 import { getImageStore, StorageError, StorageNotConfiguredError, STORE_NAMES, type ImageStore, type StoreName } from "@/lib/storage";
 
 // Pictures on question bank items (task 0032 slice 2.2). A picture is part of the question, so adding or removing one is an EDIT: the same people may do it, the version goes up
@@ -14,8 +26,8 @@ import { getImageStore, StorageError, StorageNotConfiguredError, STORE_NAMES, ty
 
 const ACCESS_OFF = "The question bank is switched off for your role in this branch.";
 const NO_STORE = fail(503, "STORAGE_NOT_CONFIGURED", "Image storage is not configured.");
-/// Where every picture lives in a store: one folder for this project, then the picture's id.
-const keyFor = (imageId: string) => `aleemaan/question-bank/${imageId}`;
+/// Where every picture lives in a store: one folder for this project, then the picture's id and its extension (the Cloudinary store reads the format from it, and refused a key without one).
+const keyFor = (imageId: string, extension: string) => `aleemaan/question-bank/${imageId}.${extension}`;
 
 type Judged = { ok: true; asReviewer: boolean } | Fail;
 
@@ -56,7 +68,13 @@ async function recordEdit(tx: Tx, userId: string, before: ItemRow, asReviewer: b
 
 export type ImageResult = { ok: true; item: ItemView; imageId: string } | Fail;
 
-export async function addImage(input: { userId: string; itemId: string; bytes: Uint8Array; alt: string; decorative: boolean }): Promise<ImageResult> {
+export async function addImage(input: {
+  userId: string;
+  itemId: string;
+  bytes: Uint8Array;
+  alt: string;
+  decorative: boolean;
+}): Promise<ImageResult> {
   // 1. Who is asking, and may they. Nothing is decoded for a person who may not.
   const early = await prisma.$transaction(async (tx) => {
     const row = await tx.questionBankItem.findUnique({ where: { id: input.itemId }, select: ITEM_SELECT });
@@ -66,7 +84,8 @@ export async function addImage(input: { userId: string; itemId: string; bytes: U
     if (!verdict.ok) return verdict;
     if (!(await bankOpen(viewer, row.branchId))) return fail(403, "BANK_OFF", ACCESS_OFF);
     const settings = await getEffectiveBankSettings(row.branchId);
-    if (row.images.length >= settings["bank.images.max"]) return fail(409, "IMAGE_LIMIT", `A question can have at most ${settings["bank.images.max"]} pictures.`);
+    if (row.images.length >= settings["bank.images.max"])
+      return fail(409, "IMAGE_LIMIT", `A question can have at most ${settings["bank.images.max"]} pictures.`);
     return { ok: true, limits: { maxBytes: settings["bank.images.maxBytes"], maxLongSide: settings["bank.images.maxLongSide"] } } as const;
   });
   if (!early.ok) return early;
@@ -84,11 +103,12 @@ export async function addImage(input: { userId: string; itemId: string; bytes: U
 
   // 3. The file goes to the store first; the row follows in one transaction that checks the person and the limit again. If the row is refused, the file is removed.
   const imageId = `img_${randomBytes(16).toString("hex")}`;
-  const key = keyFor(imageId);
+  const key = keyFor(imageId, processed.extension);
   try {
     await store.put(key, processed.bytes, processed.contentType);
   } catch (error) {
-    if (error instanceof StorageError || error instanceof StorageNotConfiguredError) return fail(502, "STORAGE_FAILED", "The picture could not be saved. Try again in a moment.");
+    if (error instanceof StorageError || error instanceof StorageNotConfiguredError)
+      return fail(502, "STORAGE_FAILED", "The picture could not be saved. Try again in a moment.");
     throw error;
   }
 
@@ -102,7 +122,8 @@ export async function addImage(input: { userId: string; itemId: string; bytes: U
       if (!verdict.ok) return verdict;
       if (!(await bankOpen(viewer, before.branchId))) return fail(403, "BANK_OFF", ACCESS_OFF);
       const settings = await getEffectiveBankSettings(before.branchId);
-      if (before.images.length >= settings["bank.images.max"]) return fail(409, "IMAGE_LIMIT", `A question can have at most ${settings["bank.images.max"]} pictures.`);
+      if (before.images.length >= settings["bank.images.max"])
+        return fail(409, "IMAGE_LIMIT", `A question can have at most ${settings["bank.images.max"]} pictures.`);
 
       const sortOrder = before.images.reduce((highest, image) => Math.max(highest, image.sortOrder), -1) + 1;
       await tx.questionBankImage.create({
@@ -128,7 +149,14 @@ export async function addImage(input: { userId: string; itemId: string; bytes: U
         entity: "ITEM",
         action: "IMAGE_ADDED",
         oldValue: { version: before.version, images: before.images.length },
-        newValue: { version: after.version, images: after.images.length, imageId, decorative: input.decorative, bytes: processed.bytes.byteLength, store: store.name },
+        newValue: {
+          version: after.version,
+          images: after.images.length,
+          imageId,
+          decorative: input.decorative,
+          bytes: processed.bytes.byteLength,
+          store: store.name,
+        },
       });
       return { ok: true, item: await viewOf(tx, viewer, after), imageId };
     });
@@ -140,7 +168,11 @@ export async function addImage(input: { userId: string; itemId: string; bytes: U
   return result;
 }
 
-export async function removeImage(input: { userId: string; itemId: string; imageId: string }): Promise<{ ok: true; item: ItemView } | Fail> {
+export async function removeImage(input: {
+  userId: string;
+  itemId: string;
+  imageId: string;
+}): Promise<{ ok: true; item: ItemView } | Fail> {
   const done = await prisma.$transaction(async (tx) => {
     const before = await lockItem(tx, input.itemId);
     const viewer = await loadViewer(input.userId, tx);
@@ -148,7 +180,10 @@ export async function removeImage(input: { userId: string; itemId: string; image
     const verdict = judge(viewer, before);
     if (!verdict.ok) return verdict;
     if (!(await bankOpen(viewer, before.branchId))) return fail(403, "BANK_OFF", ACCESS_OFF);
-    const image = await tx.questionBankImage.findFirst({ where: { id: input.imageId, itemId: before.id }, select: { id: true, storageKey: true, store: true, decorative: true } });
+    const image = await tx.questionBankImage.findFirst({
+      where: { id: input.imageId, itemId: before.id },
+      select: { id: true, storageKey: true, store: true, decorative: true },
+    });
     if (!image) return NOT_FOUND;
 
     await tx.questionBankImage.delete({ where: { id: image.id } });
@@ -168,8 +203,19 @@ export async function removeImage(input: { userId: string; itemId: string; image
   // The row is gone. A store that fails now leaves an unreferenced file, not a row pointing at nothing; nobody can reach it.
   const which = (STORE_NAMES as readonly string[]).includes(done.file.store) ? (done.file.store as StoreName) : undefined;
   const store = which ? storeOrNull(which) : null;
-  if (store) await store.remove(done.file.key).catch((error) => console.error("question bank: a removed picture's file was left in the store", { imageId: input.imageId, store: done.file.store, error: String(error?.name ?? error) }));
-  else console.error("question bank: a removed picture's file was left in the store (store not configured)", { imageId: input.imageId, store: done.file.store });
+  if (store)
+    await store.remove(done.file.key).catch((error) =>
+      console.error("question bank: a removed picture's file was left in the store", {
+        imageId: input.imageId,
+        store: done.file.store,
+        error: String(error?.name ?? error),
+      }),
+    );
+  else
+    console.error("question bank: a removed picture's file was left in the store (store not configured)", {
+      imageId: input.imageId,
+      store: done.file.store,
+    });
   return { ok: true, item: done.item };
 }
 
@@ -181,7 +227,13 @@ export async function readImage(input: { userId: string; itemId: string; imageId
   const viewer = await loadViewer(input.userId);
   const image = await prisma.questionBankImage.findFirst({
     where: { id: input.imageId, itemId: input.itemId },
-    select: { storageKey: true, store: true, contentType: true, bytes: true, item: { select: { branchId: true, subjectKey: true, status: true, visibility: true, visibleFrom: true, submittedById: true } } },
+    select: {
+      storageKey: true,
+      store: true,
+      contentType: true,
+      bytes: true,
+      item: { select: { branchId: true, subjectKey: true, status: true, visibility: true, visibleFrom: true, submittedById: true } },
+    },
   });
   if (!image || !staffMaySee(viewer, image.item, new Date())) return NOT_FOUND;
   const which = (STORE_NAMES as readonly string[]).includes(image.store) ? (image.store as StoreName) : undefined;
@@ -193,7 +245,8 @@ export async function readImage(input: { userId: string; itemId: string; imageId
     if (!stored) return NOT_FOUND;
     return { ok: true, bytes: stored.bytes, contentType: image.contentType };
   } catch (error) {
-    if (error instanceof StorageError || error instanceof StorageNotConfiguredError) return fail(502, "STORAGE_FAILED", "The picture could not be loaded. Try again in a moment.");
+    if (error instanceof StorageError || error instanceof StorageNotConfiguredError)
+      return fail(502, "STORAGE_FAILED", "The picture could not be loaded. Try again in a moment.");
     throw error;
   }
 }

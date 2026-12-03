@@ -20,6 +20,8 @@ export type GuardianCard = {
   children: number;
   otherBranches: number;
   blocked: number;
+  /// The small copy of their photograph (task 0144), when there is one.
+  photoUrl?: string | null;
 };
 
 export type GuardianChild = {

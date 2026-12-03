@@ -7,6 +7,7 @@ import { isPlausibleId } from "@/lib/api/ids";
 import { classLabel } from "@/lib/academics/class-label";
 import { todayText } from "@/lib/academics/staff-overview";
 import { profileFor } from "@/lib/settings/branch-profile";
+import { photoOf } from "@/lib/photos/service";
 import { inWords, pupilFile } from "@/lib/students/file";
 import { FOCUS, ageOn, formatDay } from "@/components/people/file-parts";
 import { PrintButton } from "@/components/people/PrintButton";
@@ -52,6 +53,7 @@ export default async function PupilProfileSheet({ params }: { params: Promise<{ 
   if (!file) notFound();
   const { student, name, className, contacts, guardiansLinked, attendance } = file;
   const school = await profileFor(student.branchId);
+  const photo = await photoOf("student", student.id);
   const { address, phone, email, motto } = school.values;
   const today = todayText();
   const summary = attendance.ok ? attendance.data.summary : null;
@@ -105,12 +107,17 @@ export default async function PupilProfileSheet({ params }: { params: Promise<{ 
               {student.admissionNo} · {className ?? "No class yet"}
             </p>
           </div>
-          {/* A passport photograph's place (35 by 45 mm); initials until there is one. */}
+          {/* A passport photograph's place (35 by 45 mm); initials when there is none. */}
           <div
             aria-hidden="true"
             className="flex h-[45mm] w-[35mm] shrink-0 items-center justify-center overflow-hidden border border-neutral-400 text-2xl font-bold text-neutral-500"
           >
-            {initialsOf(`${student.firstName} ${student.lastName}`, null)}
+            {photo ? (
+              // eslint-disable-next-line @next/next/no-img-element -- our own access-checked route; it must be loaded before the print dialog opens
+              <img src={photo} alt="" className="h-full w-full object-cover" />
+            ) : (
+              initialsOf(`${student.firstName} ${student.lastName}`, null)
+            )}
           </div>
         </div>
 

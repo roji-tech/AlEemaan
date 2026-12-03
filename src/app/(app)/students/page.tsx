@@ -8,6 +8,8 @@ import { branchAdminMaySuspend } from "@/lib/standing/settings-service";
 import { staffPermissionsIn } from "@/lib/academics/staff-permissions";
 import { teachingArms } from "@/lib/academics/teaching";
 import { ProgramPlaceStatus } from "@prisma/client";
+import { todayText } from "@/lib/academics/staff-overview";
+import { photosAvailable } from "@/lib/photos/service";
 import { viewerOf } from "@/lib/programs/access";
 import { schoolEnabled } from "@/lib/programs/common";
 import type { OwnProgram } from "@/components/students/OwnProgramCard";
@@ -86,7 +88,7 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
             ? "Register pupils, put them in a class, keep guardian contacts, and import a whole class from a spreadsheet. Nothing is ever deleted - pupils are archived."
             : `The pupils of your ${narrowed.length > 0 ? "classes" : "branches"}. ${
                 correctsOwn
-                  ? "As a class teacher you can correct your own pupils' names and details: open the pupil. An administrator makes other changes."
+                  ? "As a class teacher you can correct your own pupils' names and details with Edit. An administrator makes other changes."
                   : "Only an administrator of a branch can change them."
               }`
         }
@@ -98,6 +100,8 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
       ) : (
         <StudentsPanel
           standingCan={standingCan}
+          today={todayText()}
+          photos={photosAvailable()}
           programs={programs}
           ownClasses={ownClasses}
           initialBranchId={one(query.branch)}

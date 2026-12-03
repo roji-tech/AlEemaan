@@ -2,11 +2,12 @@
 
 import { useEffect, useState } from "react";
 import { Alert } from "@/components/ui/Alert";
+import { CollapsibleSection } from "@/components/ui/CollapsibleSection";
 import { SwitchField } from "@/components/ui/SwitchField";
 import { getJson, sendJson } from "@/components/auth/postJson";
 
 // What a branch lets its staff and class teachers do (task 0139): shown on Settings (a superadmin, every branch) and on Academics > Staff (that branch). Each switch is saved as it is
-// flipped; the API decides who may and audits the change.
+// flipped; the API decides who may and audits the change. With more than one school, each school's switches fold away under its name.
 
 type Permissions = {
   viewAllPupils: boolean;
@@ -74,9 +75,8 @@ function BranchSwitches({ branch, showName }: { branch: { id: string; name: stri
     setPermissions(reply.data!.permissions as Permissions);
   }
 
-  return (
-    <div className="space-y-2">
-      {showName && <h3 className="text-sm font-semibold text-fg">{branch.name}</h3>}
+  const body = (
+    <>
       {error && <Alert variant="error">{error}</Alert>}
       {!permissions ? (
         !error && (
@@ -111,7 +111,20 @@ function BranchSwitches({ branch, showName }: { branch: { id: string; name: stri
           })}
         </ul>
       )}
-    </div>
+    </>
+  );
+
+  if (!showName) return <div className="space-y-2">{body}</div>;
+  return (
+    <CollapsibleSection
+      id={`staff-permissions:${branch.id}`}
+      title={branch.name}
+      headingLevel={3}
+      className="border-t border-line pt-3"
+      bodyClassName="space-y-2 pt-1"
+    >
+      {body}
+    </CollapsibleSection>
   );
 }
 

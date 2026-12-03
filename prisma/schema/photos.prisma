@@ -1,0 +1,23 @@
+/// One person's photograph (task 0144): a pupil's, a staff record's or a guardian's — exactly one of the three (a check constraint in the migration). The pictures live in the image
+/// store, never here, and have no public address: every read goes through our own route, which checks who may see the person first.
+model ProfilePhoto {
+  /// "pho_<32 hex>": it is also the version in the picture's address, so a new picture is a new address.
+  id           String   @id
+  studentId    String?  @unique
+  staffId      String?  @unique
+  guardianId   String?  @unique
+  /// Which backend holds the files (a check, as for question bank pictures).
+  store        String
+  /// The square picture, and its small copy for lists. Not unique: a member of staff added to another branch shares the files (task 0114).
+  storageKey   String
+  thumbKey     String
+  bytes        Int
+  uploadedById String?
+  createdAt    DateTime @default(now())
+
+  student  StudentRecord? @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  staff    StaffRecord?   @relation(fields: [staffId], references: [id], onDelete: Cascade)
+  guardian Guardian?      @relation(fields: [guardianId], references: [id], onDelete: Cascade)
+
+  @@index([storageKey])
+}
