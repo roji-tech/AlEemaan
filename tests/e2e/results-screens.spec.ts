@@ -69,6 +69,17 @@ for (const theme of ["dark", "light"] as const) {
     await row.getByLabel(/Exam$/).fill("40");
     await expect(row.getByRole("cell").nth(3)).toHaveText("65"); // live total
     await expect(row.getByRole("cell").nth(4)).toHaveText("C"); // live grade (50-70)
+    // finding and filtering only hide rows (task 0147): what was typed is still there afterwards
+    const find = page.getByRole("searchbox", { name: "Find a pupil" });
+    await find.fill("nobody at all");
+    await expect(page.getByText("No pupil matches.")).toBeVisible();
+    await find.fill(w.student.lastName.toLowerCase());
+    await expect(row.getByLabel(/Test 1$/)).toHaveValue("15");
+    await find.fill("");
+    await page.getByLabel("Show").selectOption("draft");
+    await expect(page.getByText("No pupil matches.")).toBeVisible();
+    await page.getByRole("button", { name: "Show all" }).click();
+    await expect(row.getByLabel(/Exam$/)).toHaveValue("40");
     await expectAccessible(page, `results, enter marks, filled grid (${theme})`);
     await page.screenshot({ path: `${SHOTS}/aleemaan-results-entry-${theme}.png`, fullPage: true });
 
