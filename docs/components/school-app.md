@@ -388,6 +388,7 @@ The one screen for adding many people at once (task 0084), the same for every ki
 | `teaching/SubjectTeachers.tsx` | Administrators on a class page: who teaches a subject there, assign and remove. |
 | `academics/SubjectTeachersDialog.tsx` | The same as a window, from the Classes tab (every subject of an arm) and the Subjects tab (every class studying a subject). |
 | `results/ResultsFigures.tsx` | The six figures above the Results tabs (task 0140), for the chosen branch's current term: `GET /api/v1/academics/result-sheets/figures` (marks in what you may enter, where they stand, report cards ready) and `.../grading` (the two cards that open a window). Counted again when marks or schemes change and with the tab. |
+| `app/(app)/students/[id]/page.tsx` | A pupil's file, read only (task 0141): details, guardians (administrators) or the main contact, attendance, class history. Same access rule as `GET students/[id]`. |
 | `ui/ProgressBar.tsx` | A bar with an explicit track and fill, hidden from screen readers (the words beside it carry the figure). |
 | `academics/ArchivedItems.tsx` | "Archived (n)" under the Classes and Subjects lists, each with Restore. |
 | `settings/StaffPermissionsPanel.tsx` | The four per-branch switches: staff see every pupil (off), class teachers enter marks (off), add subjects (on), also from the catalogue (on). On Settings > Staff access and Academics > Staff. |

@@ -21,6 +21,7 @@ export function ResultsSections({
   initialTab,
   initialArmId,
   initialSubjectId,
+  initialStudentId,
 }: {
   branches: BranchChoice[];
   isAdmin: boolean;
@@ -29,6 +30,7 @@ export function ResultsSections({
   initialTab?: string;
   initialArmId?: string;
   initialSubjectId?: string;
+  initialStudentId?: string;
 }) {
   const adminBranches = branches.filter((b) => b.canEdit);
   const sections = [
@@ -129,6 +131,7 @@ export function ResultsSections({
             selectedBranchId={selectedBranchId}
             onSelectBranch={setSelectedBranchId}
             initialArmId={initialArmId}
+            initialStudentId={initialStudentId}
           />
         )}
         {active === "templates" && <TemplatesPanel branches={adminBranches} initialBranchId={selectedBranchId} />}

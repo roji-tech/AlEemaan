@@ -448,6 +448,18 @@ test.describe("the figures above the Results tabs (task 0140)", () => {
           gradeRemark: "Credit",
           enteredByUserId: admin.user.id,
           status,
+          // what the database requires of each status (Result_status_footprint, Result_token_iff_published)
+          submittedAt: new Date(),
+          submittedByUserId: admin.user.id,
+          ...(status === "PUBLISHED"
+            ? {
+                approvedAt: new Date(),
+                approvedByUserId: admin.user.id,
+                publishedAt: new Date(),
+                verificationToken: `figures-${studentId}`,
+                verificationHash: `figures-${studentId}`,
+              }
+            : {}),
         },
       });
     await mark(w.student.id, w.arm.id, "PUBLISHED");
