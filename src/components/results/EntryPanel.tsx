@@ -16,13 +16,37 @@ import { classLabel } from "@/lib/academics/class-label";
 type Option = {
   periods: { id: string; label: string; session: string; isCurrent: boolean }[];
   pairs: { classArmId: string; armName: string; subjectId: string; subjectName: string }[];
+  /// The arms this person is class teacher of, and whether that lets them enter marks (task 0139): to say why there is nothing to enter.
+  classTeacherOf?: string[];
+  classTeacherEnterMarks?: boolean;
 };
+
+/// Why a teacher has nothing to enter, in their terms.
+function nothingFor(options: Option): string {
+  const own = options.classTeacherOf ?? [];
+  if (own.length === 0)
+    return "You are not assigned to any subject in this branch yet. Ask an administrator to assign you on the Academics page.";
+  const classes = own.join(", ");
+  return options.classTeacherEnterMarks
+    ? `You are the class teacher of ${classes}, but it studies no subjects yet. They are set on the class page (Overview, My classes).`
+    : `You are the class teacher of ${classes}. Marks are entered by each subject's teacher; an administrator can let class teachers enter them, or assign you the subjects you teach.`;
+}
 type Band = { min: number; max: number; letter: string; remark: string };
 type Sheet = {
   period: { id: string; label: string; session: string };
   classArm: { id: string; name: string; classGroupName: string };
   subject: { id: string; name: string };
-  scheme: { id: string; name: string; totalMax: number; examMax: number; components: { name: string; max: number }[] };
+  scheme: {
+    id: string;
+    name: string;
+    totalMax: number;
+    examMax: number;
+    components: { name: string; max: number }[];
+    /// The teacher's own scheme for this subject (task 0139); `pending`: waiting for approval.
+    own?: boolean;
+    pending?: boolean;
+    heldBack?: string | null;
+  };
   scale: { id: string; bands: Band[] };
   students: {
     id: string;
@@ -60,10 +84,14 @@ export function EntryPanel({
   branches,
   selectedBranchId,
   onSelectBranch,
+  initialArmId,
+  initialSubjectId,
 }: {
   branches: BranchChoice[];
   selectedBranchId?: string;
   onSelectBranch?: (id: string) => void;
+  initialArmId?: string;
+  initialSubjectId?: string;
 }) {
   const [internalBranchId, setInternalBranchId] = useState(branches[0].id);
   const branchId = selectedBranchId ?? internalBranchId;
@@ -94,11 +122,14 @@ export function EntryPanel({
       const o = r.data as unknown as Option;
       setOptions(o);
       setPeriodId((o.periods.find((p) => p.isCurrent) ?? o.periods[0])?.id ?? "");
+      // The class and subject a link asked for, when this person may enter them.
+      if (o.pairs.some((p) => p.classArmId === initialArmId && p.subjectId === initialSubjectId))
+        setPair(`${initialArmId}|${initialSubjectId}`);
     });
     return () => {
       live = false;
     };
-  }, [branchId]);
+  }, [branchId, initialArmId, initialSubjectId]);
 
   const [armId, subjectId] = pair.split("|");
   const load = useCallback(async () => {
@@ -224,7 +255,7 @@ export function EntryPanel({
         <p className="rounded-2xl border border-dashed border-line-strong p-8 text-center text-sm text-fg-muted">
           {branches.find((b) => b.id === branchId)?.canEdit
             ? "Nothing can be entered in this branch yet: no class arm has a subject offered, or there is no active session. Set up classes, arms and subjects on the Academics page."
-            : "You are not assigned to any subject in this branch yet. Ask an administrator to assign you on the Academics page."}
+            : nothingFor(options)}
         </p>
       ) : options && options.periods.length === 0 ? (
         <p className="rounded-2xl border border-dashed border-line-strong p-8 text-center text-sm text-fg-muted">
@@ -263,6 +294,20 @@ export function EntryPanel({
             {fmt(sheet.scheme.examMax)} — out of {fmt(sheet.scheme.totalMax)}. The total and grade shown are a preview; the school&apos;s
             record is made when you save.
           </p>
+          {sheet.scheme.own && (
+            <p className="mt-1 text-sm text-fg-muted">
+              This is a scheme written for this subject.
+              {sheet.scheme.pending
+                ? " It is waiting for approval: marks can be entered and submitted, but not published until it is approved."
+                : ""}
+            </p>
+          )}
+          {sheet.scheme.heldBack && (
+            <p className="mt-1 text-sm text-fg-muted">
+              “{sheet.scheme.heldBack}”, a scheme written for this subject, applies to mark sheets with no marks yet. This one already has
+              marks, so it stays as it is.
+            </p>
+          )}
           {sheet.students.length === 0 ? (
             <p className="mt-3 rounded-2xl border border-dashed border-line-strong p-6 text-center text-sm text-fg-muted">
               No students are enrolled in this class for this term.
@@ -379,6 +424,7 @@ export function EntryPanel({
           branchId={branchId}
           subjectId={subjectId}
           subjectName={options.pairs.find((p) => p.subjectId === subjectId)?.subjectName ?? "this subject"}
+          onChanged={() => void load()}
         />
       )}
     </div>

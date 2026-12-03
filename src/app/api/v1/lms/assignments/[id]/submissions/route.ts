@@ -6,6 +6,7 @@ import { type AuthContext } from "@/lib/auth/with-auth";
 import { ok, fail } from "@/lib/api/envelope";
 import { submitAssignmentSchema } from "@/lib/lms/validation";
 import { submitAssignment, getAssignmentById, LmsError } from "@/lib/lms/service";
+import { handInsFor, setterOf } from "@/lib/lms/audience";
 import { readJsonObject } from "@/lib/api/validate";
 
 interface RouteParams {
@@ -17,7 +18,7 @@ interface RouteParams {
  */
 export const GET = withAuthGated(
   "staff-read",
-  async (req: NextRequest, _auth, { params }: RouteParams) => {
+  async (req: NextRequest, auth: AuthContext, { params }: RouteParams) => {
     try {
       const { id } = await params;
       const { searchParams } = new URL(req.url);
@@ -28,7 +29,8 @@ export const GET = withAuthGated(
       }
 
       const assignment = await getAssignmentById(branchId, id);
-      return ok(assignment.submissions);
+      const handIns = await handInsFor(auth.userId, branchId, await setterOf(assignment), assignment.submissions);
+      return ok(handIns.rows, { hidden: handIns.hidden });
     } catch (error) {
       if (error instanceof LmsError) {
         return fail(error.message, error.statusCode);
@@ -64,6 +66,9 @@ export const POST = withAuthGated(
       const who = await resolveSubmitter(auth.userId, branchId, body.studentId);
       if (!who.ok) return fail(who.message, who.status, who.status === 403 ? "FORBIDDEN" : "VALIDATION");
       const studentId = who.studentId;
+      const work = await getAssignmentById(branchId, id);
+      if ((await handInsFor(auth.userId, branchId, await setterOf(work), [{ studentId }])).rows.length === 0)
+        return fail("You can record work only for pupils of your classes, or for work you set.", 403, "FORBIDDEN");
 
       const submission = await submitAssignment(branchId, id, studentId, parsed.data);
       return ok(submission, {}, 201);

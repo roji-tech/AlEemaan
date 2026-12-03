@@ -6,6 +6,7 @@ import { withAuth, type AuthContext } from "@/lib/auth/with-auth";
 import { withBranch } from "@/lib/auth/with-branch";
 import { bulkMarkAttendanceSchema, rollCallQuerySchema, attendanceFailure } from "@/lib/attendance/http";
 import { getBranchRollCall, markBranchAttendance } from "@/lib/attendance/service";
+import { attendancePlaces } from "@/lib/attendance/access";
 
 const STAFF_ROLES = [Role.ADMIN, Role.TEACHING_STAFF, Role.NON_TEACHING_STAFF] as const;
 const WRITE_ROLES = [Role.ADMIN, Role.TEACHING_STAFF] as const;
@@ -46,7 +47,7 @@ const NOT_FOUND = () => attendanceFailure("NOT_FOUND");
 
 const rollCallInBranch = withBranch<z.infer<typeof rollCallQuerySchema>, AuthContext, unknown>(
   { of: (query) => query.branchId, as: "staff-read", refuse: NOT_FOUND },
-  async (_req, _auth, _ctx, query, { role }) => {
+  async (_req, auth, _ctx, query, { role }) => {
     try {
       const { branchId, className, arm } = query;
       const dateStr = query.date ?? new Date().toISOString().slice(0, 10);
@@ -57,6 +58,8 @@ const rollCallInBranch = withBranch<z.infer<typeof rollCallQuerySchema>, AuthCon
         arm,
         dateStr,
         actorRole: role,
+        // Not an administrator: only the pupils of the arms whose register they keep (task 0139).
+        places: role === Role.ADMIN ? null : await attendancePlaces(branchId, auth.userId),
       });
 
       if (!result.ok) {
@@ -90,6 +93,7 @@ export const POST = withAuth(
           actorUserId: auth.userId,
           actorRole: role,
           input: body,
+          places: role === Role.ADMIN ? null : await attendancePlaces(body.branchId, auth.userId),
         });
 
         if (!result.ok) {

@@ -3,6 +3,7 @@ import { test, expect } from "@playwright/test";
 import { Role, db, resetDatabase } from "../support/db";
 import { api } from "../support/http";
 import { portalCookie } from "../support/progress";
+import { makeClassTeacher } from "../support/results-world";
 import { GUARDIAN_PHONE, PUPIL_SECRET, REMARKS, SCHOOL, asRole, publishedWorld } from "../support/published-result";
 
 // The report card in the portal (task 0072): what a pupil or a guardian is sent is the card the school's staff read (`getReportCard`), not a smaller one of the portal's own. Found by the
@@ -18,6 +19,7 @@ test.describe("the portal's report card is the school's report card", () => {
   test("a pupil is sent the card the staff read: the school, the class group and arm, the parts, the position, the legend and the remarks", async () => {
     const { home, w } = await publishedWorld();
     const teacher = await asRole(Role.TEACHING_STAFF, home.id);
+    await makeClassTeacher(teacher.userId, home.id, w.arm.id); // staff read the cards of their own classes (task 0139)
     const staff = (await api(`/api/v1/students/${w.student.id}/report-card?periodId=${w.period.id}`, { cookie: teacher.cookie })).json.data
       .card;
 

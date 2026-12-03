@@ -1,5 +1,6 @@
 "use client";
 
+import { useSearchQuery } from "@/components/ui/useSearchQuery";
 import { ArabicText } from "@/components/ui/ArabicText";
 import { ArabicTextField } from "@/components/ui/ArabicTextField";
 import { armLabel, isHiddenArm } from "@/lib/academics/class-label";
@@ -91,8 +92,11 @@ export function StudentsPanel({
   programs = {},
   initialBranchId,
   initialQuery = "",
+  ownClasses = {},
 }: {
   branches: BranchChoice[];
+  /// Branches where this person sees only the pupils of their own classes (task 0139), with those arms. Display only: the API narrows the list itself.
+  ownClasses?: Record<string, string[]>;
   /// From a link (the top-bar search, task 0113): the branch to open and the search to start with. A branch the person does not have is ignored.
   initialBranchId?: string;
   initialQuery?: string;
@@ -102,6 +106,7 @@ export function StudentsPanel({
 }) {
   const [branchId, setBranchId] = useBranchSelection(branches, { initial: initialBranchId });
   const branch = branches.find((b) => b.id === branchId) ?? branches[0];
+  const mine = ownClasses[branch.id];
   const [students, setStudents] = useState<Student[] | null>(null);
   const [classes, setClasses] = useState<ClassOption[]>([]);
   const [bulk, setBulk] = useState<{ open: boolean; key: number }>({ open: false, key: 0 });
@@ -111,7 +116,7 @@ export function StudentsPanel({
   const [paging, setPaging] = useState<Paging>({ page: 1, totalPages: 1, total: 0 });
   const [show, setShow] = useState<Show>("live");
   const status = show === "archived" ? "archived" : "live";
-  const [q, setQ] = useState(initialQuery);
+  const [q, setQ] = useSearchQuery(initialQuery);
   // Class, arm, gender and age (task 0103 D1), applied by the server so the counts and pages follow them.
   const [pf, setPf] = useState<PupilFilters>({});
   const [noDob, setNoDob] = useState<number | null>(null);
@@ -346,18 +351,20 @@ export function StudentsPanel({
             }}
             options={[
               { value: "", label: "Any class" },
-              { value: "none", label: "No class yet" },
-              ...classes.map((c) => ({ value: c.id, label: c.name })),
+              ...(mine ? [] : [{ value: "none", label: "No class yet" }]),
+              ...classes.filter((c) => !mine || c.arms.some((a) => mine.includes(a.id))).map((c) => ({ value: c.id, label: c.name })),
             ]}
           />
-          {chosenClass && chosenClass.arms.length > 1 && (
+          {chosenClass && chosenClass.arms.filter((a) => !mine || mine.includes(a.id)).length > 1 && (
             <SelectField
               label="Arm"
               value={pf.classArmId ?? ""}
               onChange={(e) => setFilter({ ...pf, classArmId: e.target.value || undefined })}
               options={[
                 { value: "", label: "Every arm" },
-                ...chosenClass.arms.map((a) => ({ value: a.id, label: armLabel(a) || "Whole class" })),
+                ...chosenClass.arms
+                  .filter((a) => !mine || mine.includes(a.id))
+                  .map((a) => ({ value: a.id, label: armLabel(a) || "Whole class" })),
               ]}
             />
           )}
@@ -424,6 +431,12 @@ export function StudentsPanel({
             onChange={(e) => setFilter({ ...pf, ageMax: ageValue(e.target.value) })}
           />
         </ListToolbar>
+        {mine && (
+          <p className="text-sm text-fg-muted">
+            You see the pupils of the classes you are class teacher of or teach a subject in. An administrator can let staff see every
+            pupil.
+          </p>
+        )}
         {drafts > 0 && (
           <p className="text-sm text-fg-muted" aria-live="polite">
             {drafts} {drafts === 1 ? "draft" : "drafts"} among these pupils: kept unfinished and left out of classes, attendance, invoices
@@ -439,7 +452,15 @@ export function StudentsPanel({
           label="Students"
           view={layout.view}
           state={students === null ? "loading" : students.length === 0 ? (q || filterCount > 0 ? "nomatch" : "empty") : "ready"}
-          emptyText={branch.canEdit ? "No students yet. Add one, or import a class from a spreadsheet." : "No students yet."}
+          emptyText={
+            branch.canEdit
+              ? "No students yet. Add one, or import a class from a spreadsheet."
+              : mine
+                ? mine.length === 0
+                  ? "No pupils to show: you are not a class teacher or subject teacher of any class in this branch yet. An administrator sets that on the Academics page."
+                  : "No pupil is placed in your classes yet."
+                : "No students yet."
+          }
           noMatchText="No students match."
           onClear={clearFilters}
         >

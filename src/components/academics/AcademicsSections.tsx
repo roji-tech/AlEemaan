@@ -94,6 +94,7 @@ export function AcademicsSections({
         )}
         {active === "staff" && (
           <StaffPanel
+            showPermissions
             branches={branchesNow}
             isSuperAdmin={isSuperAdmin}
             initialBranchId={initialBranchId}

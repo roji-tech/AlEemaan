@@ -622,6 +622,8 @@ export type StudentListFilters = {
   q?: string;
   /// Class, arm, gender and age (task 0103 D1).
   filters?: PupilFilters;
+  /// Which pupils this reader may see at all (task 0139, `pupilRestriction`): ANDed in, so no filter or search can widen it. Absent or null: no limit within `visible`.
+  restriction?: Prisma.StudentRecordWhereInput | null;
 };
 
 /// Which pupils a list (and its export, task 0103 D3) holds: one `where` for both, so they can never disagree. A class is the class of the pupil's enrolment in the branch's ACTIVE session
@@ -630,9 +632,9 @@ export type StudentListFilters = {
 export async function studentListWhere(
   args: StudentListFilters,
 ): Promise<{ where: Prisma.StudentRecordWhereInput; withoutAge: Prisma.StudentRecordWhereInput | null }> {
-  const { visible, branchId, status = "live", standing, q, filters = {} } = args;
+  const { visible, branchId, status = "live", standing, q, filters = {}, restriction } = args;
   const todayDay = dayOf(new Date());
-  const and: Prisma.StudentRecordWhereInput[] = [];
+  const and: Prisma.StudentRecordWhereInput[] = restriction ? [restriction] : [];
   if (filters.classGroupId || filters.noClass) {
     const active = branchId
       ? await prisma.academicSession.findFirst({
@@ -789,10 +791,10 @@ export async function listStudents(args: StudentListFilters & { page?: number; l
 /**
  * Retrieves student detail by ID with complete enrolment history.
  */
-export async function getStudent(id: string, visible: "all" | string[] = []) {
+export async function getStudent(id: string, visible: "all" | string[] = [], restriction: Prisma.StudentRecordWhereInput | null = null) {
   // A student of a branch the caller cannot see is "not found" (the same answer as an unknown id).
   const student = await prisma.studentRecord.findFirst({
-    where: { id, ...(visible === "all" ? {} : { branchId: { in: visible } }) },
+    where: { id, ...(visible === "all" ? {} : { branchId: { in: visible } }), ...(restriction ? { AND: [restriction] } : {}) },
     include: {
       branch: { select: { id: true, name: true } },
       enrollments: {

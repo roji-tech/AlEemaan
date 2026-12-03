@@ -675,6 +675,10 @@ test.describe("answers never carry a code's hash", () => {
     const admin = await asRole(Role.ADMIN);
     const teacher = await asRole(Role.TEACHING_STAFF);
     const p = await pupil(home.id, { admissionNo: "HASH/001", pupilCodeHash: "s1$abcdef", pupilCodeAt: new Date() });
+    // The teacher has no class of their own; the branch lets staff see every pupil (task 0139), so there is a list and a detail to inspect.
+    await db.settingValue.create({
+      data: { scope: "BRANCH", branchId: home.id, key: "staff.viewAllPupils", value: true, status: "APPROVED" },
+    });
     const list = await api(`/api/v1/students?branchId=${home.id}`, { cookie: teacher.cookie });
     expect(list.status).toBe(200);
     const detail = await api(`/api/v1/students/${p.id}`, { cookie: teacher.cookie });

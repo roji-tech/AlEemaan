@@ -1,5 +1,6 @@
 "use client";
 
+import { useSearchQuery } from "@/components/ui/useSearchQuery";
 import { ArabicText } from "@/components/ui/ArabicText";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -33,7 +34,7 @@ export function SubjectCatalogPanel({ branches }: { branches: BranchChoice[] }) 
   const [entries, setEntries] = useState<CatalogEntry[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [, setNotice] = useNotice();
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useSearchQuery();
   const [tag, setTag] = useState("");
   const [state, setState] = useState<"live" | "archived">("live");
   const [page, setPage] = useState(1);

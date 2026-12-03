@@ -2,7 +2,7 @@ import "../support/env";
 import { test, expect } from "@playwright/test";
 import { Role, createUser, db, resetDatabase, seedInstance } from "../support/db";
 import { api, cookieHeader, loginAs } from "../support/http";
-import { resultsWorld } from "../support/results-world";
+import { makeClassTeacher, resultsWorld } from "../support/results-world";
 
 // The report card, the remarks and public verification over real HTTP (Slice P2c). The card is computed from PUBLISHED results (an administrator may preview the rest),
 // positions use competition ranking, remarks freeze at publication, and the public page proves a result is genuine while saying nothing about its marks.
@@ -71,6 +71,9 @@ test.describe("the card", () => {
     const a = await asRole(Role.ADMIN);
     const b = await asRole(Role.ADMIN);
     const teacher = await asRole(Role.TEACHING_STAFF);
+    // a teacher with nothing to do with the class reads no card of its pupils (task 0139); its class teacher does
+    expect((await api(CARD(w.student.id, w.period.id), { cookie: teacher.cookie })).status).toBe(404);
+    await makeClassTeacher(teacher.user.id, home.id, w.arm.id);
     // Amina 25 + 40 = 65; Bola 25 + 40 = 65 (tie); Chi 25 + 20 = 45 (lower); a second subject for Amina only comes later
     await run(w, a, b, [
       [w.student.id, 40],

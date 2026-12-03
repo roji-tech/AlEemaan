@@ -145,8 +145,6 @@ const BRANCH_CHECKED_ELSEWHERE: Record<string, string> = {
   "POST v1/academics/promotion/preview/route.ts":
     "gated by withAuthGated (lib/auth/branch-gate): the branch named in the query or body must be the caller's",
   "POST v1/academics/schemes/global/route.ts": "superadmin or admin approval workflow checks branch access",
-  "GET v1/academics/schemes/teacher/[id]/route.ts": "scheme draft ownership and branch checked in draft query",
-  "PATCH v1/academics/schemes/teacher/[id]/route.ts": "scheme draft ownership and branch checked in draft query",
   "GET v1/announcements/route.ts":
     "gated by withAuthGated (lib/auth/branch-gate): the branch named in the query or body must be the caller's",
   "POST v1/announcements/route.ts":
@@ -200,6 +198,10 @@ const BRANCH_CHECKED_ELSEWHERE: Record<string, string> = {
   "DELETE v1/lms/quizzes/[id]/route.ts":
     "gated by withAuthGated (lib/auth/branch-gate): the branch named in the query or body must be the caller's",
   "PATCH v1/lms/quizzes/[id]/route.ts":
+    "gated by withAuthGated (lib/auth/branch-gate): the branch named in the query or body must be the caller's",
+  "POST v1/lms/assignments/route.ts":
+    "gated by withAuthGated (lib/auth/branch-gate): the branch named in the query or body must be the caller's",
+  "POST v1/lms/quizzes/route.ts":
     "gated by withAuthGated (lib/auth/branch-gate): the branch named in the query or body must be the caller's",
   "GET v1/lms/quizzes/route.ts":
     "gated by withAuthGated (lib/auth/branch-gate): the branch named in the query or body must be the caller's",
@@ -395,8 +397,10 @@ const NOT_WRAPPED: Record<string, string> = {
   "POST v1/academics/promotion/preview/route.ts":
     "gated by withAuthGated (lib/auth/branch-gate): the branch named in the query or body must be the caller's",
   "POST v1/academics/schemes/global/route.ts": "superadmin or admin approval workflow checks branch access",
-  "GET v1/academics/schemes/teacher/[id]/route.ts": "scheme draft ownership and branch checked in draft query",
-  "PATCH v1/academics/schemes/teacher/[id]/route.ts": "scheme draft ownership and branch checked in draft query",
+  "GET v1/academics/schemes/teacher/[id]/route.ts":
+    "the branch is the DRAFT's, never the request's: the handler reads the draft, then asks resolveBranchRole for that branch (another branch's draft is a 404)",
+  "PATCH v1/academics/schemes/teacher/[id]/route.ts":
+    "the branch is the DRAFT's, never the request's: the handler reads the draft, then asks resolveBranchRole for that branch (another branch's draft is a 404)",
   "GET v1/announcements/route.ts":
     "gated by withAuthGated (lib/auth/branch-gate): the branch named in the query or body must be the caller's",
   "POST v1/announcements/route.ts":
@@ -460,6 +464,10 @@ const NOT_WRAPPED: Record<string, string> = {
   "DELETE v1/lms/quizzes/[id]/route.ts":
     "gated by withAuthGated (lib/auth/branch-gate): the branch named in the query or body must be the caller's",
   "PATCH v1/lms/quizzes/[id]/route.ts":
+    "gated by withAuthGated (lib/auth/branch-gate): the branch named in the query or body must be the caller's",
+  "POST v1/lms/assignments/route.ts":
+    "gated by withAuthGated (lib/auth/branch-gate): the branch named in the query or body must be the caller's",
+  "POST v1/lms/quizzes/route.ts":
     "gated by withAuthGated (lib/auth/branch-gate): the branch named in the query or body must be the caller's",
   "GET v1/lms/quizzes/route.ts":
     "gated by withAuthGated (lib/auth/branch-gate): the branch named in the query or body must be the caller's",

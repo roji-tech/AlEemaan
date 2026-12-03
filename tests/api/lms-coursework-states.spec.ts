@@ -3,12 +3,13 @@ import { test, expect } from "@playwright/test";
 import { Gender, Role } from "@prisma/client";
 import { createUser, db, resetDatabase, seedInstance } from "../support/db";
 import { api, cookieHeader, loginAs } from "../support/http";
+import { makeClassTeacher } from "../support/results-world";
 
 // Coursework states (task 0066): a study material has a type and a draft state, an assignment can be closed, and the people who may read each state are fixed by the
 // server: a draft material, a draft or archived assignment never reach a pupil or a guardian; a closed assignment does, and refuses a hand-in.
 
 let home: { id: string };
-let ids: { subject: string; pupil: string };
+let ids: { subject: string; pupil: string; arm: string };
 
 test.afterAll(async () => {
   await resetDatabase();
@@ -45,7 +46,7 @@ test.beforeEach(async () => {
     },
   });
   const subject = await db.subject.create({ data: { branchId: home.id, name: "Civic", code: "CIV" } });
-  ids = { subject: subject.id, pupil: pupil.id };
+  ids = { subject: subject.id, pupil: pupil.id, arm: arm.id };
 });
 
 const signedIn = async (role: Role) => {
@@ -207,6 +208,9 @@ test.describe("assignments", () => {
 
   test("a hand-in to a closed or a draft assignment is refused (the staff route and the portal), a published one is taken", async () => {
     const teacher = await signedIn(Role.TEACHING_STAFF);
+    // the pupil's class teacher: staff record a hand-in only for their own pupils, or for work they set (task 0139)
+    const { userId } = await db.membership.findFirstOrThrow({ where: { branchId: home.id, role: Role.TEACHING_STAFF } });
+    await makeClassTeacher(userId, home.id, ids.arm);
     const shut = await assignment("Shut", "CLOSED");
     const draft = await assignment("Draft", "DRAFT");
     const open = await assignment("Open", "PUBLISHED");

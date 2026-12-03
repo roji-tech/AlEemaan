@@ -7,7 +7,7 @@ import { withAuth, type AuthContext } from "@/lib/auth/with-auth";
 import { withBranch } from "@/lib/auth/with-branch";
 import { bulkMarkAttendanceSchema, rollCallQuerySchema, attendanceFailure } from "@/lib/attendance/http";
 import { getBranchRollCall, markBranchAttendance } from "@/lib/attendance/service";
-import { checkArmAttendanceAccess } from "@/lib/attendance/access";
+import { attendancePlaces, checkArmAttendanceAccess } from "@/lib/attendance/access";
 
 const STAFF_ROLES = [Role.ADMIN, Role.TEACHING_STAFF, Role.NON_TEACHING_STAFF] as const;
 const WRITE_ROLES = [Role.ADMIN, Role.TEACHING_STAFF] as const;
@@ -92,9 +92,12 @@ const rollCallInBranch = withBranch<z.infer<typeof academicsAttendanceQuerySchem
       arm: resolvedArm,
       dateStr,
       actorRole: role,
+      // A class asked for by name alone, or by an arm no record matches, still gives only the pupils whose register this person keeps (task 0139).
+      places: role === Role.ADMIN ? null : await attendancePlaces(query.branchId, auth.userId),
     });
 
     if (!result.ok) {
+      if (result.failure === "UNAUTHORIZED") return fail("You do not have permission to view attendance for this arm.", 403, "FORBIDDEN");
       return attendanceFailure(result.failure);
     }
 
@@ -116,54 +119,11 @@ export const POST = withAuth(
         refuse: (why) => attendanceFailure(why === "FORBIDDEN" ? "UNAUTHORIZED" : "NOT_FOUND"),
       },
       async (_req, auth, _ctx, { body }, { role }) => {
-        // Enforce arm-scoped permissions for non-admins
-        if (role !== Role.ADMIN) {
-          const armIdToCheck = body.classArmId;
-
-          if (!armIdToCheck) {
-            // Find class arm from students' enrollments
-            const studentIds = body.records.map((r) => r.studentId);
-            const activeSession = await prisma.academicSession.findFirst({
-              where: { branchId: body.branchId, status: "ACTIVE", archivedAt: null },
-              select: { id: true },
-            });
-
-            if (activeSession) {
-              const enrollments = await prisma.studentEnrollment.findMany({
-                where: {
-                  branchId: body.branchId,
-                  sessionId: activeSession.id,
-                  studentId: { in: studentIds },
-                  status: "ACTIVE",
-                },
-                select: { classArmId: true, className: true, arm: true },
-              });
-
-              for (const e of enrollments) {
-                let armId = e.classArmId;
-                if (!armId && e.arm) {
-                  const foundArm = await prisma.classArm.findFirst({
-                    where: { branchId: body.branchId, name: e.arm, classGroup: { name: e.className }, archivedAt: null },
-                    select: { id: true },
-                  });
-                  armId = foundArm?.id ?? null;
-                }
-
-                if (armId) {
-                  const access = await checkArmAttendanceAccess(body.branchId, auth.userId, armId);
-                  if (!access.allowed) {
-                    return fail("You do not have permission to mark attendance for this arm.", 403, "FORBIDDEN");
-                  }
-                } else {
-                  return fail("You do not have permission to mark attendance for this arm.", 403, "FORBIDDEN");
-                }
-              }
-            }
-          } else {
-            const access = await checkArmAttendanceAccess(body.branchId, auth.userId, armIdToCheck);
-            if (!access.allowed) {
-              return fail("You do not have permission to mark attendance for this arm.", 403, "FORBIDDEN");
-            }
+        // Not an administrator: the arm named must be theirs, and so must every pupil marked (task 0139) - naming their own arm does not reach another arm's pupils.
+        if (role !== Role.ADMIN && body.classArmId) {
+          const access = await checkArmAttendanceAccess(body.branchId, auth.userId, body.classArmId);
+          if (!access.allowed) {
+            return fail("You do not have permission to mark attendance for this arm.", 403, "FORBIDDEN");
           }
         }
 
@@ -172,6 +132,7 @@ export const POST = withAuth(
           actorUserId: auth.userId,
           actorRole: role,
           input: body,
+          places: role === Role.ADMIN ? null : await attendancePlaces(body.branchId, auth.userId),
         });
 
         if (!result.ok) {

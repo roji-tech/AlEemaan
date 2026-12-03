@@ -6,6 +6,7 @@ import { withBranch } from "@/lib/auth/with-branch";
 import { adminScope, branchIdsFor, mayAdminister } from "@/lib/auth/branch-access";
 import { liveSummaries } from "@/lib/scholarships/service";
 import { listStudents, createStudent, studentInputSchema } from "@/lib/students/service";
+import { pupilRestriction } from "@/lib/students/visibility";
 import { readListFilters } from "@/lib/students/list-filters-server";
 import { readJsonBody } from "@/lib/api/validate";
 
@@ -40,7 +41,9 @@ export const GET = withAuth(
       const scope = await adminScope(auth.userId);
       if (read.filters.scholarship && !(branchId ? mayAdminister(scope, branchId) : scope.superAdmin))
         return fail("Scholarships are for the branch's administrators.", 403, "FORBIDDEN");
-      const result = await listStudents({ visible, branchId, status, standing, q, filters: read.filters, page, limit });
+      // Staff who are not administrators see the pupils of their own classes unless the branch lets them see all (task 0139).
+      const restriction = await pupilRestriction(auth.userId);
+      const result = await listStudents({ visible, branchId, status, standing, q, filters: read.filters, restriction, page, limit });
       const mine = result.students.filter((s) => mayAdminister(scope, s.branchId));
       const held = mine.length > 0 ? await liveSummaries(mine.map((s) => s.id)) : new Map();
       return ok({

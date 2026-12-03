@@ -24,10 +24,12 @@ export function CardsPanel({
   branches,
   selectedBranchId,
   onSelectBranch,
+  initialArmId,
 }: {
   branches: BranchChoice[];
   selectedBranchId?: string;
   onSelectBranch?: (id: string) => void;
+  initialArmId?: string;
 }) {
   const [internalBranchId, setInternalBranchId] = useState(branches[0].id);
   const branchId = selectedBranchId ?? internalBranchId;
@@ -40,6 +42,8 @@ export function CardsPanel({
   const [groups, setGroups] = useState<Group[]>([]);
   const [periodId, setPeriodId] = useState("");
   const [armId, setArmId] = useState("");
+  // The arms whose pupils this person may read (task 0139); null = every arm.
+  const [viewable, setViewable] = useState<string[] | null>(null);
   const [students, setStudents] = useState<Student[] | null>(null);
   const [studentId, setStudentId] = useState("");
   const [preview, setPreview] = useState(false);
@@ -68,15 +72,24 @@ export function CardsPanel({
           bad.status === 403 ? "You don't have access to report cards in this branch." : say(bad, "Couldn't load this branch."),
         );
       setError(null);
-      const periods = (o.data as unknown as { periods: Term[] }).periods;
+      const { periods, viewableArmIds } = o.data as unknown as { periods: Term[]; viewableArmIds?: string[] | null };
       setTerms(periods);
       setPeriodId((periods.find((p) => p.isCurrent) ?? periods[0])?.id ?? "");
-      setGroups((g.data as unknown as { classGroups: Group[] }).classGroups);
+      const classGroups = (g.data as unknown as { classGroups: Group[] }).classGroups;
+      setGroups(classGroups);
+      setViewable(viewableArmIds ?? null);
+      // The class a link asked for, when it is one this person may read here.
+      if (
+        initialArmId &&
+        classGroups.some((group) => group.arms.some((a) => a.id === initialArmId)) &&
+        (!viewableArmIds || viewableArmIds.includes(initialArmId))
+      )
+        setArmId(initialArmId);
     });
     return () => {
       live = false;
     };
-  }, [branchId]);
+  }, [branchId, initialArmId]);
 
   useEffect(() => {
     let live = true;
@@ -111,7 +124,9 @@ export function CardsPanel({
     void loadCard();
   }, [loadCard]);
 
-  const armOptions = groups.flatMap((g) => g.arms.map((a) => ({ value: a.id, label: classLabel(g.name, a) })));
+  const armOptions = groups.flatMap((g) =>
+    g.arms.filter((a) => !viewable || viewable.includes(a.id)).map((a) => ({ value: a.id, label: classLabel(g.name, a) })),
+  );
   const published = card?.subjects.some((s) => s.status === "PUBLISHED" || s.status === "LOCKED") ?? false;
 
   return (
@@ -156,6 +171,11 @@ export function CardsPanel({
             ]}
           />
         </div>
+        {viewable && groups.length > 0 && armOptions.length === 0 && (
+          <p className="text-sm text-fg-muted">
+            You are not a class teacher or subject teacher of any class in this branch, so there are no report cards for you to open here.
+          </p>
+        )}
         {branch.canEdit && (
           <SwitchField
             label="Preview with results that are not published yet"

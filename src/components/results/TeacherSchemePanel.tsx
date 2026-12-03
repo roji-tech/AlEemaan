@@ -21,6 +21,9 @@ type Draft = {
   status: "DRAFT" | "PENDING" | "APPROVED" | "REJECTED";
   rejectionReason: string | null;
   teacherName: string | null;
+  mine: boolean;
+  /// An approved scheme that has not been stopped.
+  inUse: boolean;
 };
 const STATUS: Record<Draft["status"], string> = {
   DRAFT: "Draft",
@@ -30,7 +33,18 @@ const STATUS: Record<Draft["status"], string> = {
 };
 const describe = (d: Draft) => `${d.components.map((c) => `${c.name} ${c.maxScore}`).join(" + ")} + Exam ${d.examMax} = ${d.totalMax}`;
 
-export function TeacherSchemePanel({ branchId, subjectId, subjectName }: { branchId: string; subjectId: string; subjectName: string }) {
+export function TeacherSchemePanel({
+  branchId,
+  subjectId,
+  subjectName,
+  onChanged,
+}: {
+  branchId: string;
+  subjectId: string;
+  subjectName: string;
+  /// A scheme was sent or stopped: which one marks the sheet on screen may have changed.
+  onChanged?: () => void;
+}) {
   const [drafts, setDrafts] = useState<Draft[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useNotice();
@@ -53,12 +67,23 @@ export function TeacherSchemePanel({ branchId, subjectId, subjectName }: { branc
     editing?.item
       ? sendJson(`/api/v1/academics/schemes/teacher/${editing.item.id}`, "PATCH", body)
       : sendJson("/api/v1/academics/schemes/teacher", "POST", { branchId, subjectId, ...body });
+  async function stop(d: Draft) {
+    const r = await sendJson(`/api/v1/academics/schemes/teacher/${d.id}`, "PATCH", { withdraw: true });
+    setNotice(
+      r.ok
+        ? { variant: "success", text: `${d.name} is no longer used for new mark sheets.` }
+        : { variant: "error", text: say(r, "That didn't work.") },
+    );
+    await load();
+    onChanged?.();
+  }
   async function ask(d: Draft) {
     const r = await sendJson(`/api/v1/academics/schemes/teacher/${d.id}`, "PATCH", { submitForApproval: true });
     setNotice(
       r.ok ? { variant: "success", text: `${d.name} sent for approval.` } : { variant: "error", text: say(r, "That didn't work.") },
     );
     await load();
+    onChanged?.();
   }
 
   return (
@@ -72,8 +97,9 @@ export function TeacherSchemePanel({ branchId, subjectId, subjectName }: { branc
         </Button>
       </div>
       <p className="text-sm text-fg-muted">
-        If this subject needs different marks from the class scheme, write one and say why. You can use it at once; marks under it cannot be
-        published until an administrator approves it.
+        If this subject needs different marks from the class scheme, write one, say why and send it for approval. It applies to the classes
+        you teach this subject, on mark sheets that have no marks yet. You can use it while it waits, but marks under it cannot be published
+        until an administrator approves it.
       </p>
       <div aria-live="polite" className="empty:hidden">
         {notice && <Alert variant={notice.variant}>{notice.text}</Alert>}
@@ -93,9 +119,18 @@ export function TeacherSchemePanel({ branchId, subjectId, subjectName }: { branc
             <li key={d.id} className="space-y-1 p-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <p className="font-semibold text-fg">
-                  {d.name} <span className="ml-2 text-xs font-normal text-fg-muted">{STATUS[d.status]}</span>
+                  {d.name}{" "}
+                  <span className="ml-2 text-xs font-normal text-fg-muted">
+                    {d.status === "APPROVED" && !d.inUse ? "Approved, no longer used" : STATUS[d.status]}
+                    {!d.mine && d.teacherName ? ` · by ${d.teacherName}` : ""}
+                  </span>
                 </p>
-                {(d.status === "DRAFT" || d.status === "REJECTED") && (
+                {d.mine && d.inUse && (
+                  <Button variant="secondary" onClick={() => void stop(d)} aria-label={`Stop using ${d.name}`}>
+                    Stop using
+                  </Button>
+                )}
+                {d.mine && (d.status === "DRAFT" || d.status === "REJECTED") && (
                   <div className="flex gap-2">
                     <Button variant="secondary" onClick={() => setEditing({ item: d })} aria-label={`Edit ${d.name}`}>
                       Edit
@@ -131,6 +166,7 @@ export function TeacherSchemePanel({ branchId, subjectId, subjectName }: { branc
           setEditing(null);
           setNotice({ variant: "success", text });
           await load();
+          onChanged?.();
         }}
       />
     </section>
