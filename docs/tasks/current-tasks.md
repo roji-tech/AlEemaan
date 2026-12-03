@@ -838,3 +838,8 @@
 ## TASK-0138: Arabic names beside the English ones (requested 2026-12-02)
 
 [Task file](0138-arabic-text.md). Optional `arabicText` on subjects and the catalogue, classes and arms, sessions, staff and pupils: forms, lists, bulk import and export, and the Arabic report sheet. ONE migration (nullable columns only). **Done 2026-12-02:** in production and migrated.
+
+## TASK-0139: Class and subject teacher tools (requested 2026-12-02)
+
+[Task file](0139-class-and-subject-teacher-tools.md). Pupils narrowed to a teacher's own classes unless the branch opens them; class teachers enter marks and add subjects (switches); staff overview and class page; subject teachers from Classes and Subjects; restore for archived classes, arms and subjects. No migration.
+

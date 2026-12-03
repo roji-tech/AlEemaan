@@ -55,8 +55,20 @@ export const GET = withAuth(
           orderBy: { updatedAt: "desc" },
         });
 
+        // Which approved ones are still in use: stopping one archives its row.
+        const live = new Set(
+          (
+            await prisma.assessmentScheme.findMany({
+              where: { id: { in: drafts.flatMap((d) => (d.approvedSchemeId ? [d.approvedSchemeId] : [])) }, archivedAt: null },
+              select: { id: true },
+            })
+          ).map((s) => s.id),
+        );
+
         return ok({
           drafts: drafts.map((d) => ({
+            mine: d.teacherUserId === auth.userId,
+            inUse: d.status === SettingStatus.APPROVED && live.has(d.approvedSchemeId ?? ""),
             id: d.id,
             branchId: d.branchId,
             subjectId: d.subjectId,

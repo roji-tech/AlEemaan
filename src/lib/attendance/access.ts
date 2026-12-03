@@ -1,4 +1,6 @@
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
+import { placedIn } from "@/lib/students/visibility";
 import { canAdminister } from "@/lib/auth/branch-access";
 import { LIVE_STAFF } from "@/lib/drafts/live";
 
@@ -201,6 +203,13 @@ export async function listAvailableAttendanceArms(branchId: string, userId: stri
   }
 
   return Array.from(armsMap.values()).sort((a, b) => a.classGroupName.localeCompare(b.classGroupName) || a.name.localeCompare(b.name));
+}
+
+/// The enrolments someone who does not administer the branch may take the register of (task 0139): those of the arms they are class teacher of or hold a grant for, whether the
+/// enrolment is linked to the arm or only names it (older records). The register's routes AND this into what they read and write, so nothing typed into a request can widen it.
+export async function attendancePlaces(branchId: string, userId: string): Promise<Prisma.StudentEnrollmentWhereInput> {
+  const arms = await listAvailableAttendanceArms(branchId, userId);
+  return placedIn(arms.map((a) => ({ branchId, armId: a.id, className: a.classGroupName, armName: a.name })));
 }
 
 /**

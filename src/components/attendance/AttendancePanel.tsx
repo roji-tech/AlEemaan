@@ -36,14 +36,19 @@ export function AttendancePanel({
   branches,
   readOnly = false,
   isAdmin: isAdminProp,
+  initialBranchId,
+  initialArmId,
 }: {
   branches: BranchOption[];
   readOnly?: boolean;
   isAdmin?: boolean;
+  /// From a class page's link (task 0139): used only when they are among what this person may see.
+  initialBranchId?: string;
+  initialArmId?: string;
 }) {
   const today = useMemo(() => new Date().toISOString().slice(0, 10), []);
   const [date, setDate] = useState(today);
-  const [branchId, setBranchId] = useBranchSelection(branches);
+  const [branchId, setBranchId] = useBranchSelection(branches, { initial: initialBranchId });
   const [className, setClassName] = useState("Primary 1");
   const [arm, setArm] = useState("");
   const [overrides, setOverrides] = useState<OverrideMap>({});
@@ -59,33 +64,39 @@ export function AttendancePanel({
   const [authorizedArms, setAuthorizedArms] = useState<AuthorizedAttendanceArm[]>([]);
   const [selectedArmId, setSelectedArmId] = useState<string>("");
   const [grantModalOpen, setGrantModalOpen] = useState(false);
+  // The branch `authorizedArms` belongs to: no roll call is asked for until the arms of the branch on screen are known.
+  const [armsFor, setArmsFor] = useState("");
 
   useEffect(() => {
     if (!branchId) return;
+    let live = true;
     void getJson(`/api/v1/academics/attendance/arms?branchId=${branchId}`).then((res) => {
-      if (res.ok && res.data) {
-        const armsList = res.data as unknown as AuthorizedAttendanceArm[];
-        setAuthorizedArms(armsList);
-        if (armsList.length > 0) {
-          setSelectedArmId((prev) => {
-            if (prev) return prev;
-            const first = armsList[0];
-            setClassName(first.classGroupName);
-            setArm(armLabel(first));
-            return first.id;
-          });
-        }
-      }
+      if (!live) return;
+      const armsList = res.ok && res.data ? (res.data as unknown as AuthorizedAttendanceArm[]) : [];
+      setAuthorizedArms(armsList);
+      setArmsFor(branchId);
+      const first = armsList.find((a) => a.id === initialArmId) ?? armsList[0];
+      if (first) {
+        setSelectedArmId(first.id);
+        setClassName(first.classGroupName);
+        setArm(armLabel(first));
+      } else setSelectedArmId("");
     });
-  }, [branchId]);
+    return () => {
+      live = false;
+    };
+  }, [branchId, initialArmId]);
 
   const isAdmin = useMemo(() => Boolean(isAdminProp || authorizedArms.some((a) => a.grantType === "ADMIN")), [isAdminProp, authorizedArms]);
   const currentArmObj = useMemo(() => authorizedArms.find((a) => a.id === selectedArmId), [authorizedArms, selectedArmId]);
 
+  // Someone who keeps no register here has nothing to ask for: the notice below says so.
+  const nothingToKeep = !isAdmin && authorizedArms.length === 0;
+
   // Fetch Roll Call
   const loadRollCall = useCallback(
     async (signal?: AbortSignal, flush = false) => {
-      if (!branchId || !className) return;
+      if (!branchId || !className || armsFor !== branchId || nothingToKeep) return;
 
       const query = new URLSearchParams({
         branchId,
@@ -114,7 +125,7 @@ export function AttendancePanel({
       if (flush) flushSync(apply);
       else apply();
     },
-    [branchId, className, arm, date, selectedArmId],
+    [branchId, className, arm, date, selectedArmId, armsFor, nothingToKeep],
   );
 
   useEffect(() => {
@@ -127,7 +138,8 @@ export function AttendancePanel({
 
   // Derived student entries combining server records with local edits
   const entries: StudentEntry[] = useMemo(() => {
-    return serverStudents.map((s) => {
+    // Someone with no arm here sees no roll, whatever was on screen for the branch before.
+    return (nothingToKeep ? [] : serverStudents).map((s) => {
       const override = overrides[s.studentId];
       return {
         studentId: s.studentId,
@@ -141,7 +153,7 @@ export function AttendancePanel({
         remarks: override?.remarks ?? s.remarks ?? "",
       };
     });
-  }, [serverStudents, overrides]);
+  }, [serverStudents, overrides, nothingToKeep]);
 
   // Summary KPI computation
   const summary = useMemo(() => {
@@ -475,7 +487,7 @@ export function AttendancePanel({
       )}
 
       {/* Error or Empty States */}
-      {loadError && (
+      {loadError && !nothingToKeep && (
         <Alert variant="error">
           <p>{loadError}</p>
           {/* Retrying cannot fix a missing session; offer it only for failures that may pass. */}
@@ -493,7 +505,7 @@ export function AttendancePanel({
         </p>
       )}
 
-      {!loading && !loadError && entries.length === 0 && (
+      {!loading && !loadError && !nothingToKeep && armsFor === branchId && entries.length === 0 && (
         <div className="p-6 text-sm text-fg-muted bg-surface rounded-xl border border-line text-center">
           No active students enrolled in {className} for this branch in the current session.
         </div>

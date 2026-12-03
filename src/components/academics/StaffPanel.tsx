@@ -1,5 +1,8 @@
 "use client";
 
+import { useSearchQuery } from "@/components/ui/useSearchQuery";
+import { StaffPermissionsPanel } from "@/components/settings/StaffPermissionsPanel";
+import { CollapsibleSection } from "@/components/ui/CollapsibleSection";
 import { ArabicText } from "@/components/ui/ArabicText";
 import { ArabicTextField } from "@/components/ui/ArabicTextField";
 import { useCallback, useEffect, useState } from "react";
@@ -133,6 +136,7 @@ export function StaffPanel({
   initialBranchId,
   initialQuery = "",
   isSuperAdmin = false,
+  showPermissions = false,
 }: {
   branches: BranchChoice[];
   /// A superadmin may delete a record that has no history (task 0117); nobody else is offered it.
@@ -140,6 +144,8 @@ export function StaffPanel({
   /// From a link (the top-bar search, task 0113): the branch to open and the search to start with. A branch the person does not have is ignored.
   initialBranchId?: string;
   initialQuery?: string;
+  /// Show what the chosen branch lets staff and class teachers do (task 0139), to its administrators.
+  showPermissions?: boolean;
 }) {
   // The branch (or "all", task 0117) is kept in the address and remembered, so coming back to this page does not start on the first branch again.
   const [branchId, setBranchId] = useBranchSelection(branches, {
@@ -173,7 +179,7 @@ export function StaffPanel({
   const [classes, setClasses] = useState<ClassOption[]>([]);
   const [subjects, setSubjects] = useState<SubjectOption[]>([]);
   const [status, setStatus] = useState<"live" | "archived">("live");
-  const [q, setQ] = useState(initialQuery.slice(0, 100));
+  const [q, setQ] = useSearchQuery(initialQuery);
   const [page, setPage] = useState(1);
   // Task 0114: the records ticked for an invitation, the invitation dialog, and the record being moved or added to another branch.
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -347,6 +353,12 @@ export function StaffPanel({
         {notice && <Alert variant={notice.variant}>{notice.text}</Alert>}
         {error && <Alert variant="error">{error}</Alert>}
       </div>
+
+      {showPermissions && realBranch && branch.canEdit && (
+        <CollapsibleSection id="staff-permissions" title="Staff access" bodyClassName="mt-3">
+          <StaffPermissionsPanel key={branch.id} branches={[{ id: branch.id, name: branch.name }]} />
+        </CollapsibleSection>
+      )}
 
       <section aria-labelledby="staff-heading" className={`space-y-4 ${MENU_ROOM}`}>
         <div>

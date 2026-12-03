@@ -2,7 +2,7 @@ import { NextRequest } from "next/server";
 import { Role } from "@prisma/client";
 import { withAuthGated } from "@/lib/auth/branch-gate";
 import { ok, fail } from "@/lib/api/envelope";
-import { isBranchStaff, hideAnswerKey } from "@/lib/lms/audience";
+import { isBranchStaff, hideAnswerKey, handInsFor, setterOf } from "@/lib/lms/audience";
 import { isSuperAdmin } from "@/lib/auth/branch-access";
 import { getQuizById, updateQuiz, archiveQuiz, LmsError } from "@/lib/lms/service";
 import { updateQuizSchema } from "@/lib/lms/validation";
@@ -32,7 +32,11 @@ export const GET = withAuthGated(
         userId: auth.userId,
         isSuperAdmin: superAdmin,
       });
-      if (await isBranchStaff(auth.userId, branchId)) return ok(quiz);
+      if (await isBranchStaff(auth.userId, branchId)) {
+        // Attempts name pupils (task 0139).
+        const attempts = await handInsFor(auth.userId, branchId, await setterOf(quiz), quiz.attempts);
+        return ok({ ...quiz, attempts: attempts.rows });
+      }
       if (quiz.status !== "PUBLISHED") return fail("Quiz not found", 404, "NOT_FOUND");
       return ok(hideAnswerKey(quiz));
     } catch (error) {

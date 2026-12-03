@@ -5,7 +5,7 @@ import { Role, createUser, db, resetDatabase, seedInstance } from "../support/db
 import { clickAction, signInThroughUi } from "./helpers";
 import { INFO_TIPS } from "@/components/ui/info-tips";
 
-// Task 0132 on screen (Academics > Classes): a class with no arms offers "Use without arms"; afterwards it shows "none needed" and no arm chip, and Add arm still works (the default arm then shows beside the
+// Task 0132 on screen (Academics > Classes): a class with no arms offers "Use without arms"; afterwards it shows "No arms" and no arm chip, and Add arm still works (the default arm then shows beside the
 // new one, so nobody's pupils vanish). Desktop and phone, axe.
 
 const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
@@ -35,7 +35,7 @@ test("a class with no arms is used without arms: nothing to name, nothing shown 
 
   await clickAction(row, "Use Beginner without arms");
   await expect(page.getByText("Beginner is now used without arms: its pupils go straight into the class.")).toBeVisible();
-  await expect(row).toContainText("none needed");
+  await expect(row.locator("dd", { hasText: /^No$/ })).toBeVisible(); // reads "No arms"
   await expect(row.getByRole("list", { name: "Arms of Beginner" })).toHaveCount(0); // the default arm is not shown as an arm
   await expect(row.getByRole("button", { name: "Use Beginner without arms" })).toHaveCount(0);
   await expectAccessible(page, "the classes tab with a class used without arms");
@@ -73,7 +73,7 @@ test("a new class can be made without arms from the dialog's switch (task 0135)"
   await dialog.getByRole("button", { name: "Create class" }).click();
   await expect(page.getByText("Whole School created.")).toBeVisible();
   const row = page.getByRole("listitem").filter({ hasText: "Whole School" }).first();
-  await expect(row).toContainText("none needed");
+  await expect(row.locator("dd", { hasText: /^No$/ })).toBeVisible(); // reads "No arms"
   await expect(row.getByRole("list", { name: "Arms of Whole School" })).toHaveCount(0);
   expect((await db.classArm.findFirstOrThrow({ where: { classGroup: { name: "Whole School" } } })).isDefault).toBe(true);
 
@@ -101,7 +101,7 @@ test("a class that has one arm is converted to no arms after a confirmation, and
   await expectAccessible(page, "the convert to no arms dialog");
   await dialog.getByRole("button", { name: "Use without arms" }).click();
   await expect(page.getByText("Advanced is now used without arms")).toBeVisible();
-  await expect(row).toContainText("none needed");
+  await expect(row.locator("dd", { hasText: /^No$/ })).toBeVisible(); // reads "No arms"
   await expect(row.getByRole("list", { name: "Arms of Advanced" })).toHaveCount(0);
   await expect(row.getByRole("button", { name: "Class teacher of Advanced: Aliyu Imam. Change" })).toBeVisible();
   const after = await db.classArm.findUniqueOrThrow({ where: { id: arm.id } });

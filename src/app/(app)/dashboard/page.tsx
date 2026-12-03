@@ -20,11 +20,16 @@ import {
   UsersIcon,
 } from "@/components/ui/icons";
 import { LIVE_PUPIL } from "@/lib/drafts/live";
+import { Role } from "@prisma/client";
+import { branchesToday, gradingInUse, myTeaching } from "@/lib/academics/staff-overview";
+import { Branches, Figures, MyClasses, MySubjects } from "@/components/teaching/TeachingSections";
+import { GradingCards } from "@/components/teaching/GradingCards";
 
 export const metadata: Metadata = { title: "Overview" };
 export const dynamic = "force-dynamic";
 
 const TILE = "rounded-2xl border border-line bg-surface p-5 shadow-card";
+const STAFF_ROLES: readonly Role[] = [Role.ADMIN, Role.TEACHING_STAFF, Role.NON_TEACHING_STAFF];
 
 const LINK_FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 const TILE_LINK = `${TILE} transition-shadow hover:shadow-md ${LINK_FOCUS}`;
@@ -69,22 +74,54 @@ export default async function OverviewPage() {
   const displayName = session.user.name?.trim() || session.user.email || "there";
   const firstName = displayName.split(/\s+/)[0];
 
+  // What this person does in their staff branches (task 0139): their classes and subjects, and for staff the term, holidays, departments and grading.
+  const staffBranches = memberships.filter((m) => STAFF_ROLES.includes(m.role));
+  const today = await branchesToday(session.userId, staffBranches);
+  const teaching = await myTeaching(session.userId, staffBranches, today);
+  const showBranch = staffBranches.length > 1;
+
   if (!isAdmin) {
+    const others = memberships.filter((m) => !STAFF_ROLES.includes(m.role));
+    const teaches = teaching.classes.length > 0 || staffBranches.some((m) => m.role === Role.TEACHING_STAFF);
+    const grading = (
+      await Promise.all(
+        staffBranches.map((b) =>
+          gradingInUse(
+            b,
+            teaching.classes,
+            teaching.classes.filter((c) => c.branchId === b.branchId).map((c) => c.armId),
+          ),
+        ),
+      )
+    ).flat();
     return (
       <div className="space-y-8">
         <PageHeader
           title={`Welcome, ${firstName}`}
           description={
-            memberships.length > 0 ? "Here are the branches you belong to." : "You're signed in, but you aren't a member of any branch yet."
+            memberships.length === 0
+              ? "You're signed in, but you aren't a member of any branch yet."
+              : teaches
+                ? "Your classes, this term's marks and what's coming up."
+                : "Here are the branches you belong to."
           }
         />
-        {memberships.length === 0 ? (
+        {memberships.length === 0 && (
           <p className="rounded-2xl border border-dashed border-line-strong p-8 text-center text-sm text-fg-muted">
             Ask your school administrator to add you to a branch.
           </p>
-        ) : (
+        )}
+        {teaches && (
+          <>
+            <Figures teaching={teaching} />
+            <MyClasses teaching={teaching} showBranch={showBranch} />
+            <MySubjects teaching={teaching} showBranch={showBranch} />
+          </>
+        )}
+        {today.length > 0 && <Branches branches={today} />}
+        {others.length > 0 && (
           <ul className="grid gap-4 sm:grid-cols-2">
-            {memberships.map((m) => (
+            {others.map((m) => (
               <li key={m.branchId} className={`${TILE} flex items-start gap-4`}>
                 <span
                   aria-hidden="true"
@@ -99,6 +136,16 @@ export default async function OverviewPage() {
               </li>
             ))}
           </ul>
+        )}
+        {grading.length > 0 && (
+          <section aria-labelledby="grading-heading">
+            <h2 id="grading-heading" className="text-sm font-semibold tracking-wider text-fg-muted uppercase">
+              Assessment and grading
+            </h2>
+            <div className="mt-4">
+              <GradingCards items={grading} showBranch={showBranch} />
+            </div>
+          </section>
         )}
       </div>
     );
@@ -204,6 +251,13 @@ export default async function OverviewPage() {
   return (
     <div className="space-y-8">
       <PageHeader title={`Welcome, ${firstName}`} description="Your school at a glance." />
+
+      {teaching.classes.length > 0 && (
+        <>
+          <MyClasses teaching={teaching} showBranch={showBranch} />
+          <MySubjects teaching={teaching} showBranch={showBranch} />
+        </>
+      )}
 
       <section aria-label="Totals">
         <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">

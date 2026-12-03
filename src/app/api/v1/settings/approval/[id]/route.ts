@@ -1,3 +1,4 @@
+import { freeSchemeName } from "@/lib/academics/subject-schemes";
 import { z } from "zod";
 import { Role, SettingStatus, SchemeScopeLevel } from "@prisma/client";
 import { prisma } from "@/lib/db";
@@ -116,22 +117,28 @@ export const PATCH = withAuth<Context>(
                 ? (draft.caParts as { name: string; maxScore: number; sortOrder: number }[])
                 : [];
 
-              const scheme = await tx.assessmentScheme.create({
-                data: {
-                  branchId: draft.branchId,
-                  hosted: true,
-                  name: draft.name,
-                  totalMax: draft.totalMax,
-                  examMax: draft.examMax,
-                  components: {
-                    create: caParts.map((c, i) => ({
-                      name: c.name || `CA ${i + 1}`,
-                      maxScore: c.maxScore,
-                      sortOrder: c.sortOrder ?? i + 1,
-                    })),
+              // Marks may already have been entered under it while it waited (task 0139): then that row is the scheme, so they are the approved ones.
+              const marked = draft.approvedSchemeId
+                ? await tx.assessmentScheme.findFirst({ where: { id: draft.approvedSchemeId, branchId: draft.branchId } })
+                : null;
+              const scheme =
+                marked ??
+                (await tx.assessmentScheme.create({
+                  data: {
+                    branchId: draft.branchId,
+                    hosted: true,
+                    name: await freeSchemeName(tx, draft.branchId, draft.name),
+                    totalMax: draft.totalMax,
+                    examMax: draft.examMax,
+                    components: {
+                      create: caParts.map((c, i) => ({
+                        name: c.name || `CA ${i + 1}`,
+                        maxScore: c.maxScore,
+                        sortOrder: c.sortOrder ?? i + 1,
+                      })),
+                    },
                   },
-                },
-              });
+                }));
 
               createdSchemeId = scheme.id;
 

@@ -8,8 +8,10 @@ import { AttendancePanel } from "@/components/attendance/AttendancePanel";
 export const metadata: Metadata = { title: "Attendance" };
 export const dynamic = "force-dynamic";
 
-export default async function AttendancePage() {
+export default async function AttendancePage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { session, isAdmin } = await requirePageSession();
+  const { arm, branch } = await searchParams;
+  const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
   const visible = await branchIdsFor(session.userId);
   const branches = await prisma.branch.findMany({
     where: visible === "all" ? {} : { id: { in: visible } },
@@ -32,7 +34,12 @@ export default async function AttendancePage() {
           You don&apos;t belong to a branch with staff access yet.
         </p>
       ) : (
-        <AttendancePanel branches={branches.map((b) => ({ id: b.id, name: b.name }))} isAdmin={isAdmin} />
+        <AttendancePanel
+          branches={branches.map((b) => ({ id: b.id, name: b.name }))}
+          isAdmin={isAdmin}
+          initialBranchId={one(branch)}
+          initialArmId={one(arm)}
+        />
       )}
     </div>
   );

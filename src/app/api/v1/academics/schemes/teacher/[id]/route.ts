@@ -4,9 +4,9 @@ import { prisma } from "@/lib/db";
 import { ok, fail } from "@/lib/api/envelope";
 import { validate, type Parsed } from "@/lib/api/validate";
 import { withAuth } from "@/lib/auth/with-auth";
-import { isSuperAdmin } from "@/lib/auth/branch-access";
+import { canAdminister, isSuperAdmin, resolveBranchRole } from "@/lib/auth/branch-access";
 import { validateHierarchicalScheme } from "@/lib/settings/approvals";
-import { audit } from "@/lib/academics/structure";
+import { audit, ConflictError } from "@/lib/academics/structure";
 import { READ_ROLES, notFound, structureCall } from "@/lib/academics/structure-http";
 
 type Context = { params: Promise<{ id: string }> };
@@ -26,6 +26,8 @@ const patchDraftInput = z
     reason: z.string().trim().min(1).max(500).optional(),
     isSharedWithBranch: z.boolean().optional(),
     submitForApproval: z.boolean().optional(),
+    /// Stop using an approved scheme (task 0139): the class's own marking applies again to sheets with no marks.
+    withdraw: z.literal(true).optional(),
   })
   .refine((v) => Object.keys(v).length > 0, "Nothing to change.");
 
@@ -42,7 +44,8 @@ export const GET = withAuth<Context>(
         },
       });
 
-      if (!draft) return notFound("TeacherSchemeDraft");
+      // Only someone on that branch's staff reads its schemes, shared or not (task 0139: a shared one could be read from any branch).
+      if (!draft || !(await resolveBranchRole(auth.userId, draft.branchId))) return notFound("TeacherSchemeDraft");
 
       // Verify caller is either the owner, or an admin/staff with access if shared
       if (draft.teacherUserId !== auth.userId && !draft.isSharedWithBranch) {
@@ -88,7 +91,25 @@ export const PATCH = withAuth<Context>(
         where: { id },
       });
 
-      if (!draft) return notFound("TeacherSchemeDraft");
+      if (!draft || !(await resolveBranchRole(auth.userId, draft.branchId))) return notFound("TeacherSchemeDraft");
+
+      if (body.withdraw) {
+        if (draft.teacherUserId !== auth.userId && !(await canAdminister(auth.userId, draft.branchId)))
+          return fail("Only its teacher or an administrator of the branch can stop using this scheme", 403, "FORBIDDEN");
+        const archived =
+          draft.status === SettingStatus.APPROVED && draft.approvedSchemeId
+            ? await prisma.assessmentScheme.updateMany({
+                where: { id: draft.approvedSchemeId, branchId: draft.branchId, archivedAt: null },
+                data: { archivedAt: new Date() },
+              })
+            : { count: 0 };
+        if (archived.count === 0) return fail("Only an approved scheme that is in use can be stopped.", 409, "CONFLICT");
+        await audit(auth.userId, "TEACHER_SCHEME_WITHDRAWN", "AssessmentSchemeDraft", draft.id, {
+          branchId: draft.branchId,
+          schemeId: draft.approvedSchemeId,
+        });
+        return ok({ draft: { id: draft.id, status: draft.status, inUse: false } });
+      }
 
       if (draft.teacherUserId !== auth.userId && !(await isSuperAdmin(auth.userId))) {
         return fail("Only the teacher who created this draft can edit it", 403, "FORBIDDEN");
@@ -121,8 +142,28 @@ export const PATCH = withAuth<Context>(
       const submit = body.submitForApproval;
       const newStatus = submit ? SettingStatus.PENDING : draft.status === SettingStatus.REJECTED ? SettingStatus.DRAFT : draft.status;
 
+      // A form sends every field back; only a real change of the marks counts.
+      const shape = (parts: unknown, exam: number) =>
+        JSON.stringify([exam, (parts as { name: string; maxScore: number }[]).map((c) => [c.name, Number(c.maxScore)])]);
+      const marksChange = shape(normalizedComponents, examMax) !== shape(draft.caParts, Number(draft.examMax));
+
       const updated = await prisma.$transaction(async (tx) => {
         let approvalId = draft.approvalId;
+        // Marks entered while it waited point at its row (task 0139). The same lock `materialise` takes, so a first save cannot slip in between.
+        await tx.$queryRaw`SELECT "id" FROM "AssessmentSchemeDraft" WHERE "id" = ${id} FOR UPDATE`;
+        let { approvedSchemeId } = await tx.assessmentSchemeDraft.findUniqueOrThrow({ where: { id }, select: { approvedSchemeId: true } });
+        if (marksChange && approvedSchemeId) {
+          const row = await tx.assessmentScheme.findFirst({
+            where: { id: approvedSchemeId, branchId: draft.branchId },
+            select: { lockedAt: true, _count: { select: { results: true } } },
+          });
+          if (row && (row.lockedAt || row._count.results > 0))
+            throw new ConflictError(
+              "Marks have already been entered under this scheme, so its parts cannot change. Write a new scheme instead.",
+            );
+          if (row) await tx.assessmentScheme.delete({ where: { id: approvedSchemeId } });
+          approvedSchemeId = null;
+        }
 
         if (submit) {
           const approval = await tx.settingApproval.create({
@@ -156,6 +197,7 @@ export const PATCH = withAuth<Context>(
             isSharedWithBranch: body.isSharedWithBranch ?? draft.isSharedWithBranch,
             status: newStatus,
             approvalId,
+            approvedSchemeId,
             ...(submit ? { rejectionReason: null } : {}),
           },
         });
