@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNotice } from "@/components/ui/Toaster";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
+import { Dialog } from "@/components/ui/Dialog";
 import { SelectField } from "@/components/ui/SelectField";
 import { TextField } from "@/components/ui/TextField";
 import { getJson, sendJson } from "@/components/auth/postJson";
@@ -62,6 +63,9 @@ type Sheet = {
       total: number;
       gradeLetter: string;
       gradeRemark: string;
+      /// A draft this person may submit; `enteredBy` names the person when it is someone else's.
+      submittable: boolean;
+      enteredBy: string | null;
     } | null;
   }[];
 };
@@ -113,6 +117,8 @@ export function EntryPanel({
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useNotice();
   const [pending, setPending] = useState(false);
+  // The confirmation asked before marks are sent for review (task 0150).
+  const [confirming, setConfirming] = useState(false);
   // Which pupils are shown (task 0147). View only: every row is still saved and submitted.
   const [find, setFind] = useState("");
   const [only, setOnly] = useState<MarkFilter>("all");
@@ -233,12 +239,13 @@ export function EntryPanel({
 
   async function submit() {
     if (!sheet || pending || dirty) return;
-    const ids = sheet.students.flatMap((s) => (s.result?.status === "DRAFT" ? [s.result.id] : []));
-    if (ids.length === 0) return;
+    const ids = sheet.students.flatMap((s) => (s.result?.submittable ? [s.result.id] : []));
+    if (ids.length === 0) return setConfirming(false);
     setPending(true);
     setNotice(null);
     const reply = await sendJson("/api/v1/academics/results/transition", "POST", { action: "submit", resultIds: ids });
     setPending(false);
+    setConfirming(false);
     setNotice(
       reply.ok
         ? { variant: "success", text: `${ids.length} ${ids.length === 1 ? "result" : "results"} submitted for review.` }
@@ -248,7 +255,13 @@ export function EntryPanel({
     await load();
   }
 
-  const draftCount = sheet?.students.filter((s) => s.result?.status === "DRAFT").length ?? 0;
+  const drafts = sheet?.students.flatMap((s) => (s.result?.status === "DRAFT" ? [s.result] : [])) ?? [];
+  const submitCount = drafts.filter((r) => r.submittable).length;
+  // Drafts that stay behind (someone else's, which a teacher cannot submit) and, for an administrator, other people's that go along.
+  const staying = drafts.filter((r) => !r.submittable);
+  const goingForOthers = drafts.filter((r) => r.submittable && r.enteredBy !== null);
+  const namesIn = (list: typeof drafts) => [...new Set(list.map((r) => r.enteredBy).filter(Boolean))].join(", ");
+  const unmarked = sheet?.students.filter((s) => !s.result).length ?? 0;
   const setCell = (id: string, patch: (c: Cells) => Cells) => setCells((all) => ({ ...all, [id]: patch(all[id]) }));
 
   return (
@@ -475,11 +488,58 @@ export function EntryPanel({
               <Button variant="secondary" onClick={save} disabled={!dirty || problems.length > 0} loading={pending}>
                 Save drafts
               </Button>
-              <Button onClick={submit} disabled={dirty || draftCount === 0 || pending}>
-                Submit {draftCount > 0 ? draftCount : ""} for review
+              <Button onClick={() => setConfirming(true)} disabled={dirty || submitCount === 0 || pending} aria-haspopup="dialog">
+                Submit {submitCount > 0 ? submitCount : ""} for review
               </Button>
             </div>
           )}
+          {staying.length > 0 && (
+            <p className="mt-2 text-sm text-fg-muted sm:text-right">
+              {staying.length === 1 ? "1 draft was" : `${staying.length} drafts were`} entered by {namesIn(staying)}: theirs to submit (an
+              administrator can too).
+            </p>
+          )}
+          <Dialog
+            open={confirming}
+            onClose={() => setConfirming(false)}
+            title={`Submit ${submitCount} ${submitCount === 1 ? "result" : "results"} for review?`}
+            description={`${classLabel(sheet.classArm.classGroupName, sheet.classArm.name)} · ${sheet.subject.name} · ${sheet.period.label}, ${sheet.period.session}`}
+          >
+            <div className="space-y-4">
+              <p className="text-sm text-fg">
+                After this the marks can&apos;t be changed unless they are sent back to be corrected. Check them before you submit.
+              </p>
+              {(unmarked > 0 || staying.length > 0 || goingForOthers.length > 0 || shown.length !== rows.length) && (
+                <ul className="list-disc space-y-1 rounded-xl border border-line bg-surface-2 py-3 pr-3 pl-8 text-sm text-fg-2">
+                  {unmarked > 0 && (
+                    <li>
+                      {unmarked === 1 ? "1 pupil has" : `${unmarked} pupils have`} no marks and {unmarked === 1 ? "is" : "are"} not
+                      included.
+                    </li>
+                  )}
+                  {staying.length > 0 && (
+                    <li>
+                      {staying.length === 1 ? "1 draft" : `${staying.length} drafts`} entered by {namesIn(staying)} stay as drafts.
+                    </li>
+                  )}
+                  {goingForOthers.length > 0 && (
+                    <li>
+                      Includes {goingForOthers.length} entered by {namesIn(goingForOthers)}.
+                    </li>
+                  )}
+                  {shown.length !== rows.length && <li>Pupils hidden by your search or filter are included.</li>}
+                </ul>
+              )}
+              <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+                <Button variant="ghost" data-initial-focus onClick={() => setConfirming(false)} disabled={pending}>
+                  Cancel
+                </Button>
+                <Button onClick={submit} loading={pending}>
+                  Submit for review
+                </Button>
+              </div>
+            </div>
+          </Dialog>
         </section>
       )}
       {subjectId && options && (

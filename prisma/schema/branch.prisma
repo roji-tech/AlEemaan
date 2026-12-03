@@ -100,13 +100,17 @@ model Branch {
   formMarkingAudits       FormMarkingAudit[]
   questionBankPrintLogs   QuestionBankPrintLog[]
 
-  createdAt                 DateTime                   @default(now())
+  createdAt                 DateTime                    @default(now())
   resultTemplateTraitGroups ResultTemplateTraitGroup[]
   resultTemplateTraits      ResultTemplateTrait[]
   traitRatings              TraitRating[]
   reportAttendance          ReportAttendance[]
   classGradeScales          ClassGradeScale[]
   signatures                ReportSignature[]
+  optionalChoices           EnrollmentOptionalSubject[]
+  notOfferedLines           ReportNotOffered[]
+  classCoTeachers           ClassArmCoTeacher[]
+  staffNotifications        StaffNotification[]
 }
 
 enum Role {

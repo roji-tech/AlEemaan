@@ -10,7 +10,7 @@ import { structureCall } from "@/lib/academics/structure-http";
 // What a branch lets its staff and class teachers do (task 0139).
 //
 // GET /api/v1/settings/staff-permissions?branchId=   the settings as they apply. Administrators of the branch and superadmins.
-// PUT /api/v1/settings/staff-permissions { branchId, viewAllPupils?, classTeacherEditPupils?, classTeacherEnterMarks?, classTeacherAddSubjects?, classTeacherAddFromCatalogue? }   changes the named ones. Same people (a branch named in the
+// PUT /api/v1/settings/staff-permissions { branchId, viewAllPupils?, classTeacherEditPupils?, classTeacherAddPupils?, classTeacherEnterMarks?, classTeacherAddSubjects?, classTeacherAddFromCatalogue? }   changes the named ones. Same people (a branch named in the
 //   body that is not theirs: 403). Each change is audited in SettingAudit.
 const query = z.object({ branchId: z.string().min(1, "branchId is required") });
 const body = z
@@ -18,6 +18,7 @@ const body = z
     branchId: z.string().min(1, "branchId is required"),
     viewAllPupils: z.boolean().optional(),
     classTeacherEditPupils: z.boolean().optional(),
+    classTeacherAddPupils: z.boolean().optional(),
     classTeacherEnterMarks: z.boolean().optional(),
     classTeacherAddSubjects: z.boolean().optional(),
     classTeacherAddFromCatalogue: z.boolean().optional(),

@@ -146,6 +146,9 @@ export async function c14Results(walk: Walk, page: Page): Promise<void> {
       await chooseSheet(walk, page, r.pair.maths);
       await expect(page.getByRole("button", { name: "Submit 2 for review" })).toBeEnabled();
       await walk.click(page.getByRole("button", { name: "Submit 2 for review" }));
+      await walk.click(
+        page.getByRole("dialog", { name: "Submit 2 results for review?" }).getByRole("button", { name: "Submit for review" }),
+      );
       await expect(page.getByText("2 results submitted for review.")).toBeVisible();
       await expect(rowOf(page, pupils.aisha.first)).toContainText("Submitted");
       await expect(rowOf(page, pupils.yusuf.first)).toContainText("Submitted");

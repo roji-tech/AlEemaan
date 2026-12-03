@@ -10,6 +10,8 @@ export const STAFF_PERMISSIONS = {
   viewAllPupils: { key: "staff.viewAllPupils", fallback: false },
   /// A class teacher corrects the names and details of the pupils of their own class (task 0142; lib/students/details.ts says which fields).
   classTeacherEditPupils: { key: "classTeacher.editPupils", fallback: true },
+  /// A class teacher adds new pupils to their own class (task 0149); the route says which fields.
+  classTeacherAddPupils: { key: "classTeacher.addPupils", fallback: true },
   /// A class teacher enters marks for every subject their class studies, not only the ones they are assigned to teach.
   classTeacherEnterMarks: { key: "classTeacher.enterMarks", fallback: false },
   /// A class teacher adds the branch's subjects to their class.

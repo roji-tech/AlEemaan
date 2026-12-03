@@ -86,7 +86,17 @@ for (const theme of ["dark", "light"] as const) {
     await page.getByRole("button", { name: "Save drafts" }).click();
     await expect(page.getByText("Saved: 1 added, 0 changed, 0 removed.")).toBeVisible();
     await expect(row).toContainText("Draft");
+    // a confirmation first (task 0150): cancelling sends nothing
     await page.getByRole("button", { name: /Submit 1 for review/ }).click();
+    const confirm = page.getByRole("dialog", { name: "Submit 1 result for review?" });
+    await expect(confirm).toContainText(w.subject.name);
+    await expect(confirm.getByRole("button", { name: "Cancel" })).toBeFocused();
+    await expectAccessible(page, `results, confirm submitting (${theme})`);
+    await confirm.getByRole("button", { name: "Cancel" }).click();
+    await expect(confirm).toBeHidden();
+    await expect(row).toContainText("Draft");
+    await page.getByRole("button", { name: /Submit 1 for review/ }).click();
+    await confirm.getByRole("button", { name: "Submit for review" }).click();
     await expect(page.getByText("1 result submitted for review.")).toBeVisible();
     await expect(row).toContainText("Submitted");
     await expect(row.getByLabel(/Exam$/)).toHaveJSProperty("readOnly", true); // past DRAFT: read-only
