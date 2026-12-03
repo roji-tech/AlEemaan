@@ -388,7 +388,11 @@ The one screen for adding many people at once (task 0084), the same for every ki
 | `teaching/SubjectTeachers.tsx` | Administrators on a class page: who teaches a subject there, assign and remove. |
 | `academics/SubjectTeachersDialog.tsx` | The same as a window, from the Classes tab (every subject of an arm) and the Subjects tab (every class studying a subject). |
 | `results/ResultsFigures.tsx` | The six figures above the Results tabs (task 0140), for the chosen branch's current term: `GET /api/v1/academics/result-sheets/figures` (marks in what you may enter, where they stand, report cards ready) and `.../grading` (the two cards that open a window). Counted again when marks or schemes change and with the tab. |
-| `app/(app)/students/[id]/page.tsx` | A pupil's file, read only (task 0141): details, guardians (administrators) or the main contact, attendance, class history. Same access rule as `GET students/[id]`. |
+| `app/(app)/students/[id]/page.tsx` | A pupil's file (task 0141): details, guardians (administrators) or the main contact, attendance, class history. `lib/students/file.ts` gathers it, for the screen and the printout alike. Same access rule as `GET students/[id]`. |
+| `students/EditPupilDetails.tsx` | "Edit details" on that page (task 0142): names, Arabic name, gender, date of birth, day or boarding, sent to `PATCH students/[id]/details`; for administrators and, while the branch allows it, the pupil's class teacher (`lib/students/details.ts`). |
+| `app/(app)/students/[id]/print/page.tsx` | The pupil's profile on one A4 sheet (task 0145), from `pupilFile`; `data-a4-sheet` makes printing leave out the app around it. |
+| `app/(app)/staff/[id]/page.tsx` | A member of staff's file (task 0143), for the branch's administrators and the person themself (`lib/academics/staff-file.ts`). |
+| `people/file-parts.tsx`, `ui/Avatar.tsx` | What the file pages are made of: the profile head, labelled facts, shared button and chip styles; a face or initials. |
 | `ui/ProgressBar.tsx` | A bar with an explicit track and fill, hidden from screen readers (the words beside it carry the figure). |
 | `academics/ArchivedItems.tsx` | "Archived (n)" under the Classes and Subjects lists, each with Restore. |
 | `settings/StaffPermissionsPanel.tsx` | The four per-branch switches: staff see every pupil (off), class teachers enter marks (off), add subjects (on), also from the catalogue (on). On Settings > Staff access and Academics > Staff. |

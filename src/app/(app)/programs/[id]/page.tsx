@@ -12,8 +12,7 @@ export const dynamic = "force-dynamic";
 const SHAPE = /^[A-Za-z0-9_-]{1,64}$/;
 
 // One program (task 0043). A person with no place in it is told "We could not find that program.", word for word what an id that does not exist gets: the page says nothing
-// about whether it exists. (A sentence and not `notFound()`: the app has no not-found page of its own and Next's default one carries an inline style the CSP refuses, which is why
-// no other page uses it.) Display only: the API behind the screen decides again on every request.
+// about whether it exists. Display only: the API behind the screen decides again on every request.
 export default async function ProgramRoute({ params }: { params: Promise<{ id: string }> }) {
   const { session, isSuperAdmin } = await requirePageSession();
   const { id } = await params;

@@ -137,6 +137,7 @@ test.describe("which pupils staff may read", () => {
     const before = await api(`/api/v1/settings/staff-permissions?branchId=${home.id}`, { cookie: admin.cookie });
     expect(before.json.data.permissions).toEqual({
       viewAllPupils: false,
+      classTeacherEditPupils: true,
       classTeacherEnterMarks: false,
       classTeacherAddSubjects: true,
       classTeacherAddFromCatalogue: true,

@@ -974,6 +974,8 @@ export function StaffPanel({
           setViewing(null))
         }
         manageLabel={viewUnplaced ? "Place in a branch" : viewAll ? "Open in branch" : branch.canEdit ? "Manage" : "View"}
+        // The file holds addresses and next of kin: offered to who may change the record (the page decides again).
+        fileHref={viewing && (viewUnplaced || rowBranch(viewing).canEdit) ? `/staff/${viewing.id}` : undefined}
       />
       <RecordDialog
         key={editing?.kind === "record" ? (editing.item?.id ?? "new") : "none"}

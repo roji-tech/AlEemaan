@@ -74,6 +74,7 @@ test("a class teacher reads their pupil's file, from the list and from the looku
 
   // a pupil of a class that is not theirs is not found
   await page.goto(`/students/${theirs.student.id}`);
+  await expect(page.getByRole("heading", { level: 1, name: "Not found" })).toBeVisible();
   await expect(page.getByRole("heading", { level: 1, name: new RegExp(theirs.student.lastName) })).toHaveCount(0);
   await expect(page.getByText(theirs.student.admissionNo)).toHaveCount(0);
 });
