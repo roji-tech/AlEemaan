@@ -1,5 +1,18 @@
 import type { Card } from "@/components/results/ReportCard";
 import { classText } from "@/lib/academics/report-card-rules";
+import { heightPixels, type CardSignature, type SignatureKind } from "@/lib/signatures/rules";
+
+/// The signature images of one box (task 0146), carried in the file itself. Only a PNG data: address is ever written.
+const images = (...list: [SignatureKind, CardSignature | null | undefined][]) => {
+  const tags = list
+    .flatMap(([kind, s]) =>
+      s && /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(s.src)
+        ? [`<img src="${s.src}" alt="" style="height:${heightPixels(kind, s.size)}px;max-width:48%;object-fit:contain;margin:0 6px;">`]
+        : [],
+    )
+    .join("");
+  return tags ? `<div style="display:flex;justify-content:center;align-items:flex-end;">${tags}</div>` : "";
+};
 
 /**
  * Generates and triggers download of a self-contained, offline-compatible HTML report card.
@@ -259,8 +272,8 @@ export function generateReportCardHtml(card: Card, origin: string): string {
     </div>
 
     <div class="signatures">
-      <div class="sig-box">Class Teacher's Signature &amp; Date</div>
-      <div class="sig-box">Principal's Signature &amp; Stamp</div>
+      <div class="sig-box">${images(["TEACHER", card.signatures?.teacher])}Class Teacher's Signature &amp; Date</div>
+      <div class="sig-box">${images(["PRINCIPAL", card.signatures?.principal], ["STAMP", card.signatures?.stamp])}Principal's Signature &amp; Stamp</div>
     </div>
 
     ${legendText ? `<div class="legend"><strong>Grading Scale:</strong> ${legendText}</div>` : ""}

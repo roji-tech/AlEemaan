@@ -3,6 +3,7 @@ import { SiteImage } from "@/components/site/SiteImage";
 import { TRAIT_SCALE } from "@/lib/results/report-traits-rules";
 import { legendLine } from "@/lib/results/grade-legend";
 import type { Card } from "@/components/results/ReportCard";
+import { SignatureImage } from "@/components/signatures/SignatureImage";
 import { classText } from "@/lib/academics/report-card-rules";
 
 // The school's four printed report cards (task 0116): pre-school, basic, junior secondary and senior secondary. One component draws all four from the card's data, so the subjects, the trait
@@ -40,10 +41,15 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-function SignLine({ label, note }: { label: string; note: string }) {
+function SignLine({ label, note, children }: { label: string; note: string; children?: ReactNode }) {
   return (
     <div className="mt-2 print:mt-1">
-      <div className="h-6 border-b border-dashed border-black print:h-4" />
+      {/* The line to sign on, or the signature images standing on it (task 0146). */}
+      <div
+        className={`flex items-end justify-center gap-3 border-b border-dashed border-black ${children ? "min-h-6 print:min-h-4" : "h-6 print:h-4"}`}
+      >
+        {children}
+      </div>
       <p className="mt-0.5 flex justify-between text-[10px]">
         <span>{label}</span>
         <span>{note}</span>
@@ -307,7 +313,9 @@ export function TemplateReportCard({ card, origin }: { card: Card; origin: strin
         <div className="rounded border border-[#1a6b5a]/60 p-2 print:break-inside-avoid print:p-1">
           <h3 className="font-bold uppercase">{primary ? "Class teacher's comment" : "Class teacher's report"}</h3>
           <p className="min-h-8 whitespace-pre-line print:min-h-5">{card.remarks.teacher ?? ""}</p>
-          <SignLine label="Signature" note="Date" />
+          <SignLine label="Signature" note="Date">
+            {card.signatures?.teacher && <SignatureImage kind="TEACHER" signature={card.signatures.teacher} />}
+          </SignLine>
         </div>
         <div className="rounded border border-[#1a6b5a]/60 p-2 print:break-inside-avoid print:p-1">
           <h3 className="font-bold uppercase">
@@ -315,7 +323,14 @@ export function TemplateReportCard({ card, origin }: { card: Card; origin: strin
             {card.school.principal ? ` (${card.school.principal})` : ""}
           </h3>
           <p className="min-h-8 whitespace-pre-line print:min-h-5">{card.remarks.principal ?? ""}</p>
-          <SignLine label="Signature" note="Date" />
+          <SignLine label="Signature" note="Date">
+            {(card.signatures?.principal || card.signatures?.stamp) && (
+              <>
+                {card.signatures.principal && <SignatureImage kind="PRINCIPAL" signature={card.signatures.principal} />}
+                {card.signatures.stamp && <SignatureImage kind="STAMP" signature={card.signatures.stamp} />}
+              </>
+            )}
+          </SignLine>
         </div>
         {primary && (
           <div className="rounded border border-[#1a6b5a]/60 p-2 sm:col-span-2 print:col-span-2 print:break-inside-avoid print:p-1">

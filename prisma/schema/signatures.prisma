@@ -1,0 +1,22 @@
+/// A signature or a school stamp printed on report cards (task 0146). The file lives in the image store and has no public address: it travels inside the card, which is access-checked.
+model ReportSignature {
+  /// "sig_<32 hex>": a new picture is a new id, so a copy kept in memory is never out of date.
+  id           String   @id
+  /// "PRINCIPAL:<branchId>", "STAMP:<branchId>" or "TEACHER:<staffRecordId>": one picture per place.
+  slot         String   @unique
+  kind         String
+  branchId     String
+  staffId      String?  @unique
+  store        String
+  storageKey   String
+  width        Int
+  height       Int
+  bytes        Int
+  uploadedById String?
+  createdAt    DateTime @default(now())
+
+  branch Branch       @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  staff  StaffRecord? @relation(fields: [staffId], references: [id], onDelete: Cascade)
+
+  @@index([branchId])
+}
