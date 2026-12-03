@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useSignOut } from "@/components/auth/useSignOut";
+import { Avatar } from "@/components/ui/Avatar";
 import { Button } from "@/components/ui/Button";
 import { ChevronDownIcon, LogOutIcon, MoreIcon, UserIcon, XIcon } from "@/components/ui/icons";
 import { InstallApp } from "@/components/pwa/InstallApp";
@@ -13,6 +14,7 @@ import { FOCUS_RING, groupNav, initialsOf, isActive, navFor, phoneNav, type Page
 type MobileNavProps = {
   name: string | null;
   email: string | null;
+  photo?: string | null;
   roleLabel: string;
   isAdmin: boolean;
   isSuperAdmin: boolean;
@@ -32,7 +34,7 @@ const SHEET_ROW =
 /// desktop sidebar (a section of one has no heading), pages that aren't built yet, Profile, and
 /// Sign out. The sheet is a native modal `<dialog>`, so the focus trap, Escape, an inert page
 /// behind it and focus returning to "More" come from the platform rather than hand-rolled code.
-export function MobileNav({ name, email, roleLabel, isAdmin, isSuperAdmin, isTeacher, isStaff, pages }: MobileNavProps) {
+export function MobileNav({ name, email, photo, roleLabel, isAdmin, isSuperAdmin, isTeacher, isStaff, pages }: MobileNavProps) {
   const pathname = usePathname();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -105,12 +107,7 @@ export function MobileNav({ name, email, roleLabel, isAdmin, isSuperAdmin, isTea
         {/* The sheet is at most 80% of the screen tall: a strip of the dimmed page is always left above it (so a tap outside still closes it), and what does not fit scrolls. */}
         <div className="mt-auto max-h-[80dvh] overflow-y-auto overscroll-contain rounded-t-3xl border border-b-0 border-line bg-surface px-4 pt-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-menu">
           <div className="flex items-start gap-3">
-            <span
-              aria-hidden="true"
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand-strong text-sm font-bold text-white"
-            >
-              {initialsOf(name, email)}
-            </span>
+            <Avatar initials={initialsOf(name, email)} src={photo} size="md" solid />
             <div className="min-w-0 flex-1">
               <h2 id="more-sheet-title" className="truncate text-base font-semibold text-fg">
                 {displayName}

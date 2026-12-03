@@ -6,6 +6,8 @@ import { useState } from "react";
 // the initials rather than showing a broken image.
 
 const SIZE = {
+  xs: "h-8 w-8 text-xs",
+  rail: "h-9 w-9 text-xs",
   sm: "h-10 w-10 text-xs",
   md: "h-11 w-11 text-sm",
   lg: "h-16 w-16 text-lg",
@@ -14,14 +16,25 @@ const SIZE = {
 
 export type AvatarSize = keyof typeof SIZE;
 
-export function Avatar({ initials, src, size = "md" }: { initials: string; src?: string | null; size?: AvatarSize }) {
+export function Avatar({
+  initials,
+  src,
+  size = "md",
+  solid = false,
+}: {
+  initials: string;
+  src?: string | null;
+  size?: AvatarSize;
+  /// The filled brand circle of the shell (the signed-in person), rather than the tinted one of lists.
+  solid?: boolean;
+}) {
   // Which picture failed, so that a new one is tried.
   const [failed, setFailed] = useState<string | null>(null);
   const shown = src && src !== failed ? src : null;
   return (
     <span
       aria-hidden="true"
-      className={`relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-brand-tint font-bold text-brand-fg ${SIZE[size]}`}
+      className={`relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full font-bold ${solid ? "bg-brand-strong text-white" : "bg-brand-tint text-brand-fg"} ${SIZE[size]}`}
     >
       {initials}
       {shown && (

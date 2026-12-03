@@ -3,10 +3,13 @@
 import { classLabel } from "@/lib/academics/class-label";
 import React from "react";
 import type { PortalStudentRecord } from "./PortalLoginCard";
+import { Avatar } from "@/components/ui/Avatar";
 
 interface PortalOverviewTabProps {
   overview: {
     student: PortalStudentRecord;
+    /** A photograph is on file (task 0144). */
+    hasPhoto?: boolean;
     attendance: {
       totalDays: number;
       presentDays: number;
@@ -43,10 +46,12 @@ export function PortalOverviewTab({ overview, onNavigateTab, tabs }: PortalOverv
       {/* Student Profile Card */}
       <div className="bg-surface border border-line rounded-2xl p-5 sm:p-6 shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
         <div className="flex items-center gap-4">
-          <div className="w-16 h-16 rounded-2xl bg-brand-strong text-white flex items-center justify-center font-bold text-2xl shrink-0 shadow-xs">
-            {student.firstName[0]}
-            {student.lastName[0]}
-          </div>
+          <Avatar
+            initials={`${student.firstName[0] ?? ""}${student.lastName[0] ?? ""}`}
+            src={overview.hasPhoto ? `/api/v1/portal/students/${student.id}/photo` : null}
+            size="lg"
+            solid
+          />
           <div>
             <div className="flex items-center gap-2 flex-wrap">
               <h2 className="text-xl font-bold text-fg">

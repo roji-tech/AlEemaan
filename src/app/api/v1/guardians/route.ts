@@ -6,6 +6,7 @@ import { validate } from "@/lib/api/validate";
 import { withAuth } from "@/lib/auth/with-auth";
 import { adminScope } from "@/lib/auth/branch-access";
 import { listGuardians } from "@/lib/guardians/service";
+import { withPhotos } from "@/lib/photos/service";
 
 // GET /api/v1/guardians?q=&status=blocked|nocode&page=&limit=   Users > Guardians (task 0113 D10): the guardians in the caller's reach, searched by name, phone (any way of writing it) or e-mail, a page at a
 // time. Administrators only: a superadmin sees every guardian; a branch administrator those with a child in a branch they administer, counted by their own branches' children (with how
@@ -30,7 +31,7 @@ export const GET = withAuth(
       skip: page.skip,
       take: page.take,
     });
-    return noStore(pagedOk("guardians", items, page, total));
+    return noStore(pagedOk("guardians", await withPhotos("guardian", items, (g) => g.id), page, total));
   }),
   { roles: [Role.ADMIN] },
 );

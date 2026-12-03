@@ -4,6 +4,8 @@ import { classLabel } from "@/lib/academics/class-label";
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { getJson } from "@/components/auth/postJson";
+import { initialsOf } from "@/components/shell/nav";
+import { Avatar } from "@/components/ui/Avatar";
 
 interface StudentApiItem {
   id: string;
@@ -12,6 +14,7 @@ interface StudentApiItem {
   lastName: string;
   gender: string;
   admissionNo: string | null;
+  photoUrl?: string | null;
   guardianName?: string | null;
   guardianPhone?: string | null;
   guardianEmail?: string | null;
@@ -68,9 +71,16 @@ export function StudentLookupTool() {
         </div>
 
         <div className="rounded-2xl border border-line bg-surface p-4 space-y-3 text-xs">
-          <div>
-            <h3 className="text-sm font-bold text-fg">{fullName}</h3>
-            <p className="font-mono text-fg-muted text-[11px]">{selectedStudent.admissionNo || "No Admission Number"}</p>
+          <div className="flex items-center gap-3">
+            <Avatar
+              initials={initialsOf(`${selectedStudent.firstName} ${selectedStudent.lastName}`, null)}
+              src={selectedStudent.photoUrl}
+              size="lg"
+            />
+            <div className="min-w-0">
+              <h3 className="text-sm font-bold wrap-break-word text-fg">{fullName}</h3>
+              <p className="font-mono text-fg-muted text-[11px]">{selectedStudent.admissionNo || "No Admission Number"}</p>
+            </div>
           </div>
 
           <div className="grid grid-cols-2 gap-2 border-t border-line pt-2 text-[11px]">
@@ -160,9 +170,10 @@ export function StudentLookupTool() {
                 key={s.id}
                 type="button"
                 onClick={() => setSelectedStudent(s)}
-                className="flex w-full items-center justify-between p-3 text-left text-xs transition-colors hover:bg-surface-2/60"
+                className="flex w-full items-center gap-3 p-3 text-left text-xs transition-colors hover:bg-surface-2/60"
               >
-                <div>
+                <Avatar initials={initialsOf(`${s.firstName} ${s.lastName}`, null)} src={s.photoUrl} size="sm" />
+                <div className="min-w-0 flex-1">
                   <p className="font-semibold text-fg">{fullName}</p>
                   <p className="text-[11px] font-mono text-fg-muted">
                     {s.admissionNo || "No ID"} {cls ? `· ${cls} ${arm || ""}` : ""}

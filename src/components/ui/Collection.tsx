@@ -1,5 +1,6 @@
 "use client";
 
+import { Avatar } from "@/components/ui/Avatar";
 import Link from "next/link";
 import { createContext, useContext, type ReactNode } from "react";
 import { ActionsMenu, type MenuAction } from "./ActionsMenu";
@@ -103,9 +104,10 @@ export function ItemTile({ children }: { children: ReactNode }) {
   );
 }
 
-/// A person's initials in a tinted circle.
-export function ItemInitials({ text }: { text: string }) {
+/// A person's picture, or their initials in a tinted circle.
+export function ItemInitials({ text, src }: { text: string; src?: string | null }) {
   const view = useContext(LayoutContext);
+  if (src) return <Avatar initials={text} src={src} size={view === "grid" ? "md" : "sm"} />;
   return (
     <span
       aria-hidden="true"

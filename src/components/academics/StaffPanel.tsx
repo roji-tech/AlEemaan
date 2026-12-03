@@ -23,6 +23,10 @@ import { TextField } from "@/components/ui/TextField";
 import { useCollectionView } from "@/components/ui/useCollectionView";
 import { ViewToggle } from "@/components/ui/ViewToggle";
 import { getJson, problemFor, sendJson } from "@/components/auth/postJson";
+import { PhotoEditor } from "@/components/photos/PhotoEditor";
+import { PhotoPickField } from "@/components/photos/PhotoPickField";
+import { Avatar } from "@/components/ui/Avatar";
+import { uploadPhoto } from "@/lib/photos/client";
 import { say, type BranchChoice } from "@/components/academics/common";
 import { initialsOf } from "@/components/shell/nav";
 import { BulkImportDialog } from "@/components/bulk/BulkImportDialog";
@@ -68,6 +72,8 @@ type Account =
   | { state: "linked"; userId: string; name: string | null; email: string | null; deactivated: boolean; roleDiffers: boolean };
 type Staff = {
   id: string;
+  /// The small copy of their photograph (task 0144), when there is one.
+  photoUrl?: string | null;
   /// The branch of the record and its name (task 0117: the list across branches says where each person is).
   branchId: string;
   branchName: string;
@@ -683,9 +689,13 @@ export function StaffPanel({
                     <div className="mb-4 flex items-start justify-between gap-3">
                       <div className="flex min-w-0 flex-1 items-start gap-3.5">
                         <div
-                          className={`flex h-10.5 w-10.5 shrink-0 items-center justify-center rounded-full text-[13px] font-bold ${theme.avatar}`}
+                          className={`relative flex h-10.5 w-10.5 shrink-0 items-center justify-center overflow-hidden rounded-full text-[13px] font-bold ${theme.avatar}`}
                         >
-                          {initialsOf(who, p.email)}
+                          {p.photoUrl ? (
+                            <Avatar initials={initialsOf(who, p.email)} src={p.photoUrl} size="md" />
+                          ) : (
+                            initialsOf(who, p.email)
+                          )}
                         </div>
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-1.5">
@@ -794,7 +804,7 @@ export function StaffPanel({
             return (
               <Item
                 key={p.id}
-                leading={<ItemInitials text={initialsOf(who, p.email)} />}
+                leading={<ItemInitials text={initialsOf(who, p.email)} src={p.photoUrl} />}
                 name={who}
                 // The name opens everything about the person (task 0111).
                 title={
@@ -978,6 +988,7 @@ export function StaffPanel({
         fileHref={viewing && (viewUnplaced || rowBranch(viewing).canEdit) ? `/staff/${viewing.id}` : undefined}
       />
       <RecordDialog
+        onPhotoChanged={() => void load()}
         key={editing?.kind === "record" ? (editing.item?.id ?? "new") : "none"}
         open={editing?.kind === "record"}
         item={editing?.kind === "record" ? editing.item : null}
@@ -1055,13 +1066,18 @@ function RecordDialog({
   branchId,
   onClose,
   onDone,
+  onPhotoChanged,
 }: {
   open: boolean;
   item: Staff | null;
   branchId: string;
   onClose: () => void;
   onDone: (text: string) => Promise<void>;
+  /// A photograph was changed from the edit form: read the list again.
+  onPhotoChanged: () => void;
 }) {
+  // A new record's optional photograph (task 0144), sent once the record exists.
+  const [picture, setPicture] = useState<Blob | null>(null);
   const [f, setF] = useState({
     category: item?.category ?? "TEACHING",
     title: item?.title ?? "",
@@ -1116,11 +1132,15 @@ function RecordDialog({
       if (!done.ok) return setProblem(say(done, "It could not be completed."));
       return void (await onDone(`${f.firstName} ${f.lastName} saved and completed: no longer a draft.`));
     }
-    setPending(false);
-    if (reply.ok)
+    if (reply.ok) {
+      const made = (reply.data?.staff as { id?: string } | undefined)?.id;
+      const sent = !item && picture && made ? await uploadPhoto(`/api/v1/staff/${made}/photo`, picture) : null;
+      setPending(false);
       return void (await onDone(
-        `${f.firstName} ${f.lastName} ${item ? "saved" : "added"}${asDraft || item?.isDraft ? " as a draft" : ""}.`,
+        `${f.firstName} ${f.lastName} ${item ? "saved" : "added"}${asDraft || item?.isDraft ? " as a draft" : ""}.${sent && !sent.ok ? ` The photo was not saved (${sent.message}) Add it from their file.` : ""}`,
       ));
+    }
+    setPending(false);
     const found: Record<string, string> = {};
     for (const key of ["title", "firstName", "lastName", "gender", "designation", "qualification", "role", "phone", "email"]) {
       const message = problemFor(reply, key);
@@ -1141,6 +1161,24 @@ function RecordDialog({
           noValidate
           className="space-y-4"
         >
+          {item ? (
+            <div className="flex justify-center">
+              <PhotoEditor
+                name={`${item.firstName} ${item.lastName}`}
+                initials={initialsOf(`${item.firstName} ${item.lastName}`, item.email)}
+                photo={item.photoUrl ?? null}
+                endpoint={`/api/v1/staff/${item.id}/photo`}
+                size="lg"
+                onChanged={onPhotoChanged}
+              />
+            </div>
+          ) : (
+            <PhotoPickField
+              initials={initialsOf(`${f.firstName} ${f.lastName}`.trim() || "?", null)}
+              value={picture}
+              onChange={setPicture}
+            />
+          )}
           <SelectField
             label="Kind of staff"
             value={f.category}

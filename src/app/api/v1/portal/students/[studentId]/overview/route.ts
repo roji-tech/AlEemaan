@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
 import { ok, fail, noStore } from "@/lib/api/envelope";
+import { photoOf } from "@/lib/photos/service";
 import { portalGate } from "@/lib/portal/guard";
 import { getStudentPortalOverview } from "@/lib/portal/service";
 
@@ -16,7 +17,8 @@ export async function GET(req: NextRequest, context?: { params?: Promise<{ stude
 
   try {
     const overview = await getStudentPortalOverview(studentId, session.allowedStudentIds, access.invoices);
-    return noStore(ok(overview));
+    // Whether there is a photograph to ask for (task 0144), so the portal never asks for one that is not there.
+    return noStore(ok({ ...overview, hasPhoto: (await photoOf("student", studentId)) !== null }));
   } catch (err: unknown) {
     if (err instanceof Error && err.message === "STUDENT_NOT_FOUND") {
       return noStore(fail("Student record not found", 404));

@@ -6,9 +6,11 @@ import { isPlausibleId } from "@/lib/api/ids";
 import { classLabel } from "@/lib/academics/class-label";
 import { todayText } from "@/lib/academics/staff-overview";
 import { staffFile } from "@/lib/academics/staff-file";
+import { photoOf, photosAvailable } from "@/lib/photos/service";
 import { CATEGORY_TEXT, GENDER_TEXT, displayName, roleLine } from "@/components/academics/staff-model";
 import { CHIP, EMPTY, FOCUS, Facts, LINK, ProfileHeader, SECONDARY, TILE, ageOn, formatDay } from "@/components/people/file-parts";
 import { initialsOf } from "@/components/shell/nav";
+import { PhotoEditor } from "@/components/photos/PhotoEditor";
 import { StandingBadge } from "@/components/standing/StandingBadge";
 import { Avatar } from "@/components/ui/Avatar";
 import { CollapsibleSection } from "@/components/ui/CollapsibleSection";
@@ -30,6 +32,8 @@ export default async function StaffPage({ params }: { params: Promise<{ id: stri
   const hidden = file.private;
 
   const name = displayName(staff);
+  const photo = await photoOf("staff", staff.id);
+  const initials = initialsOf(`${staff.firstName} ${staff.lastName}`, staff.email);
   const branch = staff.branchName ?? "Not placed in a branch";
   const list = { tab: "staff", branch: staff.branchId ?? UNPLACED };
   const inList = `/academics?${new URLSearchParams({ ...list, q: `${staff.firstName} ${staff.lastName}` })}`;
@@ -81,7 +85,13 @@ export default async function StaffPage({ params }: { params: Promise<{ id: stri
           {administers ? "Staff" : "Account"}
         </Link>
         <ProfileHeader
-          photo={<Avatar initials={initialsOf(`${staff.firstName} ${staff.lastName}`, staff.email)} size="xl" />}
+          photo={
+            photosAvailable() ? (
+              <PhotoEditor name={name} initials={initials} photo={photo} endpoint={`/api/v1/staff/${staff.id}/photo`} />
+            ) : (
+              <Avatar initials={initials} src={photo} size="xl" />
+            )
+          }
           name={name}
           description={`${roleLine(staff)} · ${branch}`}
           arabicText={staff.arabicText}

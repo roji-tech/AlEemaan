@@ -68,6 +68,41 @@ test("a class teacher corrects their pupil's details, is asked before losing cha
   await expect(page.getByRole("button", { name: "Edit details" })).toHaveCount(0);
 });
 
+test("a class teacher edits from the Students list: Edit on their own pupils opens a window, and the list shows what was saved", async ({
+  page,
+}) => {
+  const { branch, mine, teacher } = await world();
+  const other = await resultsWorld(branch.id, "elsewhere", true);
+  await db.settingValue.create({
+    data: { scope: "BRANCH", branchId: branch.id, key: "staff.viewAllPupils", value: true, status: "APPROVED" },
+  });
+  await signInThroughUi(page, teacher);
+  await page.goto(`/students?branch=${branch.id}`);
+
+  const name = `${mine.student.firstName} ${mine.student.lastName}`;
+  const edit = page.getByRole("button", { name: `Edit ${name}` });
+  await expect(edit).toBeVisible();
+  await expect(page.getByRole("button", { name: `Edit ${other.student.firstName} ${other.student.lastName}` })).toHaveCount(0);
+  await edit.click();
+
+  const form = page.getByRole("dialog");
+  await expect(form).toContainText(mine.student.admissionNo);
+  await expect(form.getByText("No changes yet")).toBeVisible();
+  await form.getByRole("group", { name: "Day or boarding" }).getByText("Boarding", { exact: true }).click();
+  await form.getByLabel("Middle name (optional)").fill("Aishah");
+  await expect(form.getByText("2 changes")).toBeVisible();
+  await expectAccessible(page, "the edit window on the list");
+  expect(await noSideScroll(page)).toBe(true);
+  await form.getByRole("button", { name: "Save changes" }).click();
+  await expect(toasts(page)).toContainText("Details saved.");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByRole("link", { name: new RegExp(`${mine.student.firstName} Aishah`) })).toBeVisible();
+  expect(await db.studentRecord.findUniqueOrThrow({ where: { id: mine.student.id } })).toMatchObject({
+    middleName: "Aishah",
+    residence: "BOARDING",
+  });
+});
+
 test("a staff file: reached from the staff list by an administrator and from Account by the person; a colleague's is not found", async ({
   page,
   context,

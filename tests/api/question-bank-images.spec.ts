@@ -44,8 +44,12 @@ test.beforeEach(async () => {
   await db.$executeRawUnsafe(
     `TRUNCATE "QuestionBankAudit", "QuestionBankReview", "QuestionBankItemVersion", "QuestionOverlapFlag", "QuestionBankImage", "QuestionBankClassTag", "QuestionBankItem", "QuestionBankReviewer" RESTART IDENTITY CASCADE`,
   );
-  await db.questionBankReviewer.create({ data: { userId: users.reviewer.id, assignedById: users.super.id, scope: "GENERAL", branchId: home.id } });
-  await db.questionBankReviewer.create({ data: { userId: users.exam.id, assignedById: users.super.id, scope: "GENERAL", branchId: home.id, isExamApprover: true } });
+  await db.questionBankReviewer.create({
+    data: { userId: users.reviewer.id, assignedById: users.super.id, scope: "GENERAL", branchId: home.id },
+  });
+  await db.questionBankReviewer.create({
+    data: { userId: users.exam.id, assignedById: users.super.id, scope: "GENERAL", branchId: home.id, isExamApprover: true },
+  });
 });
 test.afterAll(async () => {
   await resetDatabase();
@@ -68,13 +72,29 @@ const create = async (who: Who) => {
   expect(res.status, res.text).toBe(201);
   return res.json.data.item as { id: string };
 };
-const decide = (who: Who, id: string, action: string, payload: unknown = {}) => api(`${ITEMS}/${id}/${action}`, { method: "POST", cookie: ck[who], body: payload });
+const decide = (who: Who, id: string, action: string, payload: unknown = {}) =>
+  api(`${ITEMS}/${id}/${action}`, { method: "POST", cookie: ck[who], body: payload });
 // pictures
-const GPS = { IFD0: { Copyright: "SECRET-COPYRIGHT-MARK", Software: "SECRET-SOFTWARE-MARK" }, IFD3: { GPSLatitudeRef: "N", GPSLatitude: "51/1 30/1 0/1", GPSLongitudeRef: "W", GPSLongitude: "0/1 7/1 0/1" } };
-const jpegWithGps = () => sharp({ create: { width: 64, height: 48, channels: 3, background: "#3366aa" } }).jpeg().withExif(GPS).toBuffer();
-const png = (colour = "#aa3333") => sharp({ create: { width: 40, height: 30, channels: 3, background: colour } }).png().toBuffer();
+const GPS = {
+  IFD0: { Copyright: "SECRET-COPYRIGHT-MARK", Software: "SECRET-SOFTWARE-MARK" },
+  IFD3: { GPSLatitudeRef: "N", GPSLatitude: "51/1 30/1 0/1", GPSLongitudeRef: "W", GPSLongitude: "0/1 7/1 0/1" },
+};
+const jpegWithGps = () =>
+  sharp({ create: { width: 64, height: 48, channels: 3, background: "#3366aa" } })
+    .jpeg()
+    .withExif(GPS)
+    .toBuffer();
+const png = (colour = "#aa3333") =>
+  sharp({ create: { width: 40, height: 30, channels: 3, background: colour } })
+    .png()
+    .toBuffer();
 
-const form = (file: Uint8Array | null, fields: Record<string, string> = { alt: "A blue rectangle" }, name = "picture.jpg", type = "image/jpeg") => {
+const form = (
+  file: Uint8Array | null,
+  fields: Record<string, string> = { alt: "A blue rectangle" },
+  name = "picture.jpg",
+  type = "image/jpeg",
+) => {
   const data = new FormData();
   if (file) data.append("file", new Blob([file as BlobPart], { type }), name);
   for (const [key, value] of Object.entries(fields)) data.append(key, value);
@@ -82,7 +102,8 @@ const form = (file: Uint8Array | null, fields: Record<string, string> = { alt: "
 };
 const upload = (who: Who | undefined, id: string, data: FormData, baseUrl?: string) =>
   api(`${ITEMS}/${id}/images`, { method: "POST", cookie: who ? ck[who] : undefined, form: data, baseUrl });
-const serve = (who: Who | undefined, id: string, imageId: string) => api(`${ITEMS}/${id}/images/${imageId}`, { cookie: who ? ck[who] : undefined });
+const serve = (who: Who | undefined, id: string, imageId: string) =>
+  api(`${ITEMS}/${id}/images/${imageId}`, { cookie: who ? ck[who] : undefined });
 const stored = (id: string) => db.questionBankItem.findUniqueOrThrow({ where: { id }, include: { images: true } });
 
 test.describe("adding and serving a picture", () => {
@@ -92,14 +113,19 @@ test.describe("adding and serving a picture", () => {
     expect(res.status, res.text).toBe(201);
     const imageId = res.json.data.imageId as string;
     expect(res.json.data.item).toMatchObject({ version: 2, status: "DRAFT" });
-    expect(res.json.data.item.images).toEqual([expect.objectContaining({ id: imageId, alt: "A blue rectangle", decorative: false, contentType: "image/jpeg", sortOrder: 0 })]);
+    expect(res.json.data.item.images).toEqual([
+      expect.objectContaining({ id: imageId, alt: "A blue rectangle", decorative: false, contentType: "image/jpeg", sortOrder: 0 }),
+    ]);
     expect(JSON.stringify(res.json)).not.toMatch(/storageKey|aleemaan\/question-bank/); // nothing says where the file lives
 
     const row = await db.questionBankImage.findUniqueOrThrow({ where: { id: imageId } });
     expect(row).toMatchObject({ itemId: item.id, store: "memory", contentType: "image/jpeg", width: 64, height: 48 });
-    expect(row.storageKey).toBe(`aleemaan/question-bank/${imageId}`);
+    expect(row.storageKey).toBe(`aleemaan/question-bank/${imageId}.jpg`); // with its extension, or the Cloudinary store refuses it
     expect(await db.questionBankItemVersion.count({ where: { itemId: item.id, version: 2 } })).toBe(1);
-    expect((await db.questionBankAudit.findMany({ where: { action: "IMAGE_ADDED" } }))[0]).toMatchObject({ itemId: item.id, actorUserId: users.writer.id });
+    expect((await db.questionBankAudit.findMany({ where: { action: "IMAGE_ADDED" } }))[0]).toMatchObject({
+      itemId: item.id,
+      actorUserId: users.writer.id,
+    });
 
     const got = await serve("writer", item.id, imageId);
     expect(got.status).toBe(200);
@@ -122,7 +148,15 @@ test.describe("adding and serving a picture", () => {
     const ok = await upload("writer", item.id, form(file, { decorative: "true" }));
     expect(ok.status, ok.text).toBe(201);
     expect(ok.json.data.item.images[0]).toMatchObject({ decorative: true, alt: "" });
-    const refused: Record<string, string>[] = [{}, { alt: "   " }, { alt: "x".repeat(301) }, { alt: "ok", decorative: "true" }, { alt: "ok", decorative: "yes" }, { alt: "bad\u0000text" }, { alt: "hidden\u202etext" }];
+    const refused: Record<string, string>[] = [
+      {},
+      { alt: "   " },
+      { alt: "x".repeat(301) },
+      { alt: "ok", decorative: "true" },
+      { alt: "ok", decorative: "yes" },
+      { alt: "bad\u0000text" },
+      { alt: "hidden\u202etext" },
+    ];
     for (const fields of refused) {
       const res = await upload("writer", item.id, form(file, fields));
       expect(res.status, JSON.stringify(fields)).toBe(400);
@@ -164,7 +198,12 @@ test.describe("adding and serving a picture", () => {
     expect(big.json.error.code).toBe("IMAGE_REJECTED");
     const json = await api(`${ITEMS}/${item.id}/images`, { method: "POST", cookie: ck.writer, body: { alt: "x" } });
     expect(json.status).toBe(415);
-    const broken = await api(`${ITEMS}/${item.id}/images`, { method: "POST", cookie: ck.writer, rawBody: "garbage", headers: { "content-type": "multipart/form-data; boundary=xyz" } });
+    const broken = await api(`${ITEMS}/${item.id}/images`, {
+      method: "POST",
+      cookie: ck.writer,
+      rawBody: "garbage",
+      headers: { "content-type": "multipart/form-data; boundary=xyz" },
+    });
     expect(broken.status).toBe(400);
     const file = await png();
     expect((await upload("writer", item.id, form(file, { alt: "x", caption: "no" }))).status).toBe(400);
@@ -200,7 +239,9 @@ test.describe("adding and serving a picture", () => {
   test("the limits come from the branch's settings: a larger picture is drawn again smaller", async () => {
     const item = await create("writer");
     await db.settingValue.create({ data: { scope: "GLOBAL", key: "bank.images.maxLongSide", value: 400, status: "APPROVED" } });
-    const wide = await sharp({ create: { width: 1200, height: 600, channels: 3, background: "#118833" } }).png().toBuffer();
+    const wide = await sharp({ create: { width: 1200, height: 600, channels: 3, background: "#118833" } })
+      .png()
+      .toBuffer();
     const res = await upload("writer", item.id, form(wide));
     expect(res.status, res.text).toBe(201);
     const row = (await stored(item.id)).images[0];
@@ -280,15 +321,23 @@ test.describe("who may add, serve and remove", () => {
   test("the bank switched off for staff closes the pictures too; a person whose membership ended a moment ago changes nothing", async () => {
     const item = await create("writer");
     const file = await png();
-    await db.settingValue.create({ data: { scope: "BRANCH", branchId: home.id, key: "bank.access.staff", value: false, status: "APPROVED" } });
+    await db.settingValue.create({
+      data: { scope: "BRANCH", branchId: home.id, key: "bank.access.staff", value: false, status: "APPROVED" },
+    });
     const off = await upload("writer", item.id, form(file));
     expect(off.status).toBe(403);
     expect(off.json.error.code).toBe("BANK_OFF");
     await db.settingValue.deleteMany({ where: { key: "bank.access.staff" } });
 
-    await db.membership.update({ where: { userId_branchId: { userId: users.writer.id, branchId: home.id } }, data: { deactivatedAt: new Date() } });
+    await db.membership.update({
+      where: { userId_branchId: { userId: users.writer.id, branchId: home.id } },
+      data: { deactivatedAt: new Date() },
+    });
     expect((await upload("writer", item.id, form(file))).status).toBeGreaterThanOrEqual(401);
-    await db.membership.update({ where: { userId_branchId: { userId: users.writer.id, branchId: home.id } }, data: { deactivatedAt: null } });
+    await db.membership.update({
+      where: { userId_branchId: { userId: users.writer.id, branchId: home.id } },
+      data: { deactivatedAt: null },
+    });
     expect((await stored(item.id)).images.length).toBe(0);
   });
 });
@@ -304,7 +353,10 @@ test.describe("removing a picture", () => {
     expect(res.json.data.item.version).toBe(4);
     expect((await serve("writer", item.id, first)).status).toBe(404);
     expect((await serve("writer", item.id, second)).status).toBe(200);
-    expect((await db.questionBankAudit.findMany({ where: { action: "IMAGE_REMOVED" } }))[0]).toMatchObject({ itemId: item.id, actorUserId: users.writer.id });
+    expect((await db.questionBankAudit.findMany({ where: { action: "IMAGE_REMOVED" } }))[0]).toMatchObject({
+      itemId: item.id,
+      actorUserId: users.writer.id,
+    });
     expect((await api(`${ITEMS}/${item.id}/images/${first}`, { method: "DELETE", cookie: ck.writer })).status).toBe(404);
     // the freed place can be used again, in the next order
     const again = await upload("writer", item.id, form(await png("#222222")));
@@ -337,7 +389,12 @@ test.describe("no store", () => {
     expect((await stored(item.id)).version).toBe(1);
     // someone who may not change the question is told that, not about the store
     const other = await loginAs(users.writer2, { baseUrl: DEVTOOLS_URL });
-    const denied = await api(`${ITEMS}/${item.id}/images`, { method: "POST", cookie: cookieHeader(other.token!), form: form(file), baseUrl: DEVTOOLS_URL });
+    const denied = await api(`${ITEMS}/${item.id}/images`, {
+      method: "POST",
+      cookie: cookieHeader(other.token!),
+      form: form(file),
+      baseUrl: DEVTOOLS_URL,
+    });
     expect(denied.status).toBe(404);
   });
 });
