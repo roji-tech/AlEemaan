@@ -135,7 +135,7 @@ for (const theme of ["dark", "light"] as const) {
     await db.subjectOffering.create({ data: { branchId: branch.id, classGroupId: group.id, subjectId: maths.id } });
     const colleague = await createUser({ role: Role.TEACHING_STAFF, name: `${tag} Colleague` });
     await openSection(page, "Staff");
-    await expect(page.getByRole("heading", { level: 2, name: "Staff" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 2, name: "Staff", exact: true })).toBeVisible();
     await expectAccessible(page, `staff section (${theme})`);
 
     await page.getByRole("button", { name: "New staff record" }).click();

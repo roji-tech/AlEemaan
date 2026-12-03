@@ -86,12 +86,14 @@ export function EntryPanel({
   onSelectBranch,
   initialArmId,
   initialSubjectId,
+  onSchemeChanged,
 }: {
   branches: BranchChoice[];
   selectedBranchId?: string;
   onSelectBranch?: (id: string) => void;
   initialArmId?: string;
   initialSubjectId?: string;
+  onSchemeChanged?: () => void;
 }) {
   const [internalBranchId, setInternalBranchId] = useState(branches[0].id);
   const branchId = selectedBranchId ?? internalBranchId;
@@ -424,7 +426,10 @@ export function EntryPanel({
           branchId={branchId}
           subjectId={subjectId}
           subjectName={options.pairs.find((p) => p.subjectId === subjectId)?.subjectName ?? "this subject"}
-          onChanged={() => void load()}
+          onChanged={() => {
+            void load();
+            onSchemeChanged?.();
+          }}
         />
       )}
     </div>

@@ -44,6 +44,7 @@ export function ResultsSections({
   const [active, setActive] = useState((sections.find((s) => s.id === initialTab) ?? sections[0]).id);
   const [selectedBranchId, setSelectedBranchId] = useBranchSelection(branches, { fallback: (adminBranches[0] ?? branches[0]).id });
   const refs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const [gradingVersion, setGradingVersion] = useState(0);
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     const at = sections.findIndex((s) => s.id === active);
@@ -101,6 +102,7 @@ export function ResultsSections({
             onSelectBranch={setSelectedBranchId}
             initialArmId={initialArmId}
             initialSubjectId={initialSubjectId}
+            onSchemeChanged={() => setGradingVersion((v) => v + 1)}
           />
         )}
         {active === "review" && (
@@ -120,7 +122,9 @@ export function ResultsSections({
         {active === "templates" && <TemplatesPanel branches={adminBranches} initialBranchId={selectedBranchId} />}
         {active === "school-templates" && isSuperAdmin && <SchoolTemplatesPanel />}
       </div>
-      {(active === "enter" || active === "review") && <GradingInUse branchId={selectedBranchId} showBranch={branches.length > 1} />}
+      {(active === "enter" || active === "review") && (
+        <GradingInUse branchId={selectedBranchId} showBranch={branches.length > 1} version={gradingVersion} />
+      )}
     </div>
   );
 }

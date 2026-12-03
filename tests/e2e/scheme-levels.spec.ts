@@ -108,7 +108,8 @@ test("scheme levels: a teacher's own scheme is written with a reason, waits, and
   await expectAccessible(page, "teacher scheme dialog");
   await dialog(page).getByRole("button", { name: "Save and ask for approval" }).click();
   await expect(page.getByText("Sent for approval.")).toBeVisible();
-  await expect(page.getByRole("listitem").filter({ hasText: "Maths practical" })).toContainText("Waiting for approval");
+  const own = page.getByRole("region", { name: /^Your own scheme for/ }).getByRole("listitem");
+  await expect(own.filter({ hasText: "Maths practical" })).toContainText("Waiting for approval");
   // used at once (task 0139): the sheet above is now marked by it, and says so
   await expect(page.getByText("This is a scheme written for this subject.")).toBeVisible();
   await expect(page.getByRole("columnheader", { name: /^Practical/ })).toBeVisible();
@@ -125,8 +126,8 @@ test("scheme levels: a teacher's own scheme is written with a reason, waits, and
 
   await page.reload();
   await page.getByLabel("Class and subject").selectOption({ label: `${w.group.name} A · ${w.subject.name}` });
-  await expect(page.getByRole("listitem").filter({ hasText: "Maths practical" })).toContainText("Approved");
+  await expect(own.filter({ hasText: "Maths practical" })).toContainText("Approved");
   await page.getByRole("button", { name: "Stop using Maths practical" }).click();
-  await expect(page.getByRole("listitem").filter({ hasText: "Maths practical" })).toContainText("Approved, no longer used");
+  await expect(own.filter({ hasText: "Maths practical" })).toContainText("Approved, no longer used");
   await expect(page.getByRole("columnheader", { name: /^Test 1/ })).toBeVisible();
 });
