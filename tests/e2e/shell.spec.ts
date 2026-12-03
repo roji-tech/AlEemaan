@@ -792,7 +792,7 @@ test.describe("phone: bottom tab bar and the More sheet", () => {
       const where = await page.evaluate(() => {
         const active = document.activeElement;
         if (!active || active === document.body) return "browser";
-        return document.querySelector("dialog")!.contains(active) ? "sheet" : "PAGE BEHIND";
+        return document.querySelector("dialog[open]")!.contains(active) ? "sheet" : "PAGE BEHIND"; // not the first dialog: the closed search box is one too
       });
       expect(where, `after ${i + 1} Tab presses`).not.toBe("PAGE BEHIND");
     }
