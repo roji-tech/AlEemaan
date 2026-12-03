@@ -86,14 +86,15 @@ export function EntryPanel({
   onSelectBranch,
   initialArmId,
   initialSubjectId,
-  onSchemeChanged,
+  onChanged,
 }: {
   branches: BranchChoice[];
   selectedBranchId?: string;
   onSelectBranch?: (id: string) => void;
   initialArmId?: string;
   initialSubjectId?: string;
-  onSchemeChanged?: () => void;
+  /// Marks or a scheme changed here.
+  onChanged?: () => void;
 }) {
   const [internalBranchId, setInternalBranchId] = useState(branches[0].id);
   const branchId = selectedBranchId ?? internalBranchId;
@@ -213,6 +214,7 @@ export function EntryPanel({
     if (!reply.ok) return setNotice({ variant: "error", text: say(reply, "That didn't work.") });
     const d = reply.data as { created: number; updated: number; removed: number };
     setNotice({ variant: "success", text: `Saved: ${d.created} added, ${d.updated} changed, ${d.removed} removed.` });
+    onChanged?.();
     await load();
   }
 
@@ -229,6 +231,7 @@ export function EntryPanel({
         ? { variant: "success", text: `${ids.length} ${ids.length === 1 ? "result" : "results"} submitted for review.` }
         : { variant: "error", text: say(reply, "That didn't work.") },
     );
+    if (reply.ok) onChanged?.();
     await load();
   }
 
@@ -428,7 +431,7 @@ export function EntryPanel({
           subjectName={options.pairs.find((p) => p.subjectId === subjectId)?.subjectName ?? "this subject"}
           onChanged={() => {
             void load();
-            onSchemeChanged?.();
+            onChanged?.();
           }}
         />
       )}

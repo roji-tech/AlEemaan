@@ -26,8 +26,12 @@ async function fillWizard(page: import("@playwright/test").Page, pw = ADMIN.pass
 }
 
 test.describe("a fresh install routes everyone to setup", () => {
-  test("/, /login and /dashboard all end at /setup — never a sign-in form that cannot succeed", async ({ page }) => {
-    for (const path of ["/", "/login", "/dashboard"]) {
+  test("/login and /dashboard end at /setup — never a sign-in form that cannot succeed; the website still shows at / (task 0078)", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await expect(page, "the website needs no setup").toHaveURL(/:\d+\/$/);
+    for (const path of ["/login", "/dashboard"]) {
       await page.goto(path);
       await expect(page, `from ${path}`).toHaveURL(/\/setup$/);
     }

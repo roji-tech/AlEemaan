@@ -128,7 +128,7 @@ export type MyClass = TeachingArm & {
 export type MySubject = { id: string; name: string; branchName: string; classes: { armId: string; label: string }[] };
 export type MyTeaching = { classes: MyClass[]; subjects: MySubject[]; pupils: number; marks: MarksCount | null };
 
-async function pupilsByArm(armIds: string[]): Promise<Map<string, number>> {
+export async function pupilsByArm(armIds: string[]): Promise<Map<string, number>> {
   if (armIds.length === 0) return new Map();
   const rows = await prisma.studentEnrollment.groupBy({
     by: ["classArmId"],

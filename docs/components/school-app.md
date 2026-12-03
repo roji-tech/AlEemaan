@@ -383,11 +383,12 @@ The one screen for adding many people at once (task 0084), the same for every ki
 | File | Description |
 | --- | --- |
 | `teaching/TeachingSections.tsx` | Server components of the staff overview: figures (classes, subjects, pupils, marks entered this term), "My classes" cards, "My subjects" with their classes, and each branch's session, term, next holiday and departments. |
-| `teaching/GradingCards.tsx` | The assessment scheme parts and grade bands in use, read only (overview, class page, Results "Grading in use"). |
+| `teaching/GradingCards.tsx` | The assessment scheme parts and grade bands in use, read only (overview, class page, the two pop-ups of the Results figures; `part` shows one of the two). |
 | `teaching/AddClassSubjects.tsx` | "Add subjects" on a class page: the branch's subjects and, where allowed, the school's catalogue. Adding only. |
 | `teaching/SubjectTeachers.tsx` | Administrators on a class page: who teaches a subject there, assign and remove. |
 | `academics/SubjectTeachersDialog.tsx` | The same as a window, from the Classes tab (every subject of an arm) and the Subjects tab (every class studying a subject). |
-| `results/GradingInUse.tsx` | "Grading in use" under Enter marks and Review: loads `GET /api/v1/academics/result-sheets/grading` for the chosen branch only. |
+| `results/ResultsFigures.tsx` | The six figures above the Results tabs (task 0140), for the chosen branch's current term: `GET /api/v1/academics/result-sheets/figures` (marks in what you may enter, where they stand, report cards ready) and `.../grading` (the two cards that open a window). Counted again when marks or schemes change and with the tab. |
+| `ui/ProgressBar.tsx` | A bar with an explicit track and fill, hidden from screen readers (the words beside it carry the figure). |
 | `academics/ArchivedItems.tsx` | "Archived (n)" under the Classes and Subjects lists, each with Restore. |
 | `settings/StaffPermissionsPanel.tsx` | The four per-branch switches: staff see every pupil (off), class teachers enter marks (off), add subjects (on), also from the catalogue (on). On Settings > Staff access and Academics > Staff. |
 | `app/(app)/my-classes/[armId]/page.tsx` | One class arm for its class teacher, subject teachers and administrators (anyone else: not found). |
