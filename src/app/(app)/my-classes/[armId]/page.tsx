@@ -270,7 +270,7 @@ export default async function MyClassPage({ params }: { params: Promise<{ armId:
                   <div className="min-w-0 flex-1">
                     <p className="font-semibold wrap-break-word text-fg">
                       <Link
-                        href={`/students?${query({ branch: arm.branchId, q: p.admissionNo })}`}
+                        href={`/students/${p.id}`}
                         prefetch={false}
                         className={`rounded after:absolute after:inset-0 after:content-[''] hover:underline ${FOCUS}`}
                       >

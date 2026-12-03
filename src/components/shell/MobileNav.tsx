@@ -21,8 +21,9 @@ type MobileNavProps = {
   pages: PageOverrides;
 };
 
+// Five buttons must fit a 320 px screen: each takes the room its word needs, may shrink, and has smaller type and less padding below 400 px.
 const TAB =
-  "flex min-h-14 w-full flex-col items-center justify-center gap-1 rounded-xl px-2 text-xs font-medium text-fg-muted transition-colors hover:text-fg aria-[current=page]:bg-brand-tint aria-[current=page]:font-semibold aria-[current=page]:text-brand-fg";
+  "flex min-h-14 w-full min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-0.5 text-[11px] font-medium text-fg-muted transition-colors hover:text-fg aria-[current=page]:bg-brand-tint aria-[current=page]:font-semibold aria-[current=page]:text-brand-fg min-[400px]:px-2 min-[400px]:text-xs";
 const SHEET_ROW =
   "flex min-h-12 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-medium text-fg-2 transition-colors hover:bg-surface-2 hover:text-fg";
 
@@ -63,16 +64,16 @@ export function MobileNav({ name, email, roleLabel, isAdmin, isSuperAdmin, isTea
         data-fixed-bottom
         className="fixed inset-x-3 bottom-3 z-30 pb-[env(safe-area-inset-bottom)] lg:hidden print:hidden"
       >
-        <ul className="flex gap-1 rounded-2xl border border-line bg-surface p-1.5 shadow-menu">
+        <ul className="flex gap-0.5 rounded-2xl border border-line bg-surface p-1 shadow-menu min-[400px]:gap-1 min-[400px]:p-1.5">
           {tabs.map(({ label, href, icon: Icon }) => (
-            <li key={label} className="flex-1">
+            <li key={label} className="min-w-0 flex-auto">
               <Link href={href!} aria-current={isActive(pathname, href!) ? "page" : undefined} className={`${TAB} ${FOCUS_RING}`}>
-                <Icon className="h-5 w-5" />
-                {label}
+                <Icon className="h-5 w-5 shrink-0" />
+                <span className="max-w-full truncate">{label}</span>
               </Link>
             </li>
           ))}
-          <li className="flex-1">
+          <li className="min-w-0 flex-auto">
             <button
               type="button"
               aria-haspopup="dialog"
@@ -83,8 +84,8 @@ export function MobileNav({ name, email, roleLabel, isAdmin, isSuperAdmin, isTea
               }}
               className={`${TAB} ${FOCUS_RING}`}
             >
-              <MoreIcon className="h-5 w-5" />
-              More
+              <MoreIcon className="h-5 w-5 shrink-0" />
+              <span className="max-w-full truncate">More</span>
             </button>
           </li>
         </ul>

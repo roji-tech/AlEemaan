@@ -25,11 +25,14 @@ export function CardsPanel({
   selectedBranchId,
   onSelectBranch,
   initialArmId,
+  initialStudentId,
 }: {
   branches: BranchChoice[];
   selectedBranchId?: string;
   onSelectBranch?: (id: string) => void;
   initialArmId?: string;
+  /// From a pupil's file (task 0141): chosen when the class's list has them.
+  initialStudentId?: string;
 }) {
   const [internalBranchId, setInternalBranchId] = useState(branches[0].id);
   const branchId = selectedBranchId ?? internalBranchId;
@@ -101,12 +104,14 @@ export function CardsPanel({
       if (!live) return;
       if (!r.ok) return setError(say(r, "Couldn't load the students."));
       setError(null);
-      setStudents((r.data as unknown as { students: Student[] }).students);
+      const roster = (r.data as unknown as { students: Student[] }).students;
+      setStudents(roster);
+      if (roster.some((s) => s.id === initialStudentId)) setStudentId(initialStudentId!);
     });
     return () => {
       live = false;
     };
-  }, [armId, periodId]);
+  }, [armId, periodId, initialStudentId]);
 
   const loadCard = useCallback(async () => {
     if (!studentId || !periodId) return setCard(null);
