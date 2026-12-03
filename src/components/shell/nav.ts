@@ -29,6 +29,8 @@ export type NavItem = {
   superAdminOnly?: boolean;
   /// Administrators and teaching staff (marks and report cards).
   staffOnly?: boolean;
+  /// With `adminOnly`: not offered to a superadmin, who has their own page for it.
+  branchAdminOnly?: boolean;
   /// Administrators and every member of staff, teaching or not (a page every member of staff has something to do on).
   allStaff?: boolean;
   /// Phone only: the bottom bar fits four tabs plus More, so a rarely used page lives in the More sheet instead of squeezing the bar (the sidebar still lists it).
@@ -67,6 +69,16 @@ export const NAV: readonly NavItem[] = [
   { label: "Overview", href: "/dashboard", icon: HomeIcon },
   { label: "Branches", href: "/branches", icon: BuildingIcon, superAdminOnly: true, inMore: true, section: "administration" },
   { label: "Settings", href: "/settings", icon: SlidersIcon, superAdminOnly: true, inMore: true, section: "administration" },
+  // A branch administrator's own settings (task 0151); a superadmin has Settings, which covers every branch.
+  {
+    label: "Branch settings",
+    href: "/branch-settings",
+    icon: SlidersIcon,
+    adminOnly: true,
+    branchAdminOnly: true,
+    inMore: true,
+    section: "administration",
+  },
   { label: "Academics", href: "/academics", icon: GraduationCapIcon, adminOnly: true, section: "administration" },
   { label: "Students", href: "/students", icon: UsersIcon, staffOnly: true, inMore: true, section: "classroom" },
   { label: "Coursework", href: "/lms", icon: BookOpenIcon, staffOnly: true, inMore: true, section: "classroom" },
@@ -101,6 +113,7 @@ export const navFor = (
             ? isAdmin || isTeacher
             : true;
     if (item.href && pages.excluded[item.href]) return false;
+    if (item.branchAdminOnly && isSuperAdmin) return false;
     if (item.superAdminOnly || item.adminOnly) return byRole;
     return byRole || Boolean(item.href && pages.included[item.href]);
   });
@@ -153,6 +166,7 @@ export const PAGE_LABELS: Record<string, string> = {
   "/dashboard": "Overview",
   "/branches": "Branches",
   "/settings": "Settings",
+  "/branch-settings": "Branch settings",
   "/academics": "Academics",
   "/students": "Students",
   "/lms": "Coursework",

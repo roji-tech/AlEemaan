@@ -36,6 +36,9 @@ export const FOLDS_WITH_BRANCH: ReadonlySet<string> = new Set([
   "ReceiptCounter",
   "NotificationTemplate",
   "ProgramBranch",
+  // Which other staff are class teachers of an arm (task 0152), and notices written for the school's own staff (task 0153).
+  "ClassArmCoTeacher",
+  "StaffNotification",
 ]);
 
 const NOUNS: Record<string, string> = {
@@ -80,6 +83,10 @@ const NOUNS: Record<string, string> = {
   Invitation: "invitations",
   FeeStructure: "fee items",
   SettingValue: "settings",
+  EnrollmentOptionalSubject: "optional subject choices",
+  ReportNotOffered: 'report card "not offered" lines',
+  ClassArmCoTeacher: "class teacher places",
+  StaffNotification: "notifications to staff",
 };
 export const holdingLabel = (table: string, deactivatedMembers = false): string => {
   if (table === "Membership" && deactivatedMembers) return "deactivated memberships";

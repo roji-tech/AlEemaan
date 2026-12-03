@@ -66,6 +66,7 @@ model AcademicPeriod {
   traitRatings     TraitRating[]
   reportAttendance ReportAttendance[]
   templateUses     ResultTemplateUse[]
+  notOfferedLines  ReportNotOffered[]
 
   @@unique([sessionId, ordinal])
   @@unique([branchId, id])
@@ -182,6 +183,8 @@ model ClassArm {
   timetableSlots   TimetableSlot[]
   announcements    Announcement[]
   lmsAssignments   Assignment[]
+  coTeachers       ClassArmCoTeacher[]
+  notOfferedLines  ReportNotOffered[]
 
   @@unique([branchId, id])
   @@index([branchId, classGroupId])
@@ -207,9 +210,9 @@ model Subject {
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @default(now()) @updatedAt
 
-  branch            Branch                   @relation(fields: [branchId], references: [id], onDelete: Cascade)
-  department        Department?              @relation(fields: [branchId, departmentId], references: [branchId, id], onDelete: NoAction)
-  catalog           SubjectCatalog?          @relation(fields: [catalogId], references: [id], onDelete: NoAction)
+  branch            Branch                      @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  department        Department?                 @relation(fields: [branchId, departmentId], references: [branchId, id], onDelete: NoAction)
+  catalog           SubjectCatalog?             @relation(fields: [catalogId], references: [id], onDelete: NoAction)
   offerings         SubjectOffering[]
   assignments       StaffSubjectAssignment[]
   results           Result[]
@@ -219,6 +222,8 @@ model Subject {
   lmsAssignments    Assignment[]
   learningMaterials LearningMaterial[]
   quizzes           Quiz[]
+  optionalChoices   EnrollmentOptionalSubject[]
+  notOfferedLines   ReportNotOffered[]
 
   @@unique([branchId, id])
   @@index([branchId])
@@ -294,6 +299,8 @@ model SubjectOffering {
   createdAt    DateTime @default(now())
   /// The place of this subject in the class's own order on the report card (task 0126): set from the order the subjects are saved in; null = never ordered by hand, so the order they were added in.
   sortOrder    Int?
+  /// Task 0148: false = every pupil of the class takes it; true = only the pupils chosen for it (`EnrollmentOptionalSubject`). Not read by the app until the release that uses it.
+  isOptional   Boolean  @default(false) @ignore
 
   branch     Branch     @relation(fields: [branchId], references: [id], onDelete: Cascade)
   classGroup ClassGroup @relation(fields: [branchId, classGroupId], references: [branchId, id], onDelete: NoAction)
@@ -466,6 +473,7 @@ model StaffRecord {
   departments        DepartmentMember[]
   photo              ProfilePhoto?
   signature          ReportSignature?
+  coTeacherOfArms    ClassArmCoTeacher[]
 
   @@unique([branchId, id])
   @@index([branchId])
@@ -850,4 +858,59 @@ model ClassGradeScale {
 
   @@unique([branchId, classGroupId])
   @@index([gradeScaleId])
+}
+
+// --- Optional subjects (task 0148) and several class teachers (task 0152) ---
+
+/// An optional subject a pupil takes, for one session (the enrolment's): the many-to-many between pupils and the subjects their class studies as optional.
+model EnrollmentOptionalSubject {
+  id           String   @id @default(cuid())
+  branchId     String
+  enrollmentId String
+  subjectId    String
+  byUserId     String
+  createdAt    DateTime @default(now())
+
+  branch     Branch            @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  enrollment StudentEnrollment @relation(fields: [branchId, enrollmentId], references: [branchId, id], onDelete: Cascade)
+  subject    Subject           @relation(fields: [branchId, subjectId], references: [branchId, id], onDelete: NoAction)
+
+  @@unique([enrollmentId, subjectId])
+  @@index([branchId, subjectId])
+}
+
+/// "This pupil was not offered this subject that term", written when the subject's results are published, so a card keeps saying what was true then.
+model ReportNotOffered {
+  id         String   @id @default(cuid())
+  branchId   String
+  studentId  String
+  periodId   String
+  subjectId  String
+  classArmId String
+  createdAt  DateTime @default(now())
+
+  branch   Branch         @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  student  StudentRecord  @relation(fields: [branchId, studentId], references: [branchId, id], onDelete: Cascade)
+  period   AcademicPeriod @relation(fields: [branchId, periodId], references: [branchId, id], onDelete: Cascade)
+  subject  Subject        @relation(fields: [branchId, subjectId], references: [branchId, id], onDelete: NoAction)
+  classArm ClassArm       @relation(fields: [branchId, classArmId], references: [branchId, id], onDelete: Cascade)
+
+  @@unique([studentId, periodId, subjectId])
+  @@index([branchId, periodId, classArmId, subjectId])
+}
+
+/// A class teacher of an arm besides the one who signs its report cards (`ClassArm.classTeacherId`). Every class teacher may do the same things.
+model ClassArmCoTeacher {
+  id            String   @id @default(cuid())
+  branchId      String
+  classArmId    String
+  staffRecordId String
+  createdAt     DateTime @default(now())
+
+  branch      Branch      @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  classArm    ClassArm    @relation(fields: [branchId, classArmId], references: [branchId, id], onDelete: Cascade)
+  staffRecord StaffRecord @relation(fields: [branchId, staffRecordId], references: [branchId, id], onDelete: NoAction)
+
+  @@unique([classArmId, staffRecordId])
+  @@index([branchId, staffRecordId])
 }

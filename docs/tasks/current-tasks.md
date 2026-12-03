@@ -870,3 +870,27 @@
 ## TASK-0147: Find and filter pupils on the mark sheet (requested 2026-12-03)
 
 [Task file](0147-mark-sheet-search.md). Search by name or admission number and filter by saved status on Results > Enter marks. View only: hidden rows are still saved. No migration.
+
+## TASK-0148: Optional subjects (requested and approved 2026-12-03)
+
+[Task file](0148-optional-subjects.md). Required or Optional per class subject, choosing who takes an optional one, and "Not offered" (Arabic: غير مسجل) on report cards that stays as published. Database in release 1 (one additive migration shared with 0152 and 0153), feature in release 2, portal later.
+
+## TASK-0149: Class teachers add pupils to their class (requested 2026-12-03)
+
+[Task file](0149-class-teachers-add-pupils.md). Branch switch, on unless turned off; own class only; admission number generated; guardians stay with administrators. No migration.
+
+## TASK-0150: Confirm before submitting marks; subjects with several teachers (requested 2026-12-03)
+
+[Task file](0150-submit-confirm-and-shared-subjects.md). A confirmation popup; the button submits only what the person may submit, which fixes a shared sheet that nobody could submit. No migration.
+
+## TASK-0151: Branch settings page (requested 2026-12-03)
+
+[Task file](0151-branch-settings-page.md). One page for a branch administrator's settings, including two that had no screen. No migration.
+
+## TASK-0152: Several class teachers (requested 2026-12-03)
+
+[Task file](0152-several-class-teachers.md). One signs the report cards, the others have the same rights. Migration in release 1, feature in release 2.
+
+## TASK-0153: Notify administrators of class teachers' pupil changes (requested 2026-12-03)
+
+[Task file](0153-notify-administrators.md). A bell for superadmins and branch administrators, and at most one e-mail an hour per teacher. Migration in release 1, feature in release 2.

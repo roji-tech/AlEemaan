@@ -138,6 +138,7 @@ test.describe("which pupils staff may read", () => {
     expect(before.json.data.permissions).toEqual({
       viewAllPupils: false,
       classTeacherEditPupils: true,
+      classTeacherAddPupils: true,
       classTeacherEnterMarks: false,
       classTeacherAddSubjects: true,
       classTeacherAddFromCatalogue: true,

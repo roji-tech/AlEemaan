@@ -92,6 +92,22 @@ A detailed technical blueprint is documented in:
 
 ---
 
+## 6.000 Newest: tasks 0148 to 0153 (2026-12-03) - START HERE
+
+Requested by the maintainer on 2026-12-03; design notes in `docs/tasks/0148…0153`. The sections below (dated October) are older record.
+
+**Release 1** (branch `claude/teacher-tools` and `claude/release1-db`, into `dev`):
+- Class teachers add pupils to their own class (0149); a confirmation before submitting marks, and a shared sheet can be submitted again (0150); a Branch settings page for branch administrators (0151).
+- One additive migration, `20261206090000_optional_subjects_class_teachers_notices`, with no code that reads it.
+
+**Release 2** (branch `claude/release2`): optional subjects (0148), several class teachers (0152), notifications to administrators (0153). **Do not merge it into `dev` until release 1 is on `prod` and the migration has run there**: the production migration runs only from `prod`, so shipping both at once would leave pages reading tables that do not exist.
+
+**Order to ship:** release 1 `dev` → `master` (the staging migration runs by itself) → `prod` → *Migrate production* (the maintainer's word) → merge release 2 → `master` → `prod`.
+
+**Left for later:** the portal still shows an optional subject's coursework to pupils who do not take it (0148, release 3).
+
+---
+
 ## 6. Current work (2026-10-28) - START HERE
 
 ### 6.00 State on 2026-10-28 (start here; this supersedes 6.0 of 2026-10-21 below, which is kept as the record)
