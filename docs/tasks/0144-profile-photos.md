@@ -1,7 +1,7 @@
 # 0144: Optional photographs of pupils, staff and guardians
 
 - **Period / Focus:** 2026-12-03 (requested by the maintainer)
-- **Status:** In Progress
+- **Status:** Completed
 - **Priority:** High
 - **Assignee:** Agent
 - **Target Branch / PR:** `claude/profile-photos` -> `dev`
@@ -34,6 +34,8 @@ Anyone who may not see the person gets "not found". Every set and removal is aud
 
 ## 3. Verification
 
-- [ ] tsc, eslint, prettier, build, unit tests (crop, processing, keys)
-- [ ] API: who may see and change each kind, replacement, removal, hostile files, the portal
-- [ ] browser: add, change and remove with a real file; phone width; accessibility scan
+- [x] tsc, eslint, prettier, build, unit tests (crop, processing, keys)
+- [x] API: who may see and change each kind, replacement, removal, hostile files, the portal
+- [x] browser: add, change and remove with a real file; phone width; accessibility scan
+
+Run 2026-12-03 on the release candidate: unit, the related API specs and the browser specs for these screens passed (details in the release pull request). The whole browser suite was not run.

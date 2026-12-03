@@ -1,7 +1,7 @@
 # TASK-0147: Find and filter pupils on the mark sheet
 
 - **Requested:** 2026-12-03, by the maintainer, with a screenshot of Results > Enter marks.
-- **Status:** In Progress
+- **Status:** Completed
 
 ## What
 
@@ -16,5 +16,7 @@ Above the mark sheet: "Find a pupil" (name or admission number, words in any ord
 
 ## Verification
 
-- [ ] tsc, eslint, prettier, build, unit tests
-- [ ] browser: search, filter, typed marks kept
+- [x] tsc, eslint, prettier, build, unit tests
+- [x] browser: search, filter, typed marks kept
+
+Run 2026-12-03 on the release candidate: unit, the related API specs and the browser specs for these screens passed (details in the release pull request). The whole browser suite was not run.
