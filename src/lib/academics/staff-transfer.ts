@@ -3,6 +3,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { mayAdminister, type AdminScope } from "@/lib/auth/branch-access";
 import { roleForCategory } from "@/lib/academics/staff";
+import { copyStaffPhoto } from "@/lib/photos/service";
 
 // Transfer a member of staff to another branch, or add them to another branch as well (task 0114, task 0101 R1: "a teacher teaching in two or more branches"). Nothing is typed again.
 //
@@ -74,7 +75,7 @@ export async function transferStaff(
   if (input.toBranchId === source.branchId) return { ok: false, status: 409, message: "Choose a different branch." };
 
   try {
-    return await prisma.$transaction(async (tx): Promise<TransferResult> => {
+    const done = await prisma.$transaction(async (tx): Promise<TransferResult> => {
       // Two transfers of the same person at once queue here.
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`staff-transfer:${staffId}`}::text))`;
       const record = await tx.staffRecord.findUnique({
@@ -152,6 +153,9 @@ export async function transferStaff(
       });
       return { ok: true, newId: created.id, branchName: target.name, account, ended };
     });
+    // The photograph goes along (task 0144), after the move itself: it must never be able to undo it.
+    if (done.ok) await copyStaffPhoto(staffId, done.newId);
+    return done;
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002")
       return { ok: false, status: 409, message: "The other branch already has a staff record with this e-mail address." };

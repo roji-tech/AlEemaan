@@ -6,6 +6,7 @@ import { withAuth, type AuthContext } from "@/lib/auth/with-auth";
 import { isSuperAdmin } from "@/lib/auth/branch-access";
 import { structureCall } from "@/lib/academics/structure-http";
 import { createUnplacedStaff, listUnplaced, unplacedInput } from "@/lib/academics/staff";
+import { withPhotos } from "@/lib/photos/service";
 
 // Staff records that are not placed in a branch yet (task 0101 D3, the maintainer: "I wanna be able to add staff without adding them to any branch yet"). They belong to no branch, so no
 // branch administrator has authority over them: a SUPERADMIN only (403 for anyone else; a single record is a 404, see ./[id]).
@@ -19,7 +20,7 @@ export const GET = withAuth(
   validate({ query }, async (_req, auth: AuthContext, _ctx: unknown, input) => {
     if (!(await isSuperAdmin(auth.userId))) return SUPER_ONLY();
     return structureCall("STAFF_UNPLACED_LIST", async () =>
-      ok({ staff: await listUnplaced({ status: input.query.status, q: input.query.q }) }),
+      ok({ staff: await withPhotos("staff", await listUnplaced({ status: input.query.status, q: input.query.q }), (p) => p.id) }),
     );
   }),
   { roles: [Role.ADMIN] },

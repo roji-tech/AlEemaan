@@ -3,6 +3,8 @@
 import { ArabicText } from "@/components/ui/ArabicText";
 import type { ReactNode } from "react";
 import Link from "next/link";
+import { initialsOf } from "@/components/shell/nav";
+import { Avatar } from "@/components/ui/Avatar";
 import { Button } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
 import { TONE, type Tone } from "@/components/ui/tone";
@@ -27,6 +29,8 @@ export type StaffDetail = StaffLike & {
   account: { state: "none" } | { state: "linked"; name: string | null; email: string | null; deactivated: boolean };
   /// What a draft still needs (task 0101 D1), by the server's rule; empty for a record that is not a draft.
   missing?: string[];
+  /// Their photograph (task 0144), when there is one.
+  photoUrl?: string | null;
 };
 
 /// A small coloured label (the kind, "NYSC corps member").
@@ -78,6 +82,11 @@ export function StaffDetailsDialog({
     <Dialog open={person !== null} onClose={onClose} title={name || "Staff"}>
       {person && (
         <div className="space-y-4">
+          {person.photoUrl && (
+            <div className="flex justify-center">
+              <Avatar initials={initialsOf(name, person.email)} src={person.photoUrl} size="xl" />
+            </div>
+          )}
           <div className="flex flex-wrap items-center gap-1.5">
             {kindPill(person.category)}
             {person.corpsMember && corpsPill()}

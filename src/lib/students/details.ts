@@ -1,8 +1,8 @@
 import { z } from "zod";
 import { Role } from "@prisma/client";
 import { prisma } from "@/lib/db";
-import { resolveBranchRole } from "@/lib/auth/branch-access";
-import { staffPermissionsOf } from "@/lib/academics/staff-permissions";
+import { adminScope, mayAdminister, resolveBranchRole } from "@/lib/auth/branch-access";
+import { staffPermissionsIn, staffPermissionsOf } from "@/lib/academics/staff-permissions";
 import { teachingArms } from "@/lib/academics/teaching";
 import { studentUpdateSchema } from "@/lib/students/service";
 import { CURRENT_PLACE, placedIn } from "@/lib/students/visibility";
@@ -42,4 +42,30 @@ export async function detailsEditor(
     where: { id: pupil.id, enrollments: { some: { AND: [CURRENT_PLACE, placedIn(own)] } } },
   });
   return placed > 0 ? "CLASS_TEACHER" : null;
+}
+
+/// Of these pupils, the ones this person corrects as their class teacher: `detailsEditor`'s rule, asked once for a whole page of the list. Pupils of a branch the person administers are
+/// left out: the list gives an administrator its own, fuller, edit.
+export async function pupilsCorrectedByClassTeacher(
+  userId: string,
+  pupils: readonly { id: string; branchId: string; archived: boolean; isDraft: boolean }[],
+): Promise<Set<string>> {
+  const scope = await adminScope(userId);
+  const candidates = pupils.filter((p) => !p.archived && !p.isDraft && !mayAdminister(scope, p.branchId));
+  if (candidates.length === 0) return new Set();
+  const branchIds = [...new Set(candidates.map((p) => p.branchId))];
+  const permissions = await staffPermissionsIn(branchIds);
+  const open = branchIds.filter((id) => permissions.get(id)!.classTeacherEditPupils);
+  if (open.length === 0) return new Set();
+  const own = (await teachingArms(userId, open)).filter((a) => a.isClassTeacher);
+  if (own.length === 0) return new Set();
+  const placed = await prisma.studentRecord.findMany({
+    where: {
+      id: { in: candidates.map((p) => p.id) },
+      branchId: { in: open },
+      enrollments: { some: { AND: [CURRENT_PLACE, placedIn(own)] } },
+    },
+    select: { id: true },
+  });
+  return new Set(placed.map((p) => p.id));
 }

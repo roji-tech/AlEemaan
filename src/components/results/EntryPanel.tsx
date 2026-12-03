@@ -5,10 +5,12 @@ import { useNotice } from "@/components/ui/Toaster";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
 import { SelectField } from "@/components/ui/SelectField";
+import { TextField } from "@/components/ui/TextField";
 import { getJson, sendJson } from "@/components/auth/postJson";
 import { say, type BranchChoice } from "@/components/academics/common";
 import { TeacherSchemePanel } from "@/components/results/TeacherSchemePanel";
 import { classLabel } from "@/lib/academics/class-label";
+import { MARK_FILTERS, markGroup, showsPupil, type MarkFilter } from "@/lib/academics/mark-filter";
 
 // Enter marks (Slice P2d, over the P2a/P2b APIs): the grid for one subject in one arm and term. The total and letter beside each row are computed here from the
 // scheme and scale FOR DISPLAY while the teacher types; the server recomputes everything on save and is the truth. Rows past DRAFT are read-only with their status.
@@ -111,6 +113,13 @@ export function EntryPanel({
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useNotice();
   const [pending, setPending] = useState(false);
+  // Which pupils are shown (task 0147). View only: every row is still saved and submitted.
+  const [find, setFind] = useState("");
+  const [only, setOnly] = useState<MarkFilter>("all");
+  const showAll = () => {
+    setFind("");
+    setOnly("all");
+  };
 
   useEffect(() => {
     let live = true;
@@ -190,6 +199,10 @@ export function EntryPanel({
   }, [sheet, cells]);
 
   const problems = rows.filter((r) => editable(r.st) && (r.partial || r.invalid.some(Boolean)));
+  const shows = (r: (typeof rows)[number]) =>
+    showsPupil({ name: r.st.name, admissionNo: r.st.admissionNo, status: r.st.result?.status }, find, only);
+  const shown = rows.filter(shows);
+  const hiddenProblems = problems.some((r) => !shows(r));
 
   async function save() {
     if (!sheet || pending || problems.length > 0) return;
@@ -279,6 +292,7 @@ export function EntryPanel({
             value={pair}
             onChange={(e) => {
               setNotice(null);
+              showAll();
               setPair(e.target.value);
             }}
             options={[
@@ -318,88 +332,132 @@ export function EntryPanel({
               No students are enrolled in this class for this term.
             </p>
           ) : (
-            <div
-              role="region"
-              aria-label="Marks entry"
-              tabIndex={0}
-              className="mt-3 overflow-x-auto rounded-2xl border border-line bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-            >
-              <table className="w-full min-w-160 text-left text-sm">
-                <caption className="sr-only">Marks for {sheet.subject.name}</caption>
-                <thead>
-                  <tr className="text-xs tracking-wide text-fg-2 uppercase">
-                    <th scope="col" className="p-3 font-semibold">
-                      Student
-                    </th>
-                    {sheet.scheme.components.map((c) => (
-                      <th key={c.name} scope="col" className="p-3 font-semibold">
-                        {c.name} <span className="font-normal normal-case">/{fmt(c.max)}</span>
-                      </th>
-                    ))}
-                    <th scope="col" className="p-3 font-semibold">
-                      Exam <span className="font-normal normal-case">/{fmt(sheet.scheme.examMax)}</span>
-                    </th>
-                    <th scope="col" className="p-3 font-semibold">
-                      Total
-                    </th>
-                    <th scope="col" className="p-3 font-semibold">
-                      Grade
-                    </th>
-                    <th scope="col" className="p-3 font-semibold">
-                      Status
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.map((r) => {
-                    const canEdit = editable(r.st);
-                    const locked = r.st.result && !canEdit;
-                    return (
-                      <tr key={r.st.id} className="border-t border-line align-top text-fg">
-                        <th scope="row" className="p-3 text-left font-medium">
-                          {r.st.name}
+            <>
+              <div className="mt-4 grid gap-3 sm:grid-cols-[2fr_1fr]">
+                <TextField
+                  label="Find a pupil"
+                  type="search"
+                  value={find}
+                  onChange={(e) => setFind(e.target.value)}
+                  placeholder="Name or admission number"
+                  autoComplete="off"
+                />
+                <SelectField
+                  label="Show"
+                  value={only}
+                  onChange={(e) => setOnly(e.target.value as MarkFilter)}
+                  options={MARK_FILTERS.map((f) => ({
+                    value: f.value,
+                    label: `${f.label} (${f.value === "all" ? rows.length : rows.filter((r) => markGroup(r.st.result?.status) === f.value).length})`,
+                  }))}
+                />
+              </div>
+              <p className="mt-2 text-sm text-fg-muted" role="status">
+                {shown.length === rows.length
+                  ? `${rows.length} ${rows.length === 1 ? "pupil" : "pupils"}`
+                  : `Showing ${shown.length} of ${rows.length} pupils`}
+                {shown.length !== rows.length && (
+                  <>
+                    {" "}
+                    <button
+                      type="button"
+                      onClick={showAll}
+                      className="min-h-11 rounded-md px-1 font-semibold text-brand-fg hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                    >
+                      Show all
+                    </button>
+                  </>
+                )}
+              </p>
+              {shown.length === 0 ? (
+                <p className="mt-3 rounded-2xl border border-dashed border-line-strong p-6 text-center text-sm text-fg-muted">
+                  No pupil matches. Marks you have typed are kept.
+                </p>
+              ) : (
+                <div
+                  role="region"
+                  aria-label="Marks entry"
+                  tabIndex={0}
+                  className="mt-3 overflow-x-auto rounded-2xl border border-line bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                >
+                  <table className="w-full min-w-160 text-left text-sm">
+                    <caption className="sr-only">Marks for {sheet.subject.name}</caption>
+                    <thead>
+                      <tr className="text-xs tracking-wide text-fg-2 uppercase">
+                        <th scope="col" className="p-3 font-semibold">
+                          Student
                         </th>
-                        {sheet.scheme.components.map((c, i) => (
-                          <td key={c.name} className="p-2">
-                            <input
-                              aria-label={`${r.st.name} ${c.name}`}
-                              inputMode="decimal"
-                              value={r.c.parts[i] ?? ""}
-                              readOnly={!canEdit}
-                              aria-invalid={r.invalid[i] || undefined}
-                              onChange={(e) =>
-                                setCell(r.st.id, (x) => ({ ...x, parts: x.parts.map((p, j) => (j === i ? e.target.value : p)) }))
-                              }
-                              className={`min-h-11 w-20 rounded-lg border bg-field px-2 text-sm text-fg read-only:bg-surface-2 ${r.invalid[i] ? "border-danger-icon" : "border-line"}`}
-                            />
-                          </td>
+                        {sheet.scheme.components.map((c) => (
+                          <th key={c.name} scope="col" className="p-3 font-semibold">
+                            {c.name} <span className="font-normal normal-case">/{fmt(c.max)}</span>
+                          </th>
                         ))}
-                        <td className="p-2">
-                          <input
-                            aria-label={`${r.st.name} Exam`}
-                            inputMode="decimal"
-                            value={r.c.exam}
-                            readOnly={!canEdit}
-                            aria-invalid={r.invalid[sheet.scheme.components.length] || undefined}
-                            onChange={(e) => setCell(r.st.id, (x) => ({ ...x, exam: e.target.value }))}
-                            className={`min-h-11 w-20 rounded-lg border bg-field px-2 text-sm text-fg read-only:bg-surface-2 ${r.invalid[sheet.scheme.components.length] ? "border-danger-icon" : "border-line"}`}
-                          />
-                        </td>
-                        <td className="p-3 tabular-nums">{r.total !== null ? fmt(r.total) : locked ? fmt(r.st.result!.total) : "—"}</td>
-                        <td className="p-3 font-semibold">{r.band?.letter ?? (locked ? r.st.result!.gradeLetter : "—")}</td>
-                        <td className="p-3 text-xs text-fg-muted">
-                          {r.st.result
-                            ? STATUS_LABEL[r.st.result.status]
-                            : r.partial || r.invalid.some(Boolean)
-                              ? "Needs attention"
-                              : "Not entered"}
-                        </td>
+                        <th scope="col" className="p-3 font-semibold">
+                          Exam <span className="font-normal normal-case">/{fmt(sheet.scheme.examMax)}</span>
+                        </th>
+                        <th scope="col" className="p-3 font-semibold">
+                          Total
+                        </th>
+                        <th scope="col" className="p-3 font-semibold">
+                          Grade
+                        </th>
+                        <th scope="col" className="p-3 font-semibold">
+                          Status
+                        </th>
                       </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+                    </thead>
+                    <tbody>
+                      {shown.map((r) => {
+                        const canEdit = editable(r.st);
+                        const locked = r.st.result && !canEdit;
+                        return (
+                          <tr key={r.st.id} className="border-t border-line align-top text-fg">
+                            <th scope="row" className="p-3 text-left font-medium">
+                              {r.st.name}
+                            </th>
+                            {sheet.scheme.components.map((c, i) => (
+                              <td key={c.name} className="p-2">
+                                <input
+                                  aria-label={`${r.st.name} ${c.name}`}
+                                  inputMode="decimal"
+                                  value={r.c.parts[i] ?? ""}
+                                  readOnly={!canEdit}
+                                  aria-invalid={r.invalid[i] || undefined}
+                                  onChange={(e) =>
+                                    setCell(r.st.id, (x) => ({ ...x, parts: x.parts.map((p, j) => (j === i ? e.target.value : p)) }))
+                                  }
+                                  className={`min-h-11 w-20 rounded-lg border bg-field px-2 text-sm text-fg read-only:bg-surface-2 ${r.invalid[i] ? "border-danger-icon" : "border-line"}`}
+                                />
+                              </td>
+                            ))}
+                            <td className="p-2">
+                              <input
+                                aria-label={`${r.st.name} Exam`}
+                                inputMode="decimal"
+                                value={r.c.exam}
+                                readOnly={!canEdit}
+                                aria-invalid={r.invalid[sheet.scheme.components.length] || undefined}
+                                onChange={(e) => setCell(r.st.id, (x) => ({ ...x, exam: e.target.value }))}
+                                className={`min-h-11 w-20 rounded-lg border bg-field px-2 text-sm text-fg read-only:bg-surface-2 ${r.invalid[sheet.scheme.components.length] ? "border-danger-icon" : "border-line"}`}
+                              />
+                            </td>
+                            <td className="p-3 tabular-nums">{r.total !== null ? fmt(r.total) : locked ? fmt(r.st.result!.total) : "—"}</td>
+                            <td className="p-3 font-semibold">{r.band?.letter ?? (locked ? r.st.result!.gradeLetter : "—")}</td>
+                            <td className="p-3 text-xs text-fg-muted">
+                              {r.st.result
+                                ? STATUS_LABEL[r.st.result.status]
+                                : r.partial || r.invalid.some(Boolean)
+                                  ? "Needs attention"
+                                  : "Not entered"}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </>
           )}
           {problems.length > 0 && (
             <p role="status" className="mt-3 text-sm font-semibold text-danger-fg">
@@ -409,6 +467,7 @@ export function EntryPanel({
                 .map((p) => p.st.name)
                 .join(", ")}
               {problems.length > 3 ? "…" : ""}. Fill every part and the exam, or clear the row.
+              {hiddenProblems ? " Some are hidden by the search or filter: choose Show all." : ""}
             </p>
           )}
           {sheet.students.length > 0 && (

@@ -86,7 +86,7 @@ export function GuardiansPanel({ onNotice }: { onNotice: (text: string) => void 
           {(list.items ?? []).map((g) => (
             <Item
               key={g.id}
-              leading={<ItemInitials text={initialsOf(g.name, g.email ?? g.name)} />}
+              leading={<ItemInitials text={initialsOf(g.name, g.email ?? g.name)} src={g.photoUrl} />}
               title={
                 <button
                   type="button"

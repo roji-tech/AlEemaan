@@ -167,6 +167,15 @@ test("an administrator: subject teachers from Classes and Subjects, archive and 
   await expect(everyPupil).not.toBeChecked();
   await everyPupil.click();
   await expect(everyPupil).toBeChecked();
+  // each school's switches fold away under its name, and come back
+  const school = page
+    .getByRole("region", { name: "What staff and class teachers may do" })
+    .getByRole("button", { name: branch.name, exact: true });
+  await school.click();
+  await expect(school).toHaveAttribute("aria-expanded", "false");
+  await expect(everyPupil).toBeHidden();
+  await school.click();
+  await expect(everyPupil).toBeVisible();
   await expectAccessible(page, "the staff access settings");
   expect(await noSideScroll(page)).toBe(true);
   await expect

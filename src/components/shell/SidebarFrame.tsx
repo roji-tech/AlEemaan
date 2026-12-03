@@ -1,5 +1,6 @@
 "use client";
 
+import { Avatar } from "@/components/ui/Avatar";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { ChevronLeftIcon, ChevronRightIcon } from "@/components/ui/icons";
 import { brand } from "@/lib/brand";
@@ -95,7 +96,7 @@ export function SidebarProvider({
   );
 }
 
-export type SidebarPerson = { name: string | null; email: string | null; roleLabel: string };
+export type SidebarPerson = { name: string | null; email: string | null; roleLabel: string; photo?: string | null };
 
 /// The desktop sidebar: brand, the navigation (children), then the foot (the signed-in person), which is
 /// pinned to the bottom edge whatever the length of the list. Below `lg` it is not shown at all (the
@@ -173,12 +174,7 @@ export function SidebarFrame({ person, children }: { person: SidebarPerson; chil
           onFocus={focusOpens}
           className="mt-auto flex shrink-0 items-center gap-3 border-t border-line px-3.5 py-4"
         >
-          <span
-            aria-hidden="true"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-strong text-xs font-bold text-white"
-          >
-            {initialsOf(person.name, person.email)}
-          </span>
+          <Avatar initials={initialsOf(person.name, person.email)} src={person.photo} size="rail" solid />
           <div className={`min-w-0 ${label}`}>
             <p className="truncate text-sm font-semibold text-fg">{displayName}</p>
             <p className="truncate text-xs text-fg-muted">{person.roleLabel}</p>

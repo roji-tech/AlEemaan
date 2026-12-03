@@ -1,6 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { prisma } from "@/lib/db";
+import { photoOf, photosAvailable } from "@/lib/photos/service";
+import { PhotoEditor } from "@/components/photos/PhotoEditor";
+import { initialsOf } from "@/components/shell/nav";
+import { Avatar } from "@/components/ui/Avatar";
 import { requirePageSession } from "@/lib/auth/page-session";
 import { ROLE_LABELS } from "@/lib/roles";
 import { PageHeader } from "@/components/shell/PageHeader";
@@ -29,8 +33,9 @@ export default async function AccountPage() {
   const records = await prisma.staffRecord.findMany({
     where: { userId: session.userId, archivedAt: null, branchId: { in: memberships.map((m) => m.branchId) } },
     orderBy: { branch: { name: "asc" } },
-    select: { id: true, branch: { select: { name: true } } },
+    select: { id: true, firstName: true, lastName: true, branch: { select: { name: true } } },
   });
+  const photos = await Promise.all(records.map((r) => photoOf("staff", r.id)));
 
   return (
     <div className="space-y-8">
@@ -60,10 +65,21 @@ export default async function AccountPage() {
       {records.length > 0 && (
         <Card>
           <h2 className="text-lg font-semibold text-fg">My staff file</h2>
-          <p className="mt-1 text-sm text-fg-muted">Your details as the school holds them: contact, classes and subjects.</p>
-          <ul className="mt-3 flex flex-wrap gap-3">
-            {records.map((r) => (
-              <li key={r.id}>
+          <p className="mt-1 text-sm text-fg-muted">Your details as the school holds them, and your photo (optional).</p>
+          <ul className="mt-3 flex flex-wrap gap-4">
+            {records.map((r, i) => (
+              <li key={r.id} className="flex items-center gap-3">
+                {photosAvailable() ? (
+                  <PhotoEditor
+                    name={`${r.firstName} ${r.lastName}`}
+                    initials={initialsOf(`${r.firstName} ${r.lastName}`, null)}
+                    photo={photos[i]}
+                    endpoint={`/api/v1/staff/${r.id}/photo`}
+                    size="lg"
+                  />
+                ) : (
+                  <Avatar initials={initialsOf(`${r.firstName} ${r.lastName}`, null)} src={photos[i]} size="lg" />
+                )}
                 <Link
                   href={`/staff/${r.id}`}
                   prefetch={false}

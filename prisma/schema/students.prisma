@@ -82,6 +82,7 @@ model StudentRecord {
   scholarships          StudentScholarship[]
   traitRatings          TraitRating[]
   reportAttendance      ReportAttendance[]
+  photo                 ProfilePhoto?
 
   @@unique([branchId, id])
   @@index([branchId])
@@ -123,6 +124,7 @@ model Guardian {
   updatedAt     DateTime  @default(now()) @updatedAt
 
   children StudentGuardian[]
+  photo    ProfilePhoto?
 
   @@index([phoneKey])
   @@index([email])
