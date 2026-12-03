@@ -150,7 +150,7 @@ test("a namesake is asked about without telling the class teacher the other pupi
 
 test("the list marks the pupils a class teacher may correct: their own only, none when switched off, none for an administrator", async () => {
   const mine = await resultsWorld(home.id, "mine");
-  const theirs = await resultsWorld(home.id, "theirs");
+  const theirs = await resultsWorld(home.id, "theirs", true);
   const t = await classTeacherOf(mine);
   await db.settingValue.create({
     data: { scope: "BRANCH", branchId: home.id, key: "staff.viewAllPupils", value: true, status: "APPROVED" },

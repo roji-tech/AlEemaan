@@ -72,7 +72,7 @@ test("a class teacher edits from the Students list: Edit on their own pupils ope
   page,
 }) => {
   const { branch, mine, teacher } = await world();
-  const other = await resultsWorld(branch.id, "elsewhere");
+  const other = await resultsWorld(branch.id, "elsewhere", true);
   await db.settingValue.create({
     data: { scope: "BRANCH", branchId: branch.id, key: "staff.viewAllPupils", value: true, status: "APPROVED" },
   });
