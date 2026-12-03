@@ -9,10 +9,12 @@ import { todayText } from "@/lib/academics/staff-overview";
 import { teachingArms } from "@/lib/academics/teaching";
 import { getStudentAttendanceHistory } from "@/lib/attendance/service";
 import { studentGuardians } from "@/lib/guardians/service";
+import { detailsEditor } from "@/lib/students/details";
 import { getStudent } from "@/lib/students/service";
 import { mayReadPupilResults, pupilRestriction } from "@/lib/students/visibility";
 import { relationshipLabel } from "@/components/guardians/model";
 import { PageHeader } from "@/components/shell/PageHeader";
+import { EditPupilDetails } from "@/components/students/EditPupilDetails";
 import { StandingBadge } from "@/components/standing/StandingBadge";
 import { ArabicText } from "@/components/ui/ArabicText";
 import { CollapsibleSection } from "@/components/ui/CollapsibleSection";
@@ -21,9 +23,10 @@ import { ArrowLeftIcon } from "@/components/ui/icons";
 export const metadata: Metadata = { title: "Student" };
 export const dynamic = "force-dynamic";
 
-// One pupil's file, read only (task 0141): the page the Student Lookup tool, the Students list and a class page link to. Who may open it is who may read the pupil (the same rule as
-// `GET students/[id]`): anyone else, and another branch, gets "not found". Changes are made on the Students page. An administrator sees the pupil's guardians; other staff see the main
-// contact the Students list already shows them.
+// One pupil's file (task 0141): the page the Student Lookup tool, the Students list and a class page link to. Who may open it is who may read the pupil (the same rule as
+// `GET students/[id]`): anyone else, and another branch, gets "not found". An administrator, and the pupil's class teacher while the branch allows it, correct the personal details here
+// (task 0142; `?edit=1` opens the form); everything else is changed on the Students page. An administrator sees the pupil's guardians; other staff see the main contact the Students list
+// already shows them.
 
 const TILE = "rounded-2xl border border-line bg-surface p-5 shadow-card";
 const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
@@ -48,9 +51,16 @@ type Contact = {
   email: string | null;
 };
 
-export default async function StudentPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function StudentPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const { session } = await requirePageSession();
   const { id } = await params;
+  const { edit } = await searchParams;
   const student = await getStudent(id, await branchIdsFor(session.userId), await pupilRestriction(session.userId));
   if (!student) notFound();
   const role = await resolveBranchRole(session.userId, student.branchId);
@@ -95,6 +105,7 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
       : [];
   const contacts = linked.length > 0 ? linked : saved;
   const opensClass = armId !== null && (isAdmin || mine.some((a) => a.armId === armId));
+  const editor = await detailsEditor(session.userId, student);
 
   const name = [student.firstName, student.middleName, student.lastName].filter(Boolean).join(" ");
   const details: [string, string][] = [
@@ -132,6 +143,26 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
           </p>
         )}
         <nav aria-label={`Work for ${name}`} className="flex flex-wrap gap-2">
+          {editor && (
+            <EditPupilDetails
+              // A new form after each save, filled with what was saved.
+              key={student.updatedAt.toISOString()}
+              studentId={student.id}
+              name={name}
+              today={todayText()}
+              startOpen={edit === "1"}
+              className={SECONDARY}
+              saved={{
+                firstName: student.firstName,
+                middleName: student.middleName ?? "",
+                lastName: student.lastName,
+                arabicText: student.arabicText ?? "",
+                gender: student.gender,
+                dateOfBirth: student.dateOfBirth ?? "",
+                residence: student.residence ?? "",
+              }}
+            />
+          )}
           {results && armId && (
             <Link
               href={`/results?${new URLSearchParams({ tab: "cards", branch: student.branchId, arm: armId, student: student.id })}`}

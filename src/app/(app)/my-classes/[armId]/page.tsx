@@ -255,7 +255,10 @@ export default async function MyClassPage({ params }: { params: Promise<{ armId:
         )}
       </CollapsibleSection>
 
-      <CollapsibleSection id="class-pupils" title={`Pupils (${pupils.length})`} bodyClassName="mt-3">
+      <CollapsibleSection id="class-pupils" title={`Pupils (${pupils.length})`} bodyClassName="mt-3 space-y-3">
+        {isClassTeacher && permissions.classTeacherEditPupils && pupils.length > 0 && (
+          <p className="text-sm text-fg-muted">To correct a pupil&apos;s name or details, open the pupil.</p>
+        )}
         {pupils.length === 0 ? (
           <p className="rounded-2xl border border-dashed border-line-strong p-6 text-center text-sm text-fg-muted">
             No pupil is placed in this class in the active session.

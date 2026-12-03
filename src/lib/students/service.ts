@@ -296,6 +296,13 @@ export async function createStudent(actorUserId: string, rawInput: StudentInput)
 /// The guardian chosen on the form is unknown, archived or out of the administrator's reach: the whole registration is undone (thrown out of the transaction) and the form says so.
 class GuardianChoiceError extends Error {}
 
+/// The names of the personal details an edit changed (never their values: the audit log holds no personal data).
+const DETAIL_FIELDS = ["firstName", "middleName", "lastName", "arabicText", "gender", "dateOfBirth", "residence"] as const;
+function changedDetails(before: Record<(typeof DETAIL_FIELDS)[number], unknown>, after: Record<(typeof DETAIL_FIELDS)[number], unknown>) {
+  const text = (v: unknown) => (v instanceof Date ? v.toISOString() : String(v ?? ""));
+  return DETAIL_FIELDS.filter((f) => text(before[f]) !== text(after[f]));
+}
+
 /**
  * Updates a student record, validating against duplicates if names or birth date change.
  */
@@ -303,6 +310,8 @@ export async function updateStudent(
   actorUserId: string,
   id: string,
   rawInput: StudentUpdateInput,
+  /// `CLASS_TEACHER` (task 0142): the edit comes from the pupil's class teacher. A namesake's admission number is not told to them, and the audit says who and which fields.
+  by: { via?: "CLASS_TEACHER" } = {},
 ): Promise<StudentResult<{ student: unknown }>> {
   const input = studentUpdateSchema.parse(rawInput);
 
@@ -333,12 +342,18 @@ export async function updateStudent(
       ? await findDuplicate(tx, student.branchId, checkFirstName, checkLastName, checkDob, id, checkMiddle)
       : null;
     if (duplicate && !input.allowDuplicate) {
-      return {
-        ok: false,
-        error: `Another student with this ${namesakeText(!!checkDob, duplicate)} exists (Admission No: ${duplicate.admissionNo}). Confirm namesake override to update.`,
-        code: "POSSIBLE_DUPLICATE",
-        details: { existingAdmissionNo: duplicate.admissionNo },
-      };
+      return by.via
+        ? {
+            ok: false,
+            error: `Another pupil of this branch has the same ${namesakeText(!!checkDob, duplicate)}. Check the spelling, then confirm to save anyway.`,
+            code: "POSSIBLE_DUPLICATE",
+          }
+        : {
+            ok: false,
+            error: `Another student with this ${namesakeText(!!checkDob, duplicate)} exists (Admission No: ${duplicate.admissionNo}). Confirm namesake override to update.`,
+            code: "POSSIBLE_DUPLICATE",
+            details: { existingAdmissionNo: duplicate.admissionNo },
+          };
     }
 
     // Check admission number conflict if changed
@@ -409,6 +424,7 @@ export async function updateStudent(
         afterValue: {
           id,
           admissionNo: updated.admissionNo,
+          ...(by.via ? { via: by.via, changed: changedDetails(student, updated) } : {}),
           ...(input.residence !== undefined && input.residence !== student.residence ? { residence: input.residence } : {}),
           ...(duplicate && input.allowDuplicate ? { duplicateOverridden: true, existingAdmissionNo: duplicate.admissionNo } : {}),
         },

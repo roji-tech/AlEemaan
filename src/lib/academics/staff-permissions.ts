@@ -8,6 +8,8 @@ import { prisma } from "@/lib/db";
 export const STAFF_PERMISSIONS = {
   /// Every member of staff of the branch sees every pupil of it. Off: only the pupils of the arms they are class teacher of or teach a subject to.
   viewAllPupils: { key: "staff.viewAllPupils", fallback: false },
+  /// A class teacher corrects the names and details of the pupils of their own class (task 0142; lib/students/details.ts says which fields).
+  classTeacherEditPupils: { key: "classTeacher.editPupils", fallback: true },
   /// A class teacher enters marks for every subject their class studies, not only the ones they are assigned to teach.
   classTeacherEnterMarks: { key: "classTeacher.enterMarks", fallback: false },
   /// A class teacher adds the branch's subjects to their class.

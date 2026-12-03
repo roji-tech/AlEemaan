@@ -1,0 +1,46 @@
+import { Role } from "@prisma/client";
+import { fail, ok } from "@/lib/api/envelope";
+import { readJsonBody } from "@/lib/api/validate";
+import { branchIdsFor } from "@/lib/auth/branch-access";
+import { withAuth } from "@/lib/auth/with-auth";
+import { detailsEditor, detailsInput } from "@/lib/students/details";
+import { studentNotFound } from "@/lib/students/scope";
+import { getStudent, updateStudent } from "@/lib/students/service";
+import { pupilRestriction } from "@/lib/students/visibility";
+
+type Context = { params: Promise<{ id: string }> };
+
+// PATCH /api/v1/students/[id]/details { firstName?, middleName?, lastName?, arabicText?, gender?, dateOfBirth?, residence?, allowDuplicate? }
+// A pupil's personal details (task 0142): an administrator of the branch, or the pupil's class teacher while the branch allows it (on unless turned off). No other field is accepted.
+// A pupil the caller may not read is "not found"; one they may read but not change is 403; a namesake is 409 until `allowDuplicate` confirms it.
+export const PATCH = withAuth<Context>(
+  async (req, auth, context) => {
+    const { id } = await context.params;
+    const read = await readJsonBody(req, 4096);
+    if (!read.ok) return read.response;
+    try {
+      // Who first, then what: someone who may not change this pupil learns nothing from a validation message.
+      const pupil = await getStudent(id, await branchIdsFor(auth.userId), await pupilRestriction(auth.userId));
+      if (!pupil) return studentNotFound();
+      const editor = await detailsEditor(auth.userId, pupil);
+      if (!editor) return fail("Only an administrator or this pupil's class teacher can change these details.", 403, "FORBIDDEN");
+
+      const parsed = detailsInput.safeParse(read.json);
+      if (!parsed.success)
+        return fail(
+          parsed.error.issues[0]?.message ?? "Some of the fields are not valid.",
+          400,
+          "VALIDATION",
+          parsed.error.issues.slice(0, 20).map((i) => ({ path: ["body", ...i.path].join("."), message: i.message })),
+        );
+
+      const result = await updateStudent(auth.userId, id, parsed.data, editor === "CLASS_TEACHER" ? { via: "CLASS_TEACHER" } : {});
+      if (result.ok) return ok({ saved: true });
+      return fail(result.error, result.code === "POSSIBLE_DUPLICATE" ? 409 : result.code === "NOT_FOUND" ? 404 : 400, result.code);
+    } catch (error) {
+      console.error("[STUDENT_DETAILS_ERROR]", error);
+      return fail("Failed to save the details.", 500, "INTERNAL");
+    }
+  },
+  { roles: [Role.ADMIN, Role.TEACHING_STAFF, Role.NON_TEACHING_STAFF] },
+);
