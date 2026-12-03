@@ -1,7 +1,7 @@
 # TASK-0150: Confirm before submitting marks; subjects with several teachers
 
 - **Requested:** 2026-12-03, by the maintainer.
-- **Status:** In `dev` (#406, 2026-12-03). Not yet on `master` or `prod`.
+- **Status:** Live 2026-12-04 (#406; released by #407 and #408).
 - **Release:** 1 (no database change)
 
 ## What was asked

@@ -102,6 +102,10 @@ Requested by the maintainer on 2026-12-03; design notes in `docs/tasks/0148…01
 
 **Release 2** (branch `claude/release2`): optional subjects (0148), several class teachers (0152), notifications to administrators (0153). **Do not merge it into `dev` until release 1 is on `prod` and the migration has run there**: the production migration runs only from `prod`, so shipping both at once would leave pages reading tables that do not exist.
 
+**Release 1 is live (2026-12-04):** #407 into `master`, #408 into `prod`; the migration ran on staging and production, both ending "Database schema is up to date!". Release 2 may now go into `dev`.
+
+**Note on `migrate-production.yml`:** its top comment says to run it before merging into `prod`, but it runs only from `prod` and so cannot apply a migration that is not there yet. Ship a schema change in a release whose code does not read it, then run the workflow.
+
 **Order to ship:** release 1 `dev` → `master` (the staging migration runs by itself) → `prod` → *Migrate production* (the maintainer's word) → merge release 2 → `master` → `prod`.
 
 **Left for later:** the portal still shows an optional subject's coursework to pupils who do not take it (0148, release 3).

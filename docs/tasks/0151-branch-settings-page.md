@@ -1,7 +1,7 @@
 # TASK-0151: A settings page for branch administrators
 
 - **Requested:** 2026-12-03, by the maintainer ("confirm that branch admins have access to their settings").
-- **Status:** In `dev` (#406, 2026-12-03). Not yet on `master` or `prod`.
+- **Status:** Live 2026-12-04 (#406; released by #407 and #408).
 - **Release:** 1 (no database change)
 
 ## What the check found
