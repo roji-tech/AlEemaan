@@ -1,7 +1,7 @@
 # 0141: A pupil's file page; the bottom bar on small phones
 
 - **Period / Focus:** 2026-12-03 (reported by the maintainer with screenshots)
-- **Status:** In Progress
+- **Status:** Completed
 - **Priority:** High
 - **Assignee:** Agent
 - **Target Branch / PR:** `claude/narrow-phones` -> `dev`
@@ -22,5 +22,5 @@ closes when the page changes. No new API route, no database change.
 
 ## 3. Verification
 
-- [ ] tsc, eslint, prettier, build, unit tests
-- [ ] browser: the file page (class teacher, administrator, a pupil that is not theirs), the bar from 320 px
+- [x] tsc, eslint, prettier, build, unit tests (GitHub checks on #393)
+- [x] browser, desktop and phone: the file page (class teacher, administrator, a pupil that is not theirs), the bar from 320 px, the class teacher tools and Students screens; a sweep of the main pages at 320 px found nothing else sticking out

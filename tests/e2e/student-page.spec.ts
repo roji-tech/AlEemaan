@@ -66,7 +66,7 @@ test("a class teacher reads their pupil's file, from the list and from the looku
   await page.getByRole("button", { name: /^Open Quick Tools/ }).click();
   const tools = page.getByRole("dialog");
   await tools.getByRole("button", { name: "Student Lookup" }).click();
-  await tools.getByRole("textbox").fill(mine.student.lastName);
+  await tools.getByRole("searchbox").fill(mine.student.lastName);
   await tools.getByRole("button", { name: new RegExp(mine.student.lastName) }).click();
   await tools.getByRole("link", { name: /Open Full Student File/ }).click();
   await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
