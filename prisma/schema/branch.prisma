@@ -106,6 +106,7 @@ model Branch {
   traitRatings              TraitRating[]
   reportAttendance          ReportAttendance[]
   classGradeScales          ClassGradeScale[]
+  signatures                ReportSignature[]
 }
 
 enum Role {

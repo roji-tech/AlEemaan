@@ -2,6 +2,7 @@ import { Noto_Naskh_Arabic } from "next/font/google";
 import type { ReactNode } from "react";
 import { SiteImage } from "@/components/site/SiteImage";
 import type { Card } from "@/components/results/ReportCard";
+import { SignatureImage } from "@/components/signatures/SignatureImage";
 import { classText } from "@/lib/academics/report-card-rules";
 import {
   LEVEL_LINE,
@@ -52,11 +53,11 @@ function Line({ en, ar, children }: { en: string; ar: string; children: ReactNod
   );
 }
 
-function Signature({ en, ar }: { en: string; ar: string }) {
+function Signature({ en, ar, children }: { en: string; ar: string; children?: ReactNode }) {
   return (
     <p className="flex items-end gap-1.5 pt-5 print:pt-6">
       <span className="shrink-0 text-[11px] font-bold uppercase">{en}</span>
-      <span className="min-w-8 flex-1 border-b border-black" />
+      <span className="flex min-w-8 flex-1 items-end justify-center gap-2 border-b border-black">{children}</span>
       <Ar className="shrink-0">{ar}</Ar>
     </p>
   );
@@ -242,7 +243,10 @@ export function ArabicReportSheet({ card, origin }: { card: Card; origin: string
       {options?.signatureLine !== false && (
         <section aria-label="Signatures" className="print:break-inside-avoid">
           <div className="grid gap-x-6 sm:grid-cols-2 print:grid-cols-2">
-            <Signature en="Principal's sign." ar="توقيع الوكيل" />
+            <Signature en="Principal's sign." ar="توقيع الوكيل">
+              {card.signatures?.principal && <SignatureImage kind="PRINCIPAL" signature={card.signatures.principal} />}
+              {card.signatures?.stamp && <SignatureImage kind="STAMP" signature={card.signatures.stamp} />}
+            </Signature>
             <Signature en="Exam director's sign." ar="توقيع مدير الامتحانات" />
           </div>
           <div className="mx-auto sm:w-2/3 print:w-2/3">
