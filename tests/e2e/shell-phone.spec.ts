@@ -125,3 +125,31 @@ test("the video guide is a superadmin's: signed out goes to sign-in; a branch ad
     await expect(page.getByRole("link", { name: "Video guide" })).toHaveCount(0);
   }
 });
+
+// Reported from a small iPhone (2026-12-03): "Coursework" would not shrink and pushed More off the screen.
+for (const [who, role] of [
+  ["an administrator", Role.ADMIN],
+  ["a teacher", Role.TEACHING_STAFF],
+  ["other staff", Role.NON_TEACHING_STAFF],
+] as const) {
+  test(`every button of the bottom bar is whole and on screen from 320 px, for ${who}`, async ({ page }) => {
+    await signInThroughUi(page, await createUser({ role }));
+    for (const width of [320, 332, 360, 375, 390, 430]) {
+      await page.setViewportSize({ width, height: 700 });
+      await page.goto("/dashboard");
+      await expect(moreButton(page)).toBeVisible();
+      const buttons = [...(await mainNav(page).getByRole("link").all()), moreButton(page)];
+      for (const button of buttons) {
+        const box = await boxOf(button);
+        expect(box.x, `starts on screen at ${width}px`).toBeGreaterThanOrEqual(0);
+        expect(box.x + box.width, `ends on screen at ${width}px`).toBeLessThanOrEqual(width);
+        expect(box.height, `tall enough to tap at ${width}px`).toBeGreaterThanOrEqual(44);
+        const cut = await button
+          .locator("span")
+          .last()
+          .evaluate((el) => el.scrollWidth > el.clientWidth + 1);
+        expect(cut, `${await button.innerText()} is cut off at ${width}px`).toBe(false);
+      }
+    }
+  });
+}

@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
+import { usePathname } from "next/navigation";
 import { CalculatorTool } from "./calculator/CalculatorTool";
 import { StudentLookupTool } from "./students/StudentLookupTool";
 import { QuickNotesTool } from "./QuickNotesTool";
@@ -40,6 +41,15 @@ export function QuickToolsDrawer({ open, onClose, initialTool = "calculator" }: 
       icon: AlertTriangleIcon,
     },
   ];
+
+  // Going to another page (the lookup's link to a pupil's file) closes the window, which would otherwise sit over it.
+  const pathname = usePathname();
+  const shownAt = useRef(pathname);
+  useEffect(() => {
+    if (shownAt.current === pathname) return;
+    shownAt.current = pathname;
+    onClose();
+  }, [pathname, onClose]);
 
   // Close on Escape key
   useEffect(() => {

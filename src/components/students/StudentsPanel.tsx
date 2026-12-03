@@ -550,6 +550,7 @@ export function StudentsPanel({
               <Item
                 key={s.id}
                 leading={<ItemInitials text={initialsOf(s.firstName, s.lastName)} />}
+                href={`/students/${s.id}`}
                 title={`${s.firstName} ${s.middleName ? `${s.middleName} ` : ""}${s.lastName}`}
                 subtitle={
                   <>
