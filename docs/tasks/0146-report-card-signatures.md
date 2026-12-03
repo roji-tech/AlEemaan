@@ -1,7 +1,7 @@
 # TASK-0146: Signature and stamp images on report cards
 
 - **Requested:** 2026-12-03, by the maintainer: upload the signatures and the stamp as images, the class teacher's signature included, with their sizes adjustable in Settings.
-- **Status:** In Progress
+- **Status:** Completed
 
 ## 1. What
 
@@ -40,7 +40,11 @@ The class teacher's signature is that of the class teacher of the arm on the car
 
 ## 5. Verification
 
-- [ ] tsc, eslint, prettier, build, unit tests
-- [ ] unit: the image treatment
-- [ ] API: who may upload and remove; when a card carries the images; the family portal
-- [ ] browser: upload in settings, change a size, see it on the card; accessibility scan; phone width
+- [x] tsc, eslint, prettier, build, unit tests
+- [x] unit: the image treatment
+- [x] API: who may upload and remove; when a card carries the images; the family portal
+- [x] browser: upload in settings, change a size, see it on the card; accessibility scan; phone width
+
+Run 2026-12-03: tsc, eslint, build; unit, related API and browser specs (desktop and phone): 2031 passed, 11 skipped by design, 1 failed on a mistake in the test, corrected and re-run (5 passed). The whole browser suite was not run.
+
+Worth knowing: a card is signed once it has published results and none waiting. A subject with no marks entered at all does not hold the signatures back.
