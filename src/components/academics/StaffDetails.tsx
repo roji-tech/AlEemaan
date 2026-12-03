@@ -2,6 +2,7 @@
 
 import { ArabicText } from "@/components/ui/ArabicText";
 import type { ReactNode } from "react";
+import Link from "next/link";
 import { Button } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
 import { TONE, type Tone } from "@/components/ui/tone";
@@ -60,6 +61,7 @@ export function StaffDetailsDialog({
   onEdit,
   onManage,
   manageLabel = "Manage",
+  fileHref,
 }: {
   person: StaffDetail | null;
   onClose: () => void;
@@ -68,6 +70,8 @@ export function StaffDetailsDialog({
   onManage: () => void;
   /// "View" for someone who may only read the record.
   manageLabel?: string;
+  /// The person's file page (task 0143), for someone who may open it.
+  fileHref?: string;
 }) {
   const name = person ? displayName(person) : "";
   return (
@@ -137,6 +141,15 @@ export function StaffDetailsDialog({
             <Button variant="ghost" onClick={onClose}>
               Done
             </Button>
+            {fileHref && (
+              <Link
+                href={fileHref}
+                prefetch={false}
+                className="inline-flex min-h-11 items-center justify-center rounded-xl border border-line-strong bg-surface px-4 text-sm font-semibold text-fg hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              >
+                Open full file
+              </Link>
+            )}
             {onEdit && (
               <Button variant="secondary" onClick={onEdit}>
                 Edit

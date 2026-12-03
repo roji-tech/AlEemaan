@@ -1,7 +1,7 @@
 import { classLabel } from "@/lib/academics/class-label";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
-import { adminScope, branchIdsFor } from "@/lib/auth/branch-access";
+import { adminScope, branchIdsFor, mayAdminister } from "@/lib/auth/branch-access";
 import { pupilRestriction } from "@/lib/students/visibility";
 
 // Records in the top-bar search (task 0113, task 0107 D8): pupils, staff, classes, subjects, invoices and (for a superadmin) people with an account, found by name, admission number, code,
@@ -85,6 +85,7 @@ export async function searchRecords(userId: string, q: string): Promise<RecordHi
         lastName: true,
         title: true,
         category: true,
+        userId: true,
         branch: { select: { name: true } },
       },
     }),
@@ -147,7 +148,11 @@ export async function searchRecords(userId: string, q: string): Promise<RecordHi
               id: s.id,
               title: `${s.title ? `${s.title} ` : ""}${s.firstName} ${s.lastName}`,
               line: `${CATEGORY[s.category] ?? "Staff"} · ${s.branch.name}`,
-              href: href("/academics", { tab: "staff", branch: s.branchId, q: `${s.firstName} ${s.lastName}` }),
+              // The file page (task 0143) for the branch's administrators and the person themself; other staff go to the list, as before.
+              href:
+                mayAdminister(scope, s.branchId) || s.userId === userId
+                  ? `/staff/${s.id}`
+                  : href("/academics", { tab: "staff", branch: s.branchId, q: `${s.firstName} ${s.lastName}` }),
             },
           ],
     ),

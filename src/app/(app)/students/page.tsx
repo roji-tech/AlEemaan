@@ -48,7 +48,9 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
   const asStaff = branches.filter((b) => !mayAdminister(scope, b.id)).map((b) => b.id);
   const permissions = await staffPermissionsIn(asStaff);
   const narrowed = asStaff.filter((id) => !permissions.get(id)!.viewAllPupils);
-  const arms = await teachingArms(session.userId, narrowed);
+  const arms = await teachingArms(session.userId, asStaff);
+  // Whether this person corrects the details of some pupils themself: class teacher of an arm, in a branch that lets class teachers (task 0142).
+  const correctsOwn = arms.some((a) => a.isClassTeacher && permissions.get(a.branchId)?.classTeacherEditPupils);
   const ownClasses = Object.fromEntries(narrowed.map((id) => [id, arms.filter((a) => a.branchId === id).map((a) => a.armId)]));
 
   // A branch made for a program (task 0043, 8.6) says how pupils of the other branches join it (task 0110), to whoever has a place in that program: a super admin may add them (while
@@ -82,9 +84,11 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
         description={
           isAdmin
             ? "Register pupils, put them in a class, keep guardian contacts, and import a whole class from a spreadsheet. Nothing is ever deleted - pupils are archived."
-            : narrowed.length > 0
-              ? "The pupils of your classes. Only an administrator of a branch can change them."
-              : "The pupils of your branches. Only an administrator of a branch can change them."
+            : `The pupils of your ${narrowed.length > 0 ? "classes" : "branches"}. ${
+                correctsOwn
+                  ? "As a class teacher you can correct your own pupils' names and details: open the pupil. An administrator makes other changes."
+                  : "Only an administrator of a branch can change them."
+              }`
         }
       />
       {branches.length === 0 ? (
