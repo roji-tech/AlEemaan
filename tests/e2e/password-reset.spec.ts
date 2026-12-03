@@ -193,6 +193,6 @@ test.describe("changing your password from the account page", () => {
 
   test("the account page needs a session", async ({ page }) => {
     await page.goto("/account");
-    await expect(page).toHaveURL(/\/login$/);
+    await expect(page).toHaveURL(/\/login\?next=%2Faccount$/);
   });
 });

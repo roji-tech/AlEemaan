@@ -9,6 +9,10 @@ export const alerts = (page: Page) => page.getByRole("main").getByRole("alert");
 /// The alert containing `text` (a page can show several, e.g. the HTTP warning plus an error).
 export const alertWith = (page: Page, text: string | RegExp) => alerts(page).filter({ hasText: text });
 
+/// What an action just did, or why it was refused (task 0096): a toast in the corner, outside <main>.
+export const toasts = (page: Page) => page.getByRole("region", { name: "Notifications" });
+export const refusalToast = (page: Page, text: string | RegExp) => toasts(page).getByRole("alert").filter({ hasText: text });
+
 export const emailField = (page: Page) => page.getByLabel("Email address", { exact: true });
 export const passwordField = (page: Page) => page.getByLabel("Password", { exact: true });
 export const signInButton = (page: Page) => page.getByRole("button", { name: "Sign in", exact: true });

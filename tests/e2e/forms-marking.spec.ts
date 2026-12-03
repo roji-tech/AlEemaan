@@ -4,7 +4,7 @@ import { EnrollmentStatus, Gender } from "@prisma/client";
 import { test, expect } from "../support/fixtures";
 import { Role, createUser, db, seedInstance } from "../support/db";
 import { api, cookieHeader, loginAs } from "../support/http";
-import { signInThroughUi } from "./helpers";
+import { signInThroughUi, toasts } from "./helpers";
 
 // Task 0041, slice F2b: marking a pupil's attempt of a practice set (the queue across forms, the queue of one form, one attempt at a time) and the roll call of paper work. Forms,
 // pupils and attempts are set up through the API and the database, as the other specs do; everything the teacher does on the pages is clicked and typed. Axe in both themes and a
@@ -391,7 +391,7 @@ test.describe("the roll call of paper work", () => {
     await panel(page).getByLabel(`Note for Ada ${tag}`).fill("Neat work.");
     await panel(page).getByLabel(`Status of Bola ${tag}`).selectOption("LATE");
     await panel(page).getByRole("button", { name: "Save changes (2)" }).click();
-    await expect(panel(page)).toContainText("2 changes saved.");
+    await expect(toasts(page)).toContainText("2 changes saved.");
     await expect(panel(page)).toContainText("2 of 3 handed in");
     await expect(panel(page)).toContainText("1 late");
     await expect(panel(page).getByRole("button", { name: /Save changes/ })).toBeDisabled();
@@ -421,7 +421,7 @@ test.describe("the roll call of paper work", () => {
 
     await panel(page).getByLabel(`Status of Ada ${tag}`).selectOption("HANDED_IN");
     await panel(page).getByRole("button", { name: "Save changes (1)" }).click();
-    await expect(panel(page)).toContainText("1 change saved.");
+    await expect(toasts(page)).toContainText("1 change saved.");
     await expect(panel(page).getByLabel(`Status of Ada ${tag}`)).toHaveValue("LATE");
     expect((await db.formTurnIn.findFirstOrThrow({ where: { formId: form.id, studentId: ada.id } })).status).toBe("LATE");
   });
@@ -434,11 +434,11 @@ test.describe("the roll call of paper work", () => {
     await openFromList(page, isMobile, "Paper work", title);
     await page.getByRole("tab", { name: "Roll call" }).click();
     await panel(page).getByRole("button", { name: "Add pupils who joined the class" }).click();
-    await expect(panel(page)).toContainText("Nobody new to add.");
+    await expect(toasts(page)).toContainText("Nobody new to add.");
 
     await enrol("Dayo", `${tag}-4`);
     await panel(page).getByRole("button", { name: "Add pupils who joined the class" }).click();
-    await expect(panel(page)).toContainText("1 pupil added to the roll call.");
+    await expect(toasts(page)).toContainText("1 pupil added to the roll call.");
     await expect(panel(page).getByRole("list", { name: "Roll call" }).getByRole("listitem")).toHaveCount(4);
     await expect(panel(page).getByRole("list", { name: "Roll call" })).toContainText("Dayo");
   });
