@@ -843,3 +843,19 @@
 
 [Task file](0139-class-and-subject-teacher-tools.md). Pupils narrowed to a teacher's own classes unless the branch opens them; class teachers enter marks and add subjects (switches); staff overview and class page; subject teachers from Classes and Subjects; restore for archived classes, arms and subjects. No migration.
 
+## TASK-0141: A pupil's file page; the bottom bar on small phones (reported 2026-12-03)
+
+[Task file](0141-student-page-and-small-phones.md). `/students/[id]` (it did not exist: the Student Lookup led to "not found"); the phone bar fits all five buttons from 320 px. No migration.
+
+## TASK-0142: Class teachers correct their own pupils' details (requested 2026-12-03)
+
+[Task file](0142-class-teachers-edit-pupils.md). Branch switch, on unless turned off; names, gender, date of birth, day or boarding; admission number, class, guardians and standing stay with administrators. No migration.
+
+## TASK-0143: A staff member's file page (requested 2026-12-03)
+
+[Task file](0143-staff-page.md). `/staff/[id]` for the branch's administrators and the person themself; reached from the staff list, search, a class page and Account. No migration.
+
+## TASK-0145: Print a pupil's profile on A4 (requested 2026-12-03)
+
+[Task file](0145-pupil-profile-print.md). "Print profile" on the pupil's file: one A4 sheet, same access and content as the file. No migration.
+

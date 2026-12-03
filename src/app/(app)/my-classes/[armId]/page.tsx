@@ -50,7 +50,7 @@ export default async function MyClassPage({ params }: { params: Promise<{ armId:
       classGroupId: true,
       branch: { select: { name: true } },
       classGroup: { select: { name: true, arabicText: true, arms: { where: { archivedAt: null }, select: { id: true } } } },
-      classTeacher: { select: { title: true, firstName: true, lastName: true, archivedAt: true } },
+      classTeacher: { select: { id: true, title: true, firstName: true, lastName: true, archivedAt: true } },
     },
   });
   if (!arm) notFound();
@@ -152,7 +152,23 @@ export default async function MyClassPage({ params }: { params: Promise<{ armId:
           title={label}
           description={
             <>
-              {arm.branch.name} · {teacher ? `Class teacher: ${person(teacher)}` : "No class teacher yet"}
+              {arm.branch.name} ·{" "}
+              {!teacher ? (
+                "No class teacher yet"
+              ) : isAdmin ? (
+                <>
+                  Class teacher:{" "}
+                  <Link
+                    href={`/staff/${teacher.id}`}
+                    prefetch={false}
+                    className={`rounded underline underline-offset-2 hover:text-fg ${FOCUS}`}
+                  >
+                    {person(teacher)}
+                  </Link>
+                </>
+              ) : (
+                `Class teacher: ${person(teacher)}`
+              )}
               {myPart && <span className="block">{myPart}</span>}
             </>
           }
