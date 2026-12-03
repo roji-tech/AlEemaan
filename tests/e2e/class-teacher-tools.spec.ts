@@ -65,6 +65,21 @@ test("a class teacher: overview, class page, adding a subject, own pupils only, 
   await expectAccessible(page, "the class page");
   expect(await noSideScroll(page)).toBe(true);
 
+  // every section folds away and stays folded on the next visit
+  const folds = ["Subjects", "Pupils (1)", "Assessment and grading"].map((name) => page.getByRole("button", { name, exact: true }));
+  for (const fold of folds) {
+    await fold.click();
+    await expect(fold).toHaveAttribute("aria-expanded", "false");
+  }
+  await expect(page.getByRole("link", { name: new RegExp(w.student.lastName) })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Add subjects" })).toHaveCount(0);
+  await page.reload();
+  for (const fold of folds) await expect(fold).toHaveAttribute("aria-expanded", "false");
+  await expectAccessible(page, "the class page folded");
+  expect(await noSideScroll(page)).toBe(true);
+  for (const fold of folds) await fold.click();
+  await expect(page.getByRole("link", { name: new RegExp(w.student.lastName) })).toBeVisible();
+
   await page.goto(`/students?branch=${branch.id}`);
   await expect(page.getByText("You see the pupils of the classes you are class teacher of")).toBeVisible();
   const students = page.getByRole("list", { name: "Students" });
@@ -74,13 +89,30 @@ test("a class teacher: overview, class page, adding a subject, own pupils only, 
   // the setting off: nothing to enter, and the page says why; on: the class page's link opens on the class and subject
   await page.goto(`/results?branch=${branch.id}`);
   await expect(page.getByText("Marks are entered by each subject's teacher")).toBeVisible();
-  await expect(page.getByRole("region", { name: "Grading in use" })).toContainText("Branch default");
+  // the figures above the tabs; the scheme and the grades each open a window
+  const figures = page.getByRole("region", { name: "Results at a glance" });
+  await expect(figures).toContainText("1st Term");
+  await expect(figures.getByRole("button", { name: /^Assessment scheme/ })).toContainText("Out of 100");
+  await figures.getByRole("button", { name: /^Assessment scheme/ }).click();
+  const schemeWindow = page.getByRole("dialog", { name: "Assessment scheme" });
+  await expect(schemeWindow).toContainText("Branch default");
+  await expect(schemeWindow).toContainText("Test 1");
+  await expect(schemeWindow.getByRole("table")).toHaveCount(0);
+  await expectAccessible(page, "the assessment scheme window");
+  await schemeWindow.getByRole("button", { name: "Close" }).click();
+  await figures.getByRole("button", { name: /^Grading scale/ }).click();
+  const gradeWindow = page.getByRole("dialog", { name: "Grading scale" });
+  await expect(gradeWindow.getByRole("table")).toBeVisible();
+  await expectAccessible(page, "the grading scale window");
+  await gradeWindow.getByRole("button", { name: "Close" }).click();
+  expect(await noSideScroll(page)).toBe(true);
   await db.settingValue.create({
     data: { scope: "BRANCH", branchId: branch.id, key: "classTeacher.enterMarks", value: true, status: "APPROVED" },
   });
   await page.goto(`/my-classes/${w.arm.id}`);
   await page.getByRole("link", { name: `Enter marks for ${w.subject.name}` }).click();
   await expect(page.getByRole("heading", { name: `${label} · ${w.subject.name}` })).toBeVisible();
+  await expect(figures.getByRole("listitem").filter({ hasText: "Marks entered" })).toContainText("0 of 2");
   await expectAccessible(page, "Results opened from the class page");
 
   // somebody else's class is not found

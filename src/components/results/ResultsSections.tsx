@@ -8,7 +8,7 @@ import { CardsPanel } from "@/components/results/CardsPanel";
 import { TemplatesPanel } from "@/components/results/TemplatesPanel";
 import { SchoolTemplatesPanel } from "@/components/results/SchoolTemplatesPanel";
 import type { BranchChoice } from "@/components/academics/common";
-import { GradingInUse } from "@/components/results/GradingInUse";
+import { ResultsFigures } from "@/components/results/ResultsFigures";
 import { useBranchSelection } from "@/components/ui/useBranchSelection";
 
 // The Results page's sections behind one tab list (Slice P2d), the same ARIA tabs pattern as Academics: Left/Right/Home/End move between tabs, only the active
@@ -44,7 +44,9 @@ export function ResultsSections({
   const [active, setActive] = useState((sections.find((s) => s.id === initialTab) ?? sections[0]).id);
   const [selectedBranchId, setSelectedBranchId] = useBranchSelection(branches, { fallback: (adminBranches[0] ?? branches[0]).id });
   const refs = useRef<Record<string, HTMLButtonElement | null>>({});
-  const [gradingVersion, setGradingVersion] = useState(0);
+  // Moves when marks or schemes change on this screen, so the figures above the tabs are counted again.
+  const [changes, setChanges] = useState(0);
+  const changed = () => setChanges((v) => v + 1);
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     const at = sections.findIndex((s) => s.id === active);
@@ -67,6 +69,11 @@ export function ResultsSections({
 
   return (
     <div className="space-y-6">
+      <ResultsFigures
+        branchId={selectedBranchId}
+        branchName={branches.length > 1 ? (branches.find((b) => b.id === selectedBranchId)?.name ?? null) : null}
+        version={`${active}:${changes}`}
+      />
       <div
         role="tablist"
         aria-label="Results sections"
@@ -102,14 +109,19 @@ export function ResultsSections({
             onSelectBranch={setSelectedBranchId}
             initialArmId={initialArmId}
             initialSubjectId={initialSubjectId}
-            onSchemeChanged={() => setGradingVersion((v) => v + 1)}
+            onChanged={changed}
           />
         )}
         {active === "review" && (
-          <ReviewPanel branches={branches} selectedBranchId={selectedBranchId} onSelectBranch={setSelectedBranchId} />
+          <ReviewPanel branches={branches} selectedBranchId={selectedBranchId} onSelectBranch={setSelectedBranchId} onChanged={changed} />
         )}
         {active === "department" && (
-          <DepartmentReviewPanel branches={branches} selectedBranchId={selectedBranchId} onSelectBranch={setSelectedBranchId} />
+          <DepartmentReviewPanel
+            branches={branches}
+            selectedBranchId={selectedBranchId}
+            onSelectBranch={setSelectedBranchId}
+            onChanged={changed}
+          />
         )}
         {active === "cards" && (
           <CardsPanel
@@ -122,9 +134,6 @@ export function ResultsSections({
         {active === "templates" && <TemplatesPanel branches={adminBranches} initialBranchId={selectedBranchId} />}
         {active === "school-templates" && isSuperAdmin && <SchoolTemplatesPanel />}
       </div>
-      {(active === "enter" || active === "review") && (
-        <GradingInUse branchId={selectedBranchId} showBranch={branches.length > 1} version={gradingVersion} />
-      )}
     </div>
   );
 }

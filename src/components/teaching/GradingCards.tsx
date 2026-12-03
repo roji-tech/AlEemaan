@@ -3,10 +3,12 @@ import type { Grading } from "@/lib/academics/staff-overview";
 // How marks are made up and graded (task 0139), read only: the parts and the grade bands that apply to the classes named, as mark entry will use them.
 const fmt = (n: number) => String(Math.round(n * 100) / 100);
 
-export function GradingCards({ items, showBranch }: { items: Grading[]; showBranch: boolean }) {
+export function GradingCards({ items, showBranch, part }: { items: Grading[]; showBranch: boolean; part?: "scheme" | "scale" }) {
+  // A subject's own scheme uses its class's grades, so it adds nothing to a list of grades.
+  const shown = part === "scale" ? items.filter((g) => !g.subject) : items;
   return (
     <ul className="grid gap-4 lg:grid-cols-2">
-      {items.map((g) => (
+      {shown.map((g) => (
         <li key={g.key} className="rounded-2xl border border-line bg-surface p-5 shadow-card">
           <h3 className="text-base font-semibold wrap-break-word text-fg">
             {g.isDefault ? "Branch default" : g.subject ? `${g.subject}: ${g.classes.join(", ")}` : g.classes.join(", ")}
@@ -22,7 +24,7 @@ export function GradingCards({ items, showBranch }: { items: Grading[]; showBran
             <p className="mt-3 text-sm text-fg-muted">{g.problem}</p>
           ) : (
             <>
-              {g.scheme ? (
+              {part === "scale" ? null : g.scheme ? (
                 <>
                   <p className="mt-3 text-sm text-fg-muted">
                     {g.scheme.name} · out of {fmt(g.scheme.total)}
@@ -38,7 +40,7 @@ export function GradingCards({ items, showBranch }: { items: Grading[]; showBran
               ) : (
                 <p className="mt-3 text-sm text-fg-muted">No assessment scheme is set up yet.</p>
               )}
-              {g.bands && g.bands.length > 0 ? (
+              {part === "scheme" ? null : g.bands && g.bands.length > 0 ? (
                 <table className="mt-4 w-full text-left text-sm">
                   <caption className="sr-only">Grades</caption>
                   <thead>
