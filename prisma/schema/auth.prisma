@@ -83,11 +83,12 @@ model User {
   markingAudits           FormMarkingAudit[]        @relation("MarkingAuditActor")
   printLogs               QuestionBankPrintLog[]    @relation("PrintLogActor")
 
-  createdAt               DateTime           @default(now())
-  updatedAt               DateTime           @updatedAt
+  createdAt               DateTime            @default(now())
+  updatedAt               DateTime            @updatedAt
   problemReports          ProblemReport[]
-  traitRatingsUpdated     TraitRating[]      @relation("TraitRatingsUpdated")
-  reportAttendanceUpdated ReportAttendance[] @relation("ReportAttendanceUpdated")
+  traitRatingsUpdated     TraitRating[]       @relation("TraitRatingsUpdated")
+  reportAttendanceUpdated ReportAttendance[]  @relation("ReportAttendanceUpdated")
+  staffNotifications      StaffNotification[]
 }
 
 /// tokenHash, not the plaintext token — the client's cookie holds the

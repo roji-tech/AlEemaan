@@ -1,0 +1,25 @@
+// --- Notifications to the school's own staff (task 0153) ---
+
+/// Something one person should know about, written once for each person it is for and read by them alone. It names what changed, never a pupil's values.
+model StaffNotification {
+  id          String    @id @default(cuid())
+  /// Who it is for.
+  userId      String
+  branchId    String
+  kind        String
+  /// Who did it.
+  actorUserId String
+  studentId   String?
+  /// The names of what changed and the class's label as it was.
+  detail      Json
+  readAt      DateTime?
+  createdAt   DateTime  @default(now())
+
+  user    User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  branch  Branch         @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  student StudentRecord? @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@index([userId, readAt, createdAt])
+  @@index([branchId, actorUserId, createdAt])
+  @@index([studentId])
+}
