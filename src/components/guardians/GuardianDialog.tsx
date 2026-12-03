@@ -1,7 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { PhotoEditor } from "@/components/photos/PhotoEditor";
+import { initialsOf } from "@/components/shell/nav";
 import { Alert } from "@/components/ui/Alert";
+import { Avatar } from "@/components/ui/Avatar";
 import { Button } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
 import { TextField } from "@/components/ui/TextField";
@@ -122,6 +125,8 @@ export function GuardianDialog({
   onChanged: (text: string) => void;
 }) {
   const [detail, setDetail] = useState<GuardianDetail | null>(null);
+  // Their photograph (task 0144): only reading the guardian sends it, so it is kept beside the details.
+  const [photo, setPhoto] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
   const [form, setForm] = useState({ name: "", phone: "", email: "" });
@@ -133,6 +138,7 @@ export function GuardianDialog({
     const reply = await getJson(`/api/v1/guardians/${id}`);
     if (reply.ok) {
       setDetail(reply.data as GuardianDetail);
+      setPhoto((reply.data as { photoUrl?: string | null }).photoUrl ?? null);
       setError(null);
     } else setError(reply.message ?? GENERIC_ERROR);
   }, []);
@@ -141,6 +147,7 @@ export function GuardianDialog({
     if (!guardianId) return;
     /* eslint-disable react-hooks/set-state-in-effect -- a newly opened guardian starts from a clean dialog */
     setDetail(null);
+    setPhoto(null);
     setEditing(false);
     setSlip(null);
     setError(null);
@@ -211,6 +218,24 @@ export function GuardianDialog({
         !error && <p className="text-sm text-fg-muted">Loading…</p>
       ) : (
         <div className="space-y-6">
+          <div className="flex justify-center">
+            {detail.can.edit ? (
+              <PhotoEditor
+                key={g!.id}
+                name={g!.name}
+                initials={initialsOf(g!.name, g!.email)}
+                photo={photo}
+                endpoint={`/api/v1/guardians/${g!.id}/photo`}
+                size="lg"
+                onChanged={() => {
+                  void load(g!.id);
+                  onChanged(`${g!.name}'s photo is updated.`);
+                }}
+              />
+            ) : (
+              <Avatar initials={initialsOf(g!.name, g!.email)} src={photo} size="lg" />
+            )}
+          </div>
           <section aria-labelledby="guardian-details" className="space-y-3">
             <h3 id="guardian-details" className="text-sm font-semibold text-fg">
               Details

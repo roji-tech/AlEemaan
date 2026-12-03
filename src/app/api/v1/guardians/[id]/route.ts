@@ -5,6 +5,7 @@ import { fail, noStore, ok } from "@/lib/api/envelope";
 import { validate, type Parsed } from "@/lib/api/validate";
 import { withAuth, type AuthContext } from "@/lib/auth/with-auth";
 import { adminScope } from "@/lib/auth/branch-access";
+import { photoOf } from "@/lib/photos/service";
 import { GUARDIAN_NOT_FOUND, NOT_EVERY_BRANCH, guardianAuthority, guardianDetail, updateGuardian } from "@/lib/guardians/service";
 
 type Context = { params: Promise<{ id: string }> };
@@ -28,8 +29,9 @@ const notFound = () => noStore(fail(GUARDIAN_NOT_FOUND, 404, "NOT_FOUND"));
 
 export const GET = withAuth<Context>(
   async (_req, auth, ctx) => {
-    const detail = await guardianDetail(await adminScope(auth.userId), (await ctx.params).id);
-    return detail ? noStore(ok(detail)) : notFound();
+    const id = (await ctx.params).id;
+    const detail = await guardianDetail(await adminScope(auth.userId), id);
+    return detail ? noStore(ok({ ...detail, photoUrl: await photoOf("guardian", id) })) : notFound();
   },
   { roles: [Role.ADMIN] },
 );

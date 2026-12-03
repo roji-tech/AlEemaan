@@ -10,6 +10,7 @@ import { classLabel, isHiddenArm } from "@/lib/academics/class-label";
 import { classSubjectChoices } from "@/lib/academics/class-subjects";
 import { gradingInUse, marksOf, statusRows, termNow } from "@/lib/academics/staff-overview";
 import { staffPermissionsOf } from "@/lib/academics/staff-permissions";
+import { withPhotos } from "@/lib/photos/service";
 import { teachingArms } from "@/lib/academics/teaching";
 import { CURRENT_PLACE } from "@/lib/students/visibility";
 import { LIVE_STAFF } from "@/lib/drafts/live";
@@ -17,7 +18,7 @@ import { SubjectTeachers } from "@/components/teaching/SubjectTeachers";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { ArabicText } from "@/components/ui/ArabicText";
 import { CollapsibleSection } from "@/components/ui/CollapsibleSection";
-import { ItemInitials } from "@/components/ui/Collection";
+import { Avatar } from "@/components/ui/Avatar";
 import { ArrowLeftIcon } from "@/components/ui/icons";
 import { AddClassSubjects } from "@/components/teaching/AddClassSubjects";
 import { GradingCards } from "@/components/teaching/GradingCards";
@@ -93,7 +94,11 @@ export default async function MyClassPage({ params }: { params: Promise<{ armId:
     }),
     checkArmAttendanceAccess(arm.branchId, session.userId, arm.id),
   ]);
-  const pupils = enrolments.map((e) => e.student);
+  const pupils = await withPhotos(
+    "student",
+    enrolments.map((e) => e.student),
+    (p) => p.id,
+  );
   const counted = pupils.filter((p) => !p.isDraft).length;
   const rows = term.term ? await statusRows([term.term.id], [arm.id]) : [];
 
@@ -285,7 +290,7 @@ export default async function MyClassPage({ params }: { params: Promise<{ armId:
               const name = [p.firstName, p.middleName, p.lastName].filter(Boolean).join(" ");
               return (
                 <li key={p.id} className="relative flex items-center gap-3 py-3">
-                  <ItemInitials text={`${p.firstName[0] ?? ""}${p.lastName[0] ?? ""}`.toUpperCase()} />
+                  <Avatar initials={`${p.firstName[0] ?? ""}${p.lastName[0] ?? ""}`.toUpperCase()} src={p.photoUrl} size="sm" />
                   <div className="min-w-0 flex-1">
                     <p className="font-semibold wrap-break-word text-fg">
                       <Link

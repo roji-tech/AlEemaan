@@ -7,11 +7,13 @@ import { useSignOut } from "@/components/auth/useSignOut";
 import { ChevronDownIcon, LogOutIcon, MonitorIcon, SlidersIcon, UserIcon } from "@/components/ui/icons";
 import { InstallApp } from "@/components/pwa/InstallApp";
 import { useOutsideClick } from "@/components/ui/useOutsideClick";
+import { Avatar } from "@/components/ui/Avatar";
 import { FOCUS_RING, initialsOf } from "./nav";
 
 type ProfileMenuProps = {
   name: string | null;
   email: string | null;
+  photo?: string | null;
   roleLabel: string;
   /// Settings belongs to the superadministrator (the sidebar offers it to nobody else), so only they get the entry, and it is a real link: it was a "Soon" tag on plain text from the day
   /// the artifact drew it until the walkthrough found it (task 0033), long after the page was built.
@@ -26,7 +28,7 @@ const ITEM =
 /// normal tab order, so it needs no arrow-key roving and makes no promise it doesn't keep.
 /// Closes on Escape (focus back on the button), on a click outside, when Tab moves focus out of
 /// it, and on navigation.
-export function ProfileMenu({ name, email, roleLabel, isSuperAdmin }: ProfileMenuProps) {
+export function ProfileMenu({ name, email, photo, roleLabel, isSuperAdmin }: ProfileMenuProps) {
   const pathname = usePathname();
   const panelId = useId();
   const [open, setOpen] = useState(false);
@@ -74,12 +76,7 @@ export function ProfileMenu({ name, email, roleLabel, isSuperAdmin }: ProfileMen
         className={`flex h-11 items-center gap-2.5 rounded-xl px-1.5 text-left transition-colors hover:bg-surface-2 sm:pr-3 ${FOCUS_RING}`}
       >
         <span className="sr-only">Account menu for {displayName}</span>
-        <span
-          aria-hidden="true"
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-strong text-xs font-bold text-white"
-        >
-          {initialsOf(name, email)}
-        </span>
+        <Avatar initials={initialsOf(name, email)} src={photo} size="xs" solid />
         <span aria-hidden="true" className="hidden max-w-40 truncate text-sm font-medium text-fg sm:block">
           {displayName}
         </span>

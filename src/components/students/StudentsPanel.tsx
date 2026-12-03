@@ -19,6 +19,9 @@ import { SelectField } from "@/components/ui/SelectField";
 import { TextField } from "@/components/ui/TextField";
 import { useCollectionView } from "@/components/ui/useCollectionView";
 import { ViewToggle } from "@/components/ui/ViewToggle";
+import { PhotoEditor } from "@/components/photos/PhotoEditor";
+import { PhotoPickField } from "@/components/photos/PhotoPickField";
+import { uploadPhoto } from "@/lib/photos/client";
 import { getJson, problemFor, sendJson } from "@/components/auth/postJson";
 import { say, type BranchChoice } from "@/components/academics/common";
 import { BulkImportDialog } from "@/components/bulk/BulkImportDialog";
@@ -55,6 +58,8 @@ type Student = {
   dateOfBirth: string | null;
   admissionNo: string;
   archived: boolean;
+  /// The small copy of their photograph (task 0144), when there is one.
+  photoUrl?: string | null;
   /// A draft (task 0101 D1): saved unfinished. `missing` is what it still needs, by the server's rule.
   isDraft: boolean;
   missing: string[];
@@ -549,7 +554,7 @@ export function StudentsPanel({
             return (
               <Item
                 key={s.id}
-                leading={<ItemInitials text={initialsOf(s.firstName, s.lastName)} />}
+                leading={<ItemInitials text={initialsOf(s.firstName, s.lastName)} src={s.photoUrl} />}
                 href={`/students/${s.id}`}
                 title={`${s.firstName} ${s.middleName ? `${s.middleName} ` : ""}${s.lastName}`}
                 subtitle={
@@ -664,6 +669,7 @@ export function StudentsPanel({
         classes={classes}
         onClose={() => setEditing(null)}
         onDone={done}
+        onPhotoChanged={() => void load()}
       />
       {branch.canEdit && (
         <BulkImportDialog
@@ -722,6 +728,7 @@ function StudentDialog({
   classes,
   onClose,
   onDone,
+  onPhotoChanged,
 }: {
   open: boolean;
   item: Student | null;
@@ -730,6 +737,8 @@ function StudentDialog({
   classes: ClassOption[];
   onClose: () => void;
   onDone: (text: string) => Promise<void>;
+  /// A photograph was changed from the edit form: read the list again.
+  onPhotoChanged: () => void;
 }) {
   const [f, setF] = useState({
     firstName: item?.firstName ?? "",
@@ -766,6 +775,8 @@ function StudentDialog({
   const [askedAsDraft, setAskedAsDraft] = useState(false);
   const [askedToComplete, setAskedToComplete] = useState(false);
   const [pending, setPending] = useState(false);
+  // A new pupil's optional photograph (task 0144), sent once the record exists.
+  const [picture, setPicture] = useState<Blob | null>(null);
   const set = (key: keyof typeof f, value: string) => setF((all) => ({ ...all, [key]: value }));
   // The class's arms a person can choose: the hidden default arm of a class without arms is not one (the server places the pupil in it when no arm is chosen, task 0133).
   const arms = (classes.find((c) => c.name === f.className)?.arms ?? []).filter((a) => !isHiddenArm(a));
@@ -833,13 +844,16 @@ function StudentDialog({
       if (!done.ok) return setProblem(say(done, "It could not be completed."));
       return void (await onDone(`${f.firstName} ${f.lastName} saved and completed: no longer a draft.`));
     }
-    setPending(false);
     if (reply.ok) {
+      const made = (reply.data?.student as { id?: string } | undefined)?.id;
+      const sent = !item && picture && made ? await uploadPhoto(`/api/v1/students/${made}/photo`, picture) : null;
+      setPending(false);
       const unplaced = f.className && canPlace && reply.data?.enrolled === false;
       return void (await onDone(
-        `${f.firstName} ${f.lastName} ${item ? "saved" : "registered"}${asDraft || item?.isDraft ? " as a draft" : ""}.${unplaced ? " They were not put in a class: this branch has no active academic session yet." : ""}`,
+        `${f.firstName} ${f.lastName} ${item ? "saved" : "registered"}${asDraft || item?.isDraft ? " as a draft" : ""}.${unplaced ? " They were not put in a class: this branch has no active academic session yet." : ""}${sent && !sent.ok ? ` The photo was not saved (${sent.message}) Add it from the pupil's page.` : ""}`,
       ));
     }
+    setPending(false);
     if (reply.code === "POSSIBLE_DUPLICATE")
       return setNamesake(reply.message ?? "A pupil with the same name (and date of birth, when given) already exists in this branch.");
     const found: Record<string, string> = {};
@@ -860,6 +874,20 @@ function StudentDialog({
     >
       {open && (
         <form onSubmit={(e) => void submit(e)} noValidate className="space-y-4">
+          {item ? (
+            <div className="flex justify-center">
+              <PhotoEditor
+                name={`${item.firstName} ${item.lastName}`}
+                initials={initialsOf(item.firstName, item.lastName)}
+                photo={item.photoUrl ?? null}
+                endpoint={`/api/v1/students/${item.id}/photo`}
+                size="lg"
+                onChanged={onPhotoChanged}
+              />
+            </div>
+          ) : (
+            <PhotoPickField initials={initialsOf(f.firstName, f.lastName)} value={picture} onChange={setPicture} />
+          )}
           <TextField
             label="First name"
             value={f.firstName}

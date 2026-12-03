@@ -6,6 +6,7 @@ import { BranchMemoryProvider } from "@/components/ui/BranchMemory";
 import { AppShell } from "@/components/shell/AppShell";
 import { SECTIONS } from "@/components/shell/nav";
 import { requirePageSession } from "@/lib/auth/page-session";
+import { ownPhoto } from "@/lib/photos/service";
 import { staffKindsOf } from "@/lib/shell-pages";
 import { SIDEBAR_COOKIE, SIDEBAR_SECTIONS_COOKIE, parseFoldedSections, parseSidebarCollapsed } from "@/lib/shell-prefs";
 
@@ -21,6 +22,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   // The branch this person last chose (task 0127): theirs, on every browser.
   const remembered =
     (await prisma.user.findUnique({ where: { id: session.userId }, select: { lastBranchId: true } }))?.lastBranchId ?? null;
+  const photo = await ownPhoto(session.userId);
 
   return (
     <BulkJobsProvider>
@@ -29,6 +31,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
           user={{
             name: session.user.name,
             email: session.user.email,
+            photo,
             roleLabel,
             isAdmin,
             isSuperAdmin,

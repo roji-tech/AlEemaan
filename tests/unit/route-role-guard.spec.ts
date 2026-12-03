@@ -52,6 +52,7 @@ const ALLOWED: Record<string, string> = {
   "DELETE v1/portal/session/route.ts": "portal auth: clears portal session cookie",
   "GET v1/portal/students/[studentId]/overview/route.ts":
     "portal student overview: verified by HMAC portal session cookie and allowedStudentIds",
+  "GET v1/portal/students/[studentId]/photo/route.ts": "portal pupil photo: verified by HMAC portal session cookie and allowedStudentIds",
   "GET v1/portal/students/[studentId]/results/route.ts":
     "portal student results: verified by HMAC portal session cookie and allowedStudentIds",
   "GET v1/portal/students/[studentId]/progress/route.ts":
@@ -506,6 +507,7 @@ const NOT_WRAPPED: Record<string, string> = {
   "GET v1/portal/students/[studentId]/results/route.ts": "portal student results verified by portal session cookie",
   "GET v1/portal/students/[studentId]/invoices/route.ts": "portal student invoices verified by portal session cookie",
   "GET v1/portal/students/[studentId]/lms/route.ts": "portal student LMS verified by portal session cookie",
+  "GET v1/portal/students/[studentId]/photo/route.ts": "portal pupil photo verified by portal session cookie",
   "GET v1/portal/students/[studentId]/practice/options/route.ts": "portal student practice options verified by portal session cookie",
   "GET v1/portal/students/[studentId]/practice/history/route.ts": "portal student practice history verified by portal session cookie",
   "GET v1/question-bank/reviewers/route.ts":

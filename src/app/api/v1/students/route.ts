@@ -5,6 +5,7 @@ import { withAuth } from "@/lib/auth/with-auth";
 import { withBranch } from "@/lib/auth/with-branch";
 import { adminScope, branchIdsFor, mayAdminister } from "@/lib/auth/branch-access";
 import { liveSummaries } from "@/lib/scholarships/service";
+import { withPhotos } from "@/lib/photos/service";
 import { listStudents, createStudent, studentInputSchema } from "@/lib/students/service";
 import { pupilRestriction } from "@/lib/students/visibility";
 import { readListFilters } from "@/lib/students/list-filters-server";
@@ -46,10 +47,8 @@ export const GET = withAuth(
       const result = await listStudents({ visible, branchId, status, standing, q, filters: read.filters, restriction, page, limit });
       const mine = result.students.filter((s) => mayAdminister(scope, s.branchId));
       const held = mine.length > 0 ? await liveSummaries(mine.map((s) => s.id)) : new Map();
-      return ok({
-        ...result,
-        students: result.students.map((s) => (mayAdminister(scope, s.branchId) ? { ...s, scholarships: held.get(s.id) ?? [] } : s)),
-      });
+      const students = result.students.map((s) => (mayAdminister(scope, s.branchId) ? { ...s, scholarships: held.get(s.id) ?? [] } : s));
+      return ok({ ...result, students: await withPhotos("student", students, (s) => s.id) });
     } catch (error) {
       console.error("[STUDENTS_GET_ERROR]", error);
       return fail("Unable to list students", 500, "INTERNAL");

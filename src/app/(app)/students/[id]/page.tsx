@@ -6,11 +6,13 @@ import { classLabel } from "@/lib/academics/class-label";
 import { todayText } from "@/lib/academics/staff-overview";
 import { teachingArms } from "@/lib/academics/teaching";
 import { detailsEditor } from "@/lib/students/details";
+import { photoOf, photosAvailable } from "@/lib/photos/service";
 import { inWords, pupilFile } from "@/lib/students/file";
 import { mayReadPupilResults } from "@/lib/students/visibility";
 import { CHIP, EMPTY, FOCUS, Facts, LINK, ProfileHeader, SECONDARY, TILE, ageOn, formatDay } from "@/components/people/file-parts";
 import { initialsOf } from "@/components/shell/nav";
 import { EditPupilDetails } from "@/components/students/EditPupilDetails";
+import { PhotoEditor } from "@/components/photos/PhotoEditor";
 import { StandingBadge } from "@/components/standing/StandingBadge";
 import { Avatar } from "@/components/ui/Avatar";
 import { CollapsibleSection } from "@/components/ui/CollapsibleSection";
@@ -43,6 +45,8 @@ export default async function StudentPage({
   ]);
   const opensClass = armId !== null && (isAdmin || mine.some((a) => a.armId === armId));
   const editor = await detailsEditor(session.userId, student);
+  const photo = await photoOf("student", student.id);
+  const initials = initialsOf(`${student.firstName} ${student.lastName}`, null);
 
   const details: [string, string][] = [
     ["Admission number", student.admissionNo],
@@ -69,7 +73,14 @@ export default async function StudentPage({
           Students
         </Link>
         <ProfileHeader
-          photo={<Avatar initials={initialsOf(`${student.firstName} ${student.lastName}`, null)} size="xl" />}
+          photo={
+            // Whoever may correct the details may also set the photograph (task 0144), where this deployment can store one.
+            editor && photosAvailable() ? (
+              <PhotoEditor name={name} initials={initials} photo={photo} endpoint={`/api/v1/students/${student.id}/photo`} />
+            ) : (
+              <Avatar initials={initials} src={photo} size="xl" />
+            )
+          }
           name={name}
           description={`${student.admissionNo} · ${student.branch.name} · ${className ?? "No class yet"}`}
           arabicText={student.arabicText}
