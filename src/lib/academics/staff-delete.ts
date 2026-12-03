@@ -1,4 +1,5 @@
 import { dropFiles } from "@/lib/photos/service";
+import { dropSignatureFiles } from "@/lib/signatures/service";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { ConflictError } from "@/lib/academics/structure";
@@ -45,6 +46,9 @@ export async function deleteStaffRecord(actorUserId: string, id: string): Promis
   const pictures = await prisma.profilePhoto
     .findMany({ where: { staffId: id }, select: { store: true, storageKey: true, thumbKey: true } })
     .catch(() => []);
+  const signatures = await prisma.reportSignature
+    .findMany({ where: { staffId: id }, select: { store: true, storageKey: true } })
+    .catch(() => []);
   try {
     const deleted = await prisma.$transaction(async (tx) => {
       const row = await tx.staffRecord.findUnique({
@@ -89,7 +93,10 @@ export async function deleteStaffRecord(actorUserId: string, id: string): Promis
       });
       return { id, name: `${row.firstName} ${row.lastName}` };
     });
-    if (deleted) await dropFiles(pictures);
+    if (deleted) {
+      await dropFiles(pictures);
+      await dropSignatureFiles(signatures);
+    }
     return deleted;
   } catch (error) {
     // Something else still points at the record (a table this list does not know): the answer is the same as for history, never a server error.

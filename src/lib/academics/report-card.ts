@@ -11,6 +11,7 @@ import { layoutForClass } from "@/lib/results/templates";
 import { cardExtras, enrolledPlace } from "@/lib/results/report-traits";
 import { annualFigures } from "@/lib/results/report-traits-rules";
 import { NOT_DRAFT } from "@/lib/drafts/live";
+import { signaturesForCard } from "@/lib/signatures/service";
 
 // Results, Slice P2c: the REPORT CARD (computed, never stored), the teacher's and principal's remarks, and the public verification of one published result.
 // The caller's authority over the BRANCH was checked by `withBranch` in the route (ADR 0015). Outside staff only ever see PUBLISHED / LOCKED results; an
@@ -100,7 +101,7 @@ export async function getReportCard(branchId: string, studentId: string, periodI
     prisma.studentRecord.findFirst({ where: { id: studentId, branchId } }),
     prisma.academicPeriod.findFirst({
       where: { id: periodId, branchId },
-      include: { session: { select: { label: true, arabicText: true } } },
+      include: { session: { select: { label: true, arabicText: true, status: true, archivedAt: true } } },
     }),
     prisma.branch.findUnique({ where: { id: branchId }, select: { id: true, name: true } }),
   ]);
@@ -111,7 +112,12 @@ export async function getReportCard(branchId: string, studentId: string, periodI
     include: {
       subject: { select: { name: true, arabicText: true, catalog: { select: { arabicText: true } } } },
       classArm: {
-        select: { name: true, arabicText: true, classGroup: { select: { id: true, name: true, gradeLabel: true, arabicText: true } } },
+        select: {
+          name: true,
+          arabicText: true,
+          classTeacherId: true,
+          classGroup: { select: { id: true, name: true, gradeLabel: true, arabicText: true } },
+        },
       },
       scale: { include: { bands: { orderBy: { minScore: "asc" } } } },
     },
@@ -236,7 +242,17 @@ export async function getReportCard(branchId: string, studentId: string, periodI
     // The look comes from the class's result template (task 0116), else the branch's standard layout.
     layoutForClass(branchId, first?.classArm.classGroup.id ?? enrolled?.classGroup.id ?? null, periodId),
   ]);
+  // Signature images (task 0146) only where the school stands behind the whole card: not a preview, nothing of the pupil's term still unpublished, and a term of the current session (an
+  // old card keeps its lines: whoever signs today may not have been there).
+  const signable =
+    !includeUnpublished &&
+    subjects.length > 0 &&
+    period.session.status === "ACTIVE" &&
+    period.session.archivedAt === null &&
+    (await prisma.result.count({ where: { branchId, studentId, periodId, status: { notIn: [...PUBLISHED] } } })) === 0;
+  const signatures = signable ? await signaturesForCard(branchId, first?.classArm.classTeacherId ?? null) : null;
   return {
+    signatures,
     school: {
       name: profile.schoolName,
       principal: profile.values.principal,

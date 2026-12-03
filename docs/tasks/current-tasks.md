@@ -863,6 +863,10 @@
 
 [Task file](0144-profile-photos.md). A cropper on the file pages, forms and Account; photos in the lists, the shell, the A4 profile and the portal; private storage with access checks. ONE additive migration (`20261204090000_profile_photos`). Also fixes question bank pictures on Cloudinary.
 
+## TASK-0146: Signature and stamp images on report cards (requested 2026-12-03)
+
+[Task file](0146-report-card-signatures.md). Principal's signature, school stamp and each class teacher's own signature, with sizes in Settings; only on published cards of the current session. ONE additive migration (`20261205090000_report_signatures`).
+
 ## TASK-0147: Find and filter pupils on the mark sheet (requested 2026-12-03)
 
 [Task file](0147-mark-sheet-search.md). Search by name or admission number and filter by saved status on Results > Enter marks. View only: hidden rows are still saved. No migration.

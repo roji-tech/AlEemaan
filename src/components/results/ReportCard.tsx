@@ -3,6 +3,8 @@ import { ArabicReportSheet } from "@/components/results/ArabicReportSheet";
 import { isArabicSheet } from "@/lib/results/arabic-sheet";
 import { TemplateReportCard, isTemplateLayout } from "@/components/results/TemplateReportCard";
 import { classText } from "@/lib/academics/report-card-rules";
+import { SignatureImage } from "@/components/signatures/SignatureImage";
+import type { CardSignatures } from "@/lib/signatures/rules";
 
 // The report card as the school hands it out (Slice P2d): school header, student block, the subjects table, summary tiles, remarks, the grading legend and each
 // published subject's verification link. Pure presentation of what `GET students/[id]/report-card` returns; it prints cleanly (the shell is hidden by print styles).
@@ -50,6 +52,8 @@ export type Card = {
   legend: { min: number; max: number; letter: string; remark: string }[];
   allPublished: boolean;
   preview: boolean;
+  /// Signature and stamp images (task 0146), only on a card that may be signed.
+  signatures?: CardSignatures | null;
   layout?: {
     code: string;
     name: string;
@@ -222,12 +226,27 @@ export function ReportCard({ card, origin }: { card: Card; origin: string }) {
         <section aria-label="Signatures" className="mt-4 grid gap-3 sm:grid-cols-2">
           <div className="rounded-xl border border-line p-3 print:border-black">
             <h3 className="text-xs font-semibold tracking-wide text-fg-2 uppercase print:text-black">Class Teacher&apos;s Signature</h3>
-            <div className="mt-6 border-b border-dashed border-line-strong print:border-black" />
+            {card.signatures?.teacher ? (
+              <div className="mt-2 flex items-end justify-center rounded-lg bg-white p-1 print:p-0">
+                <SignatureImage kind="TEACHER" signature={card.signatures.teacher} />
+              </div>
+            ) : (
+              <div className="mt-6" />
+            )}
+            <div className="border-b border-dashed border-line-strong print:border-black" />
             <p className="mt-1 text-right text-xs text-fg-muted print:text-black">Date &amp; Signature</p>
           </div>
           <div className="rounded-xl border border-line p-3 print:border-black">
             <h3 className="text-xs font-semibold tracking-wide text-fg-2 uppercase print:text-black">Principal&apos;s Signature</h3>
-            <div className="mt-6 border-b border-dashed border-line-strong print:border-black" />
+            {card.signatures?.principal || card.signatures?.stamp ? (
+              <div className="mt-2 flex items-end justify-center gap-3 rounded-lg bg-white p-1 print:p-0">
+                {card.signatures.principal && <SignatureImage kind="PRINCIPAL" signature={card.signatures.principal} />}
+                {card.signatures.stamp && <SignatureImage kind="STAMP" signature={card.signatures.stamp} />}
+              </div>
+            ) : (
+              <div className="mt-6" />
+            )}
+            <div className="border-b border-dashed border-line-strong print:border-black" />
             <p className="mt-1 text-right text-xs text-fg-muted print:text-black">Date &amp; Stamp</p>
           </div>
         </section>

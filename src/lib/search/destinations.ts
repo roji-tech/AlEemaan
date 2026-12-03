@@ -75,6 +75,12 @@ const SETTINGS = tabs("/settings", "Settings", "setting", [
     keywords: ["approve results", "publish results", "workflow", "hod"],
   },
   {
+    id: "signatures",
+    title: "Report signatures",
+    summary: "The principal's signature, the school stamp and class teachers' signatures on report cards, and their sizes.",
+    keywords: ["signature", "stamp", "report card", "sign", "principal signature"],
+  },
+  {
     id: "programs",
     title: "Programs",
     summary: "Switches for the programs feature, for the school and for each branch.",

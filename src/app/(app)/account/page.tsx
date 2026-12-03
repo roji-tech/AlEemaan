@@ -3,6 +3,8 @@ import Link from "next/link";
 import { prisma } from "@/lib/db";
 import { photoOf, photosAvailable } from "@/lib/photos/service";
 import { PhotoEditor } from "@/components/photos/PhotoEditor";
+import { MySignature } from "@/components/signatures/MySignature";
+import { signingRecords } from "@/lib/signatures/service";
 import { initialsOf } from "@/components/shell/nav";
 import { Avatar } from "@/components/ui/Avatar";
 import { requirePageSession } from "@/lib/auth/page-session";
@@ -36,6 +38,8 @@ export default async function AccountPage() {
     select: { id: true, firstName: true, lastName: true, branch: { select: { name: true } } },
   });
   const photos = await Promise.all(records.map((r) => photoOf("staff", r.id)));
+  // Where this person may sign report cards (task 0146).
+  const signing = photosAvailable() ? await signingRecords(session.userId) : [];
 
   return (
     <div className="space-y-8">
@@ -90,6 +94,14 @@ export default async function AccountPage() {
               </li>
             ))}
           </ul>
+        </Card>
+      )}
+
+      {signing.length > 0 && (
+        <Card>
+          <h2 className="text-lg font-semibold text-fg">My signature for report cards</h2>
+          <p className="mt-1 text-sm text-fg-muted">Optional. Only you can upload it.</p>
+          <MySignature records={signing} />
         </Card>
       )}
 
