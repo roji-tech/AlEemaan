@@ -18,6 +18,8 @@ test.afterAll(async () => {
 /// is certainly there. Chrome fires its event seconds after load; a test that fired it at once would be firing it at nothing.
 async function visit(page: Page, path: string) {
   await page.goto(path);
+  // The worker may already be registered by an earlier page of the same browser, so that alone does not say THIS page's scripts have run.
+  await page.waitForLoadState("networkidle");
   await expect
     .poll(() => page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length), {
       message: `the scripts of ${path} have run`,

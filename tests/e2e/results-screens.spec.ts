@@ -87,6 +87,16 @@ for (const theme of ["dark", "light"] as const) {
   }) => {
     if (theme === "light") await page.context().addCookies([{ name: "theme", value: "light", url: baseURL! }]);
     const { branch, w, teacher, armLabel } = await teacherWorld();
+    // the verification block is off unless the school turns it on (task 0121), and this test follows its link; set before publishing, which keeps the look of the day
+    await db.settingValue.create({
+      data: {
+        scope: "BRANCH",
+        branchId: branch.id,
+        key: "report_card_layout",
+        status: "APPROVED",
+        value: { layoutCode: "DEFAULT", options: { logo: true, signatureLine: true, nextTermDate: true, verifyLinks: true } },
+      },
+    });
     // the teacher's marks, entered and submitted directly through the database layer's own rules (the entry flow is the previous test's job)
     const author = teacher;
     await db.result.create({

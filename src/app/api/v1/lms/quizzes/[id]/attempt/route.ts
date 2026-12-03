@@ -4,7 +4,8 @@ import { withAuthGated } from "@/lib/auth/branch-gate";
 import { type AuthContext } from "@/lib/auth/with-auth";
 import { ok, fail } from "@/lib/api/envelope";
 import { submitQuizAttemptSchema } from "@/lib/lms/validation";
-import { attemptQuiz, LmsError } from "@/lib/lms/service";
+import { attemptQuiz, getQuizById, LmsError } from "@/lib/lms/service";
+import { handInsFor, setterOf } from "@/lib/lms/audience";
 import { resolveSubmitter } from "@/lib/lms/submitter";
 import { readJsonObject } from "@/lib/api/validate";
 
@@ -37,6 +38,9 @@ export const POST = withAuthGated(
       const who = await resolveSubmitter(auth.userId, branchId, body.studentId);
       if (!who.ok) return fail(who.message, who.status, who.status === 403 ? "FORBIDDEN" : "VALIDATION");
       const studentId = who.studentId;
+      const quiz = await getQuizById(branchId, quizId);
+      if ((await handInsFor(auth.userId, branchId, await setterOf(quiz), [{ studentId }])).rows.length === 0)
+        return fail("You can record work only for pupils of your classes, or for work you set.", 403, "FORBIDDEN");
 
       const attempt = await attemptQuiz(branchId, quizId, studentId, parsed.data.answers);
       return ok(attempt, {}, 201);

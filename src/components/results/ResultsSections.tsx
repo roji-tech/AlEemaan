@@ -8,6 +8,7 @@ import { CardsPanel } from "@/components/results/CardsPanel";
 import { TemplatesPanel } from "@/components/results/TemplatesPanel";
 import { SchoolTemplatesPanel } from "@/components/results/SchoolTemplatesPanel";
 import type { BranchChoice } from "@/components/academics/common";
+import { GradingInUse } from "@/components/results/GradingInUse";
 import { useBranchSelection } from "@/components/ui/useBranchSelection";
 
 // The Results page's sections behind one tab list (Slice P2d), the same ARIA tabs pattern as Academics: Left/Right/Home/End move between tabs, only the active
@@ -17,10 +18,17 @@ export function ResultsSections({
   branches,
   isAdmin,
   isSuperAdmin = false,
+  initialTab,
+  initialArmId,
+  initialSubjectId,
 }: {
   branches: BranchChoice[];
   isAdmin: boolean;
   isSuperAdmin?: boolean;
+  /// From a class page's link (task 0139).
+  initialTab?: string;
+  initialArmId?: string;
+  initialSubjectId?: string;
 }) {
   const adminBranches = branches.filter((b) => b.canEdit);
   const sections = [
@@ -33,9 +41,10 @@ export function ResultsSections({
     // The report cards the whole school shares (task 0120): a superadmin only.
     ...(isSuperAdmin ? [{ id: "school-templates", label: "School templates" }] : []),
   ];
-  const [active, setActive] = useState(sections[0].id);
+  const [active, setActive] = useState((sections.find((s) => s.id === initialTab) ?? sections[0]).id);
   const [selectedBranchId, setSelectedBranchId] = useBranchSelection(branches, { fallback: (adminBranches[0] ?? branches[0]).id });
   const refs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const [gradingVersion, setGradingVersion] = useState(0);
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     const at = sections.findIndex((s) => s.id === active);
@@ -86,17 +95,36 @@ export function ResultsSections({
         ))}
       </div>
       <div role="tabpanel" id={`rpanel-${active}`} aria-labelledby={`rtab-${active}`}>
-        {active === "enter" && <EntryPanel branches={branches} selectedBranchId={selectedBranchId} onSelectBranch={setSelectedBranchId} />}
+        {active === "enter" && (
+          <EntryPanel
+            branches={branches}
+            selectedBranchId={selectedBranchId}
+            onSelectBranch={setSelectedBranchId}
+            initialArmId={initialArmId}
+            initialSubjectId={initialSubjectId}
+            onSchemeChanged={() => setGradingVersion((v) => v + 1)}
+          />
+        )}
         {active === "review" && (
           <ReviewPanel branches={branches} selectedBranchId={selectedBranchId} onSelectBranch={setSelectedBranchId} />
         )}
         {active === "department" && (
           <DepartmentReviewPanel branches={branches} selectedBranchId={selectedBranchId} onSelectBranch={setSelectedBranchId} />
         )}
-        {active === "cards" && <CardsPanel branches={branches} selectedBranchId={selectedBranchId} onSelectBranch={setSelectedBranchId} />}
+        {active === "cards" && (
+          <CardsPanel
+            branches={branches}
+            selectedBranchId={selectedBranchId}
+            onSelectBranch={setSelectedBranchId}
+            initialArmId={initialArmId}
+          />
+        )}
         {active === "templates" && <TemplatesPanel branches={adminBranches} initialBranchId={selectedBranchId} />}
         {active === "school-templates" && isSuperAdmin && <SchoolTemplatesPanel />}
       </div>
+      {(active === "enter" || active === "review") && (
+        <GradingInUse branchId={selectedBranchId} showBranch={branches.length > 1} version={gradingVersion} />
+      )}
     </div>
   );
 }

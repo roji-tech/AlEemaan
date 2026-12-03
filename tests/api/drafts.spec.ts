@@ -421,6 +421,11 @@ test.describe("draft pupils", () => {
     const elsewhere = await asRole(Role.ADMIN, [other.id]);
     const draft = await pupil("Dee", { draft: true });
 
+    // A teacher with no class of their own reads none until the branch lets staff see every pupil (task 0139).
+    expect((await api(`/api/v1/students?branchId=${home.id}`, { cookie: teacher.cookie })).json.data.students).toEqual([]);
+    await db.settingValue.create({
+      data: { scope: "BRANCH", branchId: home.id, key: "staff.viewAllPupils", value: true, status: "APPROVED" },
+    });
     const seen = await api(`/api/v1/students?branchId=${home.id}`, { cookie: teacher.cookie });
     expect(seen.status).toBe(200);
     expect(seen.json.data.students[0]).toMatchObject({ isDraft: true });

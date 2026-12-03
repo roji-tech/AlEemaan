@@ -2,9 +2,11 @@ import { classLabel } from "@/lib/academics/class-label";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { adminScope, branchIdsFor } from "@/lib/auth/branch-access";
+import { pupilRestriction } from "@/lib/students/visibility";
 
 // Records in the top-bar search (task 0113, task 0107 D8): pupils, staff, classes, subjects, invoices and (for a superadmin) people with an account, found by name, admission number, code,
 // e-mail or invoice number. The security rules, each enforced HERE (the screen only draws what comes back):
+//   - pupils: only those the viewer may read (task 0139, `pupilRestriction`);
 //   - only from the branches the viewer may read: their staff branches (`branchIdsFor`: every branch for a superadmin); invoices only from the branches they administer (as the invoice list);
 //     people with an account only for a superadmin (an administrator's view of members is narrower and stays on the Users page);
 //   - no more than PER_KIND of each kind, current records only (an archived record is found from its own list's Archived filter);
@@ -43,13 +45,17 @@ export async function searchRecords(userId: string, q: string): Promise<RecordHi
   const inBranches = visible === "all" ? {} : { branchId: { in: visible } };
   const administered = scope.superAdmin ? {} : { branchId: { in: [...scope.branchIds] } };
   const mayInvoices = scope.superAdmin || scope.branchIds.length > 0;
+  const restriction = await pupilRestriction(userId); // task 0139: the pupils of their own classes, unless the branch lets staff see all
 
   const [pupils, staff, classes, subjects, invoices, users] = await Promise.all([
     prisma.studentRecord.findMany({
       where: {
         ...inBranches,
         archivedAt: null,
-        AND: everyWord(words, (w) => [{ firstName: like(w) }, { lastName: like(w) }, { middleName: like(w) }, { admissionNo: like(w) }]),
+        AND: [
+          ...everyWord(words, (w) => [{ firstName: like(w) }, { lastName: like(w) }, { middleName: like(w) }, { admissionNo: like(w) }]),
+          ...(restriction ? [restriction] : []),
+        ],
       },
       orderBy: [{ lastName: "asc" }, { firstName: "asc" }, { id: "asc" }],
       take: PER_KIND,

@@ -93,6 +93,25 @@ const asRole = async (role: Role, branchId: string = branch.id, superAdmin = fal
   return { user, cookie: cookieHeader(token!) };
 };
 
+/// Gives `userId` the register of one arm (task 0019's explicit grant), making the staff record, class and arm if need be. The register gives and takes only such arms' pupils (task 0139).
+async function keepRegister(userId: string, branchId: string, arm: string) {
+  const group =
+    (await db.classGroup.findFirst({ where: { branchId, name: "Primary 1" } })) ??
+    (await db.classGroup.create({ data: { branchId, name: "Primary 1" } }));
+  const classArm =
+    (await db.classArm.findFirst({ where: { branchId, classGroupId: group.id, name: arm } })) ??
+    (await db.classArm.create({ data: { branchId, classGroupId: group.id, name: arm } }));
+  const staff =
+    (await db.staffRecord.findFirst({ where: { branchId, userId } })) ??
+    (await db.staffRecord.create({ data: { branchId, userId, category: "TEACHING", firstName: "Register", lastName: "Keeper" } }));
+  await db.attendanceGrant.create({ data: { branchId, staffRecordId: staff.id, classArmId: classArm.id } });
+}
+const asKeeper = async () => {
+  const who = await asRole(Role.TEACHING_STAFF);
+  await keepRegister(who.user.id, branch.id, "Gold");
+  return who;
+};
+
 test.describe("AlEemaan Attendance API", () => {
   test("GET /api/v1/attendance requires authentication", async () => {
     const res = await api(`${ATTENDANCE_ROUTE}?branchId=${branch.id}&className=Primary 1`);
@@ -100,7 +119,7 @@ test.describe("AlEemaan Attendance API", () => {
   });
 
   test("GET /api/v1/attendance returns roll-call roster with enrolled students", async () => {
-    const { cookie } = await asRole(Role.TEACHING_STAFF);
+    const { cookie } = await asKeeper();
 
     const res = await api(`${ATTENDANCE_ROUTE}?branchId=${branch.id}&className=Primary 1&arm=Gold&date=${RECENT}`, { cookie });
 
@@ -114,6 +133,20 @@ test.describe("AlEemaan Attendance API", () => {
     expect(data.students[0].status).toBeNull();
     expect(data.summary.total).toBe(2);
     expect(data.canEdit).toBe(true);
+  });
+
+  test("a teacher who keeps no register of the class is refused its roll call, its marking and a pupil's history", async () => {
+    const { cookie } = await asRole(Role.TEACHING_STAFF);
+    expect((await api(`${ATTENDANCE_ROUTE}?branchId=${branch.id}&className=Primary 1&arm=Gold&date=${RECENT}`, { cookie })).status).toBe(
+      403,
+    );
+    const post = await api(ATTENDANCE_ROUTE, {
+      method: "POST",
+      cookie,
+      body: { branchId: branch.id, date: RECENT, records: [{ studentId: student1.id, status: "ABSENT" }] },
+    });
+    expect(post.status).toBe(403);
+    expect((await api(`/api/v1/students/${student1.id}/attendance`, { cookie })).status).toBe(404);
   });
 
   test("POST /api/v1/attendance refuses future dates", async () => {
@@ -134,7 +167,7 @@ test.describe("AlEemaan Attendance API", () => {
   });
 
   test("POST /api/v1/attendance bulk-marks and updates attendance idempotently", async () => {
-    const { cookie } = await asRole(Role.TEACHING_STAFF);
+    const { cookie } = await asKeeper();
 
     // Initial mark: student1 PRESENT, student2 LATE
     const res1 = await api(ATTENDANCE_ROUTE, {
@@ -219,7 +252,11 @@ test.describe("AlEemaan Attendance API", () => {
   });
 
   test("GET /api/v1/students/[id]/attendance returns student history", async () => {
-    const { cookie } = await asRole(Role.TEACHING_STAFF);
+    // the pupil's record names the class and arm without linking them (an older record): the register's keeper still reads it, a colleague without the register does not
+    expect((await db.studentEnrollment.findFirstOrThrow({ where: { studentId: student1.id } })).classArmId).toBeNull();
+    const colleague = await asRole(Role.TEACHING_STAFF);
+    expect((await api(`/api/v1/students/${student1.id}/attendance`, { cookie: colleague.cookie })).status).toBe(404);
+    const { cookie } = await asKeeper();
 
     const res = await api(`/api/v1/students/${student1.id}/attendance`, { cookie });
     expect(res.status).toBe(200);
@@ -407,6 +444,8 @@ test.describe("AlEemaan Attendance API — branch scoping", () => {
     await db.membership.create({ data: { userId: user.id, branchId: branch.id, role: Role.TEACHING_STAFF } });
     await db.membership.create({ data: { userId: user.id, branchId: other.id, role: Role.NON_TEACHING_STAFF } });
     const cookie = cookieHeader((await loginAs(user)).token!);
+    await keepRegister(user.id, branch.id, "Gold");
+    await keepRegister(user.id, other.id, "Blue");
 
     // may mark where they teach ...
     expect((await mark(cookie, branch.id, [{ studentId: student1.id, status: "PRESENT" }])).status).toBe(200);

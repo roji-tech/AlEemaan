@@ -1,13 +1,13 @@
 # 0138: Arabic names beside the English ones
 
 - **Period / Focus:** 2026-12-02 (Arabic text for names)
-- **Status:** In Progress
+- **Status:** Completed (in production)
 - **Priority:** High
 - **Assignee:** Agent
-- **Target Branch / PR:** `claude/arabic-text`
+- **Target Branch / PR:** `claude/arabic-text` · #381 and #382 into `dev`, #383 `master`, #384 `prod`
 - **Started:** 2026-12-02 UTC
-- **Ended:** —
-- **Duration:** —
+- **Ended:** 2026-12-02 UTC
+- **Duration:** within the day
 
 > **How to tick:** change `[ ]` to `[x]`. The table shows the characters, not a clickable box.
 
@@ -51,8 +51,8 @@ The school can store an optional Arabic name beside the English one for subjects
 
 - [x] Typecheck, lint, format
 - [x] Production build
-- [ ] Unit, API and browser tests for the new behaviour
-- [ ] Full existing suite on the touched areas
+- [x] Unit, API and browser tests for the new behaviour
+- [x] Full existing suite on the touched areas
 
 ## 5. Notes, Findings & Deviations
 
@@ -60,7 +60,10 @@ The school can store an optional Arabic name beside the English one for subjects
 - **Not tested:** no print on real paper; the Arabic wording has not been proofread by an Arabic reader.
 - **Found on the way (not caused by this task):** `tests/api/progress-records.spec.ts` counted an entry dated two days back in "this month", so it failed on the 1st and 2nd of any month. Fixed in the test.
 - **Release:** the migration only adds empty columns. The app reads them, so "Migrate production" is run straight after the merge into `prod`.
-- **Verification at release:** the first full unit and API run was 3603 passed, 16 failed: 14 were tests that pin the export columns or the report card's class details (updated), 1 the month-boundary defect above, 1 a two-step sign-in test that appears to depend on the 30-second code window. The maintainer asked for the release on 2026-12-02 BEFORE the rerun and the browser tests had finished ("do this now, rectify later if error"), so those two boxes are left unticked until the results are in.
+- **Verification at release:** the first full unit and API run was 3603 passed, 16 failed: 14 were tests that pin the export columns or the report card's class details (updated), 1 the month-boundary defect above, 1 a two-step sign-in test that appears to depend on the 30-second code window. The maintainer asked for the release on 2026-12-02 BEFORE the rerun and the browser tests had finished ("do this now, rectify later if error").
+- **Release fault:** #381 went into `dev` with two unit tests failing: invisible direction characters written literally (the source-hygiene check scans only tracked files, so the local run missed the new ones), and one export expectation without the new column. Fixed in #382 before `master`.
+- **After the release:** the rerun and the browser tests (desktop and phone: arabic-text, arabic-report-sheet, staff-bulk, staff-sign-in-transfer, academics-structure, students-screen, subject-catalog, academic-sessions) ended 294 passed, 1 skipped, 1 failed, that one being the export expectation as it stood before #382. The two-step sign-in test passed. The rest of the browser suite was not run.
+- **Production:** migration applied by run 46881305820 ("Database schema is up to date!"); Vercel deployment and the checks on `prod` (dc577fc) succeeded.
 
 ## 6. Output & Deliverables
 

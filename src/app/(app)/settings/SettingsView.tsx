@@ -20,6 +20,7 @@ import { ResultsApprovalPanel } from "@/components/settings/ResultsApprovalPanel
 import { LoginSwitchPanel } from "@/components/settings/LoginSwitchPanel";
 import { BranchProfileEditor } from "@/components/settings/BranchProfilePanel";
 import { FamilySecretsPanel } from "@/components/settings/FamilySecretsPanel";
+import { StaffPermissionsPanel } from "@/components/settings/StaffPermissionsPanel";
 import type { BranchLoginRow } from "@/lib/auth/login-switch-rules";
 
 type SchoolSettingsState = {
@@ -65,6 +66,7 @@ const SETTINGS_TABS: readonly { id: (typeof SETTINGS_TAB_IDS)[number]; label: st
   { id: "profile", label: "School Profile" },
   { id: "academics", label: "Academic Sessions & Terms" },
   { id: "portal", label: "Portal access" },
+  { id: "staff", label: "Staff access" },
   { id: "approval", label: "Results approval" },
   { id: "programs", label: "Programs" },
   { id: "discipline", label: "Discipline" },
@@ -193,6 +195,9 @@ export function SettingsView({ initialSettings, branches, initialSessions, hasMf
             <FamilySecretsPanel />
           </div>
         )}
+
+        {/* What staff and class teachers may do, per branch (task 0139) */}
+        {activeTab === "staff" && <StaffPermissionsPanel branches={branches} />}
 
         {/* Tab 4: who approves results, and where (task 0039) */}
         {activeTab === "approval" && <ResultsApprovalPanel branches={branches} hasMfa={hasMfa} />}

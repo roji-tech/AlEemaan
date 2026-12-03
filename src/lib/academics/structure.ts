@@ -393,6 +393,16 @@ export async function updateArm(actorUserId: string, id: string, patch: z.infer<
   if (!before) return null;
   if (before.isDefault && patch.name !== undefined && patch.name !== before.name)
     throw new ConflictError("This is the class's own group, not an arm you named, so it cannot be renamed. Add an arm instead.");
+  // Archiving takes an arm out of use (task 0139 gave it a button): not while pupils sit in it this session, who would be left in a class nobody can pick.
+  if (patch.archived === true && !before.archivedAt) {
+    const placed = await prisma.studentEnrollment.count({
+      where: { classArmId: id, status: "ACTIVE", session: { status: "ACTIVE", archivedAt: null }, student: { archivedAt: null } },
+    });
+    if (placed > 0)
+      throw new ConflictError(
+        `${placed} ${placed === 1 ? "pupil is" : "pupils are"} in this arm this session. Move ${placed === 1 ? "them" : "them all"} first, then archive it.`,
+      );
+  }
   try {
     const updated = await prisma.classArm.update({
       where: { id },
@@ -582,6 +592,43 @@ export async function setOfferings(actorUserId: string, classGroupId: string, su
     { subjectIds: before.map((o) => o.subjectId) },
   );
   return wanted;
+}
+
+/// ADDS subjects to the ones a class studies (task 0139, what a class teacher may do): nothing is removed or reordered, and the new ones go to the end of the report card's order.
+/// A subject the class already studies is left as it is. Only live subjects of the class's own branch; anything else refuses the whole request.
+export async function addOfferings(actorUserId: string, classGroupId: string, subjectIds: string[]): Promise<string[] | null> {
+  const group = await prisma.classGroup.findFirst({ where: { id: classGroupId, archivedAt: null } });
+  if (!group) return null;
+  const wanted = [...new Set(subjectIds)];
+  const found = await prisma.subject.findMany({
+    where: { id: { in: wanted }, branchId: group.branchId, archivedAt: null },
+    select: { id: true },
+  });
+  if (found.length !== wanted.length) throw new ConflictError("Some of those subjects do not exist in this branch (or are archived).");
+  const added = await prisma.$transaction(async (tx) => {
+    const before = await tx.subjectOffering.findMany({ where: { classGroupId }, select: { subjectId: true, sortOrder: true } });
+    const have = new Set(before.map((o) => o.subjectId));
+    const fresh = wanted.filter((id) => !have.has(id));
+    if (fresh.length === 0) return fresh;
+    // A class never ordered by hand has no places: the report card prints it in the order added, and new rows keep that.
+    const ordered = before.some((o) => o.sortOrder !== null);
+    const last = Math.max(-1, ...before.map((o) => o.sortOrder ?? -1));
+    await tx.subjectOffering.createMany({
+      data: fresh.map((subjectId, i) => ({ branchId: group.branchId, classGroupId, subjectId, sortOrder: ordered ? last + 1 + i : null })),
+      skipDuplicates: true,
+    });
+    await tx.auditLog.create({
+      data: {
+        actorUserId,
+        action: "SUBJECT_OFFERINGS_ADDED",
+        targetType: "ClassGroup",
+        targetId: classGroupId,
+        afterValue: { subjectIds: fresh },
+      },
+    });
+    return fresh;
+  });
+  return added;
 }
 
 // ---- linking the legacy strings to a real arm ----

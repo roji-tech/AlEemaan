@@ -3,7 +3,7 @@ import type { Locator, Page } from "@playwright/test";
 import { Gender } from "@prisma/client";
 import { test, expect } from "../support/fixtures";
 import { Role, createUser, db, resetDatabase, seedInstance } from "../support/db";
-import { signInThroughUi } from "./helpers";
+import { refusalToast, signInThroughUi } from "./helpers";
 
 // The question bank's reports in a real browser (Task 0041, slice F6a): a teacher reports a problem on a question, a reviewer reads the reports and answers them (and, for a fixed
 // question, corrects the assessments that copied it). The APIs are tested in tests/api/question-reports.spec.ts and question-report-regrade.spec.ts; this is the screen: what is
@@ -325,9 +325,7 @@ test.describe("a reviewer reads and answers the reports", () => {
       },
     });
     await ask.getByRole("button", { name: "Answer report" }).click();
-    await expect(
-      page.getByRole("main").getByRole("alert").filter({ hasText: "This report has already been resolved or dismissed." }),
-    ).toBeVisible();
+    await expect(refusalToast(page, "This report has already been resolved or dismissed.")).toBeVisible();
     await expect(ask).toBeHidden();
     await expect(page.getByText("No report is waiting for you.")).toBeVisible();
     expect(await db.questionReport.findUniqueOrThrow({ where: { id: report.id } })).toMatchObject({

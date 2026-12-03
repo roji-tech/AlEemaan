@@ -1,5 +1,6 @@
 "use client";
 
+import { useSearchQuery } from "@/components/ui/useSearchQuery";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNotice } from "@/components/ui/Toaster";
 import { useTabParam } from "@/components/ui/useTabParam";
@@ -74,8 +75,10 @@ export function UsersPanel({
   /// What this person may do about a member's standing in each branch (display only: the API decides).
   standingCan?: Record<string, StandingCan>;
 }) {
-  const [searchText, setSearchText] = useState(initialQuery);
-  const [q, setQ] = useState(initialQuery);
+  const [tab, setTab] = useTabParam(USERS_TAB_IDS, "people");
+  // The Staff and Guardians tabs have search boxes of their own inside this panel: only the box on screen owns `?q=` (task 0139).
+  const [searchText, setSearchText] = useSearchQuery(initialQuery, tab === "people");
+  const [q, setQ] = useState(searchText.trim());
   const [role, setRole] = useState("");
   const [status, setStatus] = useState("active");
   const [access, setAccess] = useState(""); // "" = anyone, "formResults" = only the people who may read form results
@@ -83,7 +86,6 @@ export function UsersPanel({
   const [page, setPage] = useState(1);
   // List or grid, and how many to a page: remembered for this list (task 0089). The size is the request's `limit` (the API's cap is 50; every size the kit offers is 50 or less).
   const layout = useCollectionView("users-people", { defaultView: "list", page, onPage: setPage });
-  const [tab, setTab] = useTabParam(USERS_TAB_IDS, "people");
 
   const [members, setMembers] = useState<Member[] | null>(null);
   const [meta, setMeta] = useState<PageMeta | null>(null);

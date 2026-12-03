@@ -4,7 +4,7 @@ import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { test, expect } from "../support/fixtures";
 import { Role, createUser, db, seedInstance } from "../support/db";
-import { signInThroughUi } from "./helpers";
+import { refusalToast, signInThroughUi } from "./helpers";
 
 // The question bank's two screens in a real browser (Task 0032 slice 1): choosing reviewers and the switches a superadmin sets and a branch may only narrow. Each flow is
 // driven by clicking and typing, as a person would. Axe (WCAG 2.2 A/AA) and a horizontal-overflow check run on every state in BOTH themes, on desktop and on a phone.
@@ -93,7 +93,8 @@ test.describe("who sees the page", () => {
     // a teacher writes and browses; choosing reviewers and the switches stay with administrators, and the queue with reviewers
     await expect(teacherPage.getByRole("tab", { name: "Browse" })).toBeVisible();
     await expect(teacherPage.getByRole("tab", { name: "My questions" })).toBeVisible();
-    for (const hidden of ["Reviewers", "Settings", "Review queue"]) await expect(teacherPage.getByRole("tab", { name: hidden })).toHaveCount(0);
+    for (const hidden of ["Reviewers", "Settings", "Review queue"])
+      await expect(teacherPage.getByRole("tab", { name: hidden })).toHaveCount(0);
     await expect(teacherPage.getByRole("main").getByRole("alert")).toHaveCount(0);
 
     // a pupil has no business here
@@ -198,7 +199,7 @@ test.describe("reviewers", () => {
     await page.getByLabel("One subject").check();
     await page.getByLabel("Subject", { exact: true }).fill("mathematics");
     await page.getByRole("button", { name: "Add reviewer" }).click();
-    await expect(page.getByRole("main").getByRole("alert").filter({ hasText: "already a reviewer" })).toBeVisible();
+    await expect(refusalToast(page, "already a reviewer")).toBeVisible();
     await expect(page.getByRole("listitem").filter({ hasText: teacher.name })).toHaveCount(1);
 
     // remove: cancel keeps them, confirm removes them
@@ -314,12 +315,7 @@ test.describe("settings", () => {
     // a number the others cannot agree with: refused, in words, nothing saved
     await page.getByLabel("Largest practice set (questions)").fill("30");
     await page.getByRole("button", { name: "Save settings" }).click();
-    await expect(
-      page
-        .getByRole("main")
-        .getByRole("alert")
-        .filter({ hasText: /preset/i }),
-    ).toBeVisible();
+    await expect(refusalToast(page, /preset/i)).toBeVisible();
     await page.reload();
     await page.getByRole("tab", { name: "Settings" }).click();
     await expect(page.getByLabel("Largest practice set (questions)")).toHaveValue("100");
@@ -378,7 +374,7 @@ test.describe("settings", () => {
     // loosening: refused, and the reason is shown by the switch
     await staff.check();
     await page.getByRole("button", { name: "Save settings" }).click();
-    await expect(page.getByRole("main").getByRole("alert").filter({ hasText: "can only narrow" })).toBeVisible();
+    await expect(refusalToast(page, "can only narrow")).toBeVisible();
     await expect(page.getByText(/can only make this stricter than the school/)).toBeVisible();
     expect(await db.settingValue.count({ where: { branchId: home.id } })).toBe(0);
     await staff.uncheck();

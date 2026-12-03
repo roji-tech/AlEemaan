@@ -19,7 +19,7 @@ test("a tab the page has is opened; anything else opens the fallback", () => {
 
 test("choosing a tab keeps the other parameters, sets tab, and drops the one-shot ones of an Overview link", () => {
   expect(withTab("", "sessions")).toBe("tab=sessions");
-  expect(withTab("branch=b1&q=ada", "subjects")).toBe("branch=b1&q=ada&tab=subjects");
+  expect(withTab("branch=b1&q=ada", "subjects"), "a search belongs to the tab it was typed in (task 0139)").toBe("branch=b1&tab=subjects");
   expect(withTab("tab=classes&branch=b1", "sessions")).toBe("tab=sessions&branch=b1");
   expect(withTab("section=sessions&branch=b1&new=1", "classes"), "the older name and the 'open the form' flag are gone").toBe(
     "branch=b1&tab=classes",

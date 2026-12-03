@@ -1,11 +1,13 @@
 import { armLabel, isHiddenArm } from "@/lib/academics/class-label";
 import { prisma } from "@/lib/db";
-import { SessionStatus } from "@prisma/client";
+import { SessionStatus, type Prisma } from "@prisma/client";
 import { isFutureDate, canEditAttendance, calculateAttendanceSummary, AttendanceStatus, type AttendanceCountSummary } from "./rules";
 import { resolveBranchRole } from "@/lib/auth/branch-access";
 import { dayOf, studentStandingNow } from "@/lib/standing/rules";
 import type { BulkMarkAttendanceInput, AttendanceFailure } from "./http";
 import { LIVE_PUPIL } from "@/lib/drafts/live";
+import { attendancePlaces } from "@/lib/attendance/access";
+import { CURRENT_PLACE, mayViewPupil } from "@/lib/students/visibility";
 
 export type ServiceResult<T> = { ok: true; data: T } | { ok: false; failure: AttendanceFailure };
 
@@ -44,12 +46,15 @@ export async function getBranchRollCall({
   arm,
   dateStr,
   actorRole,
+  places = null,
 }: {
   branchId: string;
   className: string;
   arm?: string | null;
   dateStr: string;
   actorRole: string;
+  /// Not an administrator: the enrolments they may take the register of (`attendancePlaces`). A class asked for with pupils but none of theirs is refused.
+  places?: Prisma.StudentEnrollmentWhereInput | null;
 }): Promise<ServiceResult<RollCallResult>> {
   // 1. Verify branch exists
   const branch = await prisma.branch.findUnique({
@@ -72,16 +77,17 @@ export async function getBranchRollCall({
   }
 
   // 3. Fetch active enrollments in this class for the active session
+  const asked: Prisma.StudentEnrollmentWhereInput = {
+    branchId,
+    sessionId: activeSession.id,
+    className,
+    // The hidden default arm of a class without arms (task 0133) is the whole class: no arm filter.
+    ...(arm && !isHiddenArm(arm) ? { arm } : {}),
+    status: "ACTIVE",
+    student: LIVE_PUPIL,
+  };
   const enrollments = await prisma.studentEnrollment.findMany({
-    where: {
-      branchId,
-      sessionId: activeSession.id,
-      className,
-      // The hidden default arm of a class without arms (task 0133) is the whole class: no arm filter.
-      ...(arm && !isHiddenArm(arm) ? { arm } : {}),
-      status: "ACTIVE",
-      student: LIVE_PUPIL,
-    },
+    where: places ? { AND: [asked, places] } : asked,
     include: {
       student: {
         select: {
@@ -97,6 +103,10 @@ export async function getBranchRollCall({
     },
     orderBy: [{ student: { lastName: "asc" } }, { student: { firstName: "asc" } }, { student: { admissionNo: "asc" } }],
   });
+
+  if (places && enrollments.length === 0 && (await prisma.studentEnrollment.count({ where: asked })) > 0) {
+    return { ok: false, failure: "UNAUTHORIZED" };
+  }
 
   const studentIds = enrollments.map((e) => e.student.id);
   const targetDate = new Date(`${dateStr}T00:00:00Z`);
@@ -163,11 +173,14 @@ export async function markBranchAttendance({
   actorUserId,
   actorRole,
   input,
+  places = null,
 }: {
   branchId: string;
   actorUserId: string;
   actorRole: string;
   input: BulkMarkAttendanceInput;
+  /// As in `getBranchRollCall`: every pupil marked must be inside it.
+  places?: Prisma.StudentEnrollmentWhereInput | null;
 }): Promise<ServiceResult<{ count: number; date: string; summary: AttendanceCountSummary }>> {
   const { date: dateStr, records, source } = input;
 
@@ -210,6 +223,12 @@ export async function markBranchAttendance({
   });
   if (enrolled.length !== ids.length) {
     return { ok: false, failure: "INVALID_STUDENTS" };
+  }
+  if (places) {
+    const theirs = await prisma.studentEnrollment.count({
+      where: { AND: [{ branchId, sessionId: activeSession.id, status: "ACTIVE", studentId: { in: ids } }, places] },
+    });
+    if (theirs !== ids.length) return { ok: false, failure: "UNAUTHORIZED" };
   }
 
   // 4. Upsert records inside one transaction; an existing record must already belong to this branch (A3), else everything rolls back.
@@ -320,6 +339,15 @@ export async function getStudentAttendanceHistory(
   // Unknown student and a student of a branch the caller has nothing to do with look the same (A4).
   if (!student || !(await resolveBranchRole(userId, student.branchId))) {
     return { ok: false, failure: "NOT_FOUND" };
+  }
+  // So does a pupil the caller may not read (task 0139), unless they keep the register of the pupil's class (as its class teacher or by an attendance grant).
+  if (!(await mayViewPupil(userId, student.id))) {
+    const kept = await prisma.studentEnrollment.count({
+      where: {
+        AND: [{ studentId: student.id, branchId: student.branchId, ...CURRENT_PLACE }, await attendancePlaces(student.branchId, userId)],
+      },
+    });
+    if (kept === 0) return { ok: false, failure: "NOT_FOUND" };
   }
 
   const records = await prisma.attendanceRecord.findMany({

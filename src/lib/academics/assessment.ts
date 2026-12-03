@@ -369,7 +369,10 @@ export async function makeSchemeDefault(actorUserId: string, id: string) {
       if (!target) return null;
       if (target.archivedAt) throw new ConflictError("That scheme is archived. Restore it first.");
       if (target.classGroupId) throw new ConflictError("That scheme was made for one class, so it cannot be the branch default.");
-      if (await tx.assessmentSchemeScope.count({ where: { schemeId: id } }))
+      if (
+        (await tx.assessmentSchemeScope.count({ where: { schemeId: id } })) ||
+        (await tx.assessmentSchemeDraft.count({ where: { approvedSchemeId: id } }))
+      )
         throw new ConflictError(
           'That is a school-wide or a teacher\'s own scheme. To use the school-wide scheme in this branch, use "Use the school-wide scheme".',
         );

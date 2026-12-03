@@ -8,7 +8,7 @@ import { signInThroughUi } from "./helpers";
 import { brand } from "@/lib/brand";
 
 // The landing page (task 0048) in a real browser, on the desktop and on a phone: what a signed-out visitor sees at `/`, how it reads for a screen reader and a keyboard, that its two links work, that it needs
-// no script, that a signed-in person never sees it. Axe (WCAG 2.2 A/AA) and horizontal overflow in BOTH themes, also at 320 px wide.
+// no script, that a signed-in person can read it too. Axe (WCAG 2.2 A/AA) and horizontal overflow in BOTH themes, also at 320 px wide.
 
 const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 async function checkBothThemes(page: Page, what: string) {
@@ -90,7 +90,7 @@ test.describe("what a signed-out visitor sees", () => {
     for (const c of landing.covers) await expect(section(landing.coversHeading)).toContainText(c.text);
     for (const p of landing.people) await expect(section(landing.peopleHeading)).toContainText(p.text);
     // the hero, the branches, the people, the programs, what the school stands for and the closing band: six, and no contact section while the profile has no contact detail
-    await expect(page.getByRole("region")).toHaveCount(6);
+    await expect(page.getByRole("main").getByRole("region")).toHaveCount(6);
   });
 
   test("the page is about the school: its town and its four branches are on it, and none of the software features task 0048 listed is", async ({
@@ -128,6 +128,8 @@ test.describe("what a signed-out visitor sees", () => {
   test("the way in and the brand's own extra link each lead to a page that works", async ({ page }) => {
     await page.goto("/product");
     await page.getByRole("main").getByRole("link", { name: "Sign in", exact: true }).first().click();
+    await expect(page).toHaveURL(/\/select-role$/);
+    await page.getByRole("link", { name: /^Staff sign-in/ }).click();
     await expect(page).toHaveURL(/\/login$/);
     await expect(page.getByRole("heading", { name: "Sign in to your dashboard" })).toBeVisible();
 
@@ -137,11 +139,13 @@ test.describe("what a signed-out visitor sees", () => {
     await expect(page.getByRole("heading", { level: 1, name: "AlEemaan Portal" })).toBeVisible(); // drawn once the page has asked whether a portal session exists
   });
 
-  test("the sign-in link is in the header, the hero, the closing band and the footer, and always goes to /login", async ({ page }) => {
+  test("the sign-in link is in the header, the hero, the closing band and the footer, and always goes to /select-role", async ({
+    page,
+  }) => {
     await page.goto("/product");
     const links = page.getByRole("link", { name: "Sign in", exact: true });
     await expect(links).toHaveCount(4);
-    for (let i = 0; i < 4; i += 1) await expect(links.nth(i)).toHaveAttribute("href", "/login");
+    for (let i = 0; i < 4; i += 1) await expect(links.nth(i)).toHaveAttribute("href", "/select-role");
     await expect(page.getByRole("link", { name: extra.label })).toHaveCount(2);
   });
 
@@ -321,18 +325,17 @@ test.describe("without a script", () => {
     await expect(page.getByRole("heading", { level: 1, name: landing.headline })).toBeVisible();
     await expect(page.getByRole("region", { name: landing.coversHeading }).getByRole("listitem")).toHaveCount(landing.covers.length);
     await page.getByRole("main").getByRole("link", { name: "Sign in", exact: true }).first().click();
-    await expect(page).toHaveURL(/\/login$/);
+    await expect(page).toHaveURL(/\/select-role$/);
   });
 });
 
-test.describe("who does not see it", () => {
-  test("a signed-in person who opens / is taken to their dashboard, and never sees the landing page", async ({ page }) => {
+test.describe("signed in, and the pages that still need it", () => {
+  test("a signed-in person who opens it reads the page like anyone else (the website is for everyone)", async ({ page }) => {
     const teacher = await createUser({ role: Role.TEACHING_STAFF, name: "Landing Teacher" });
     await signInThroughUi(page, teacher);
     await page.goto("/product");
-    await expect(page).toHaveURL(/\/dashboard$/);
-    await expect(page.getByRole("heading", { level: 1, name: landing.headline })).toHaveCount(0);
-    await expect(page.getByRole("region", { name: landing.coversHeading })).toHaveCount(0);
+    await expect(page).toHaveURL(/\/product$/);
+    await expect(page.getByRole("heading", { level: 1, name: landing.headline })).toBeVisible();
   });
 
   test("/dashboard is still sign-in only: a signed-out visitor is sent to /login, not to the landing page", async ({ page }) => {

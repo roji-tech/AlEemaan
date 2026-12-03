@@ -1,3 +1,4 @@
+import { audit } from "@/lib/academics/structure";
 import { NextRequest } from "next/server";
 import { Role, QuizStatus } from "@prisma/client";
 import { withAuthGated } from "@/lib/auth/branch-gate";
@@ -26,10 +27,7 @@ export const GET = withAuthGated(
       const subjectId = searchParams.get("subjectId") ?? undefined;
       const status = searchParams.get("status") as QuizStatus | undefined;
 
-      const [staff, superAdmin] = await Promise.all([
-        isBranchStaff(auth.userId, branchId),
-        isSuperAdmin(auth.userId),
-      ]);
+      const [staff, superAdmin] = await Promise.all([isBranchStaff(auth.userId, branchId), isSuperAdmin(auth.userId)]);
       const quizzes = await listQuizzes(
         branchId,
         {
@@ -68,6 +66,7 @@ export const POST = withAuthGated(
         ...parsed.data,
         createdById: auth.userId,
       });
+      await audit(auth.userId, "QUIZ_CREATED", "Quiz", quiz.id, { branchId: quiz.branchId });
 
       return ok(quiz, {}, 201);
     } catch (error) {

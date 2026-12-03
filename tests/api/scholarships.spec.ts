@@ -3,6 +3,7 @@ import { test, expect } from "@playwright/test";
 import { Gender } from "@prisma/client";
 import { Role, createUser, db, resetDatabase, seedInstance } from "../support/db";
 import { api, cookieHeader, loginAs } from "../support/http";
+import { letStaffSeeEveryPupil } from "../support/results-world";
 
 // Task 0113 S1 over real HTTP: scholarship types per branch, scholarships a pupil holds (several, never over 100% together), who may see and change them (an administrator of the pupil's branch
 // only; never a teacher or the family portal), what a new invoice takes off, "Apply to open invoices" (once per scholarship per invoice), "Paid by scholarship", and that scholarships are never
@@ -239,8 +240,10 @@ test.describe("who is shown scholarships", () => {
     const rows = dto(asAdmin).students as { firstName: string; scholarships?: { typeName: string; percent: number }[] }[];
     expect(rows.find((r) => r.firstName === "Holder")!.scholarships).toEqual([{ typeName: "Merit", percent: 50 }]);
     expect(rows.find((r) => r.firstName === "Without")!.scholarships).toEqual([]);
+    await letStaffSeeEveryPupil(home.id); // else the teacher's list is empty and says nothing about what it would carry (task 0139)
     const asTeacher = await list(teacher.cookie);
     expect(asTeacher.status).toBe(200);
+    expect(asTeacher.text).toContain("Holder");
     expect(asTeacher.text).not.toContain("scholarship");
     expect(asTeacher.text).not.toContain("Merit");
     expect((await list(teacher.cookie, "&scholarship=ANY")).status).toBe(403);

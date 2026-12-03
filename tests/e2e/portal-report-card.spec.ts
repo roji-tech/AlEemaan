@@ -30,7 +30,8 @@ test.describe("the portal's report card", () => {
     const card = page.getByRole("article", { name: `Report card for ${w.student.firstName} ${w.student.lastName}` });
     await expect(card.getByRole("heading", { level: 2, name: SCHOOL.name })).toBeVisible();
     await expect(card).toContainText(SCHOOL.motto);
-    await expect(card).toContainText(`${w.group.name} A`);
+    await expect(card).toContainText(w.group.name);
+    await expect(card).not.toContainText(`${w.group.name} A`); // the arm is off unless the card's template asks for it (task 0121)
     await expect(card).toContainText(w.subject.name);
     await expect(card.getByText("Position")).toBeVisible();
     await expect(card).toContainText("A 70–100 Excellent");
@@ -57,8 +58,9 @@ test.describe("the portal's report card", () => {
     await page.getByRole("button", { name: "Download Card" }).click();
     const file = await (await download).path();
     const html = fs.readFileSync(file, "utf8");
-    for (const text of [SCHOOL.name, SCHOOL.principal, `${w.group.name} A`, "Excellent", REMARKS.teacher, REMARKS.principal])
+    for (const text of [SCHOOL.name, SCHOOL.principal, w.group.name, "Excellent", REMARKS.teacher, REMARKS.principal])
       expect(html, text).toContain(text);
+    expect(html).not.toContain(`${w.group.name} A`);
   });
 
   test("when no remark was written the card says so with a dash: the portal no longer makes one up in the teacher's and the principal's name", async ({

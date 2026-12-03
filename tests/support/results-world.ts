@@ -46,3 +46,21 @@ export async function resultsWorld(branchId: string, label = Math.random().toStr
   });
   return { session, period, group, arm, subject, student, scheme, scale };
 }
+
+/// Makes `userId` the class teacher of an arm (with a staff record of the branch, if they have none). Staff read only the pupils of their own classes (task 0139).
+export async function makeClassTeacher(userId: string, branchId: string, classArmId: string) {
+  const record =
+    (await db.staffRecord.findFirst({ where: { branchId, userId } })) ??
+    (await db.staffRecord.create({ data: { branchId, userId, category: "TEACHING", firstName: "Class", lastName: "Teacher" } }));
+  await db.classArm.update({ where: { id: classArmId }, data: { classTeacherId: record.id } });
+}
+
+/// Turns on the branch's "staff see every pupil" setting (task 0139; off unless an administrator turns it on).
+export async function letStaffSeeEveryPupil(branchId: string) {
+  const key = { scope: "BRANCH" as const, branchId, key: "staff.viewAllPupils" };
+  await db.settingValue.upsert({
+    where: { scope_branchId_key: key },
+    create: { ...key, value: true, status: "APPROVED" },
+    update: { value: true, status: "APPROVED" },
+  });
+}

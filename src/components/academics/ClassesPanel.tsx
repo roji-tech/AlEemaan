@@ -1,8 +1,10 @@
 "use client";
 
+import { useSearchQuery } from "@/components/ui/useSearchQuery";
 import { ArabicText } from "@/components/ui/ArabicText";
 import { ArabicTextField } from "@/components/ui/ArabicTextField";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
 import { useNotice } from "@/components/ui/Toaster";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
@@ -31,6 +33,8 @@ import { subjectEntity } from "@/lib/bulk/subjects";
 import { AddFromCatalogDialog, TagChips } from "@/components/academics/SubjectCatalogDialogs";
 import { SwitchField } from "@/components/ui/SwitchField";
 import { armLabel, classLabel, isHiddenArm } from "@/lib/academics/class-label";
+import { ArchivedItems } from "@/components/academics/ArchivedItems";
+import { SubjectTeachersDialog, type TeacherTarget } from "@/components/academics/SubjectTeachersDialog";
 
 // The Academics page's lists and dialogs (Slice P1): classes with their arms and subjects, and the branch's subjects. Presentation only - the academics API
 // enforces who may read and change what, and every outcome (duplicate name, archived parent, signed out, offline) has its own honest message.
@@ -100,6 +104,7 @@ export function ClassesPanel({
   /// The search a link opens the list with (the top-bar search, task 0113).
   initialQuery?: string;
 }) {
+  const router = useRouter();
   const branch = branches.find((b) => b.id === branchId) ?? branches[0];
   const [groups, setGroups] = useState<ClassGroup[] | null>(null);
   const [subjects, setSubjects] = useState<Subject[] | null>(null);
@@ -107,6 +112,8 @@ export function ClassesPanel({
   // Result templates (task 0116): which template each class uses, and the class whose template is being chosen.
   const templates = useClassTemplates(branchId, view === "classes");
   const [templateOf, setTemplateOf] = useState<ClassGroup | null>(null);
+  // Whose subject teachers are being set (task 0139): an arm (Classes tab) or a subject (Subjects tab).
+  const [teachersOf, setTeachersOf] = useState<TeacherTarget | null>(null);
   // A class that has one real arm, asked to be used without arms (task 0135): confirmed first, because the arm's name stops being shown.
   const [converting, setConverting] = useState<ClassGroup | null>(null);
   // A class asked to be deleted (task 0135): confirmed first; the server refuses a class anything is connected to and says what.
@@ -125,7 +132,7 @@ export function ClassesPanel({
   }, [autoNew, onAutoNewDone]);
   // "Add many" (task 0084): whether the dialog is open, and a key that gives each opening a clean dialog.
   const [bulk, setBulk] = useState<{ open: boolean; key: number }>({ open: false, key: 0 });
-  const [search, setSearch] = useState(initialQuery);
+  const [search, setSearch] = useSearchQuery(initialQuery);
   const [tagFilter, setTagFilter] = useState(""); // subjects: a catalogue tag, or ""
   const [catalogOpen, setCatalogOpen] = useState(false);
   const [gap, setGap] = useState(""); // classes: "" | "noSubjects" | "noArms"; subjects: "" | "unused"
@@ -329,7 +336,7 @@ export function ClassesPanel({
           >
             {classPage.rows.map((g) => {
               const pupils = g.arms.reduce((n, a) => n + a.enrolments, 0);
-              // A class used without arms has only its hidden default arm: shown as "no arms needed", not as an arm.
+              // A class used without arms has only its hidden default arm: shown as "No arms", not as an arm.
               const withoutArms = g.arms.length > 0 && g.arms.every((a) => a.isDefault);
               const shownArms = withoutArms ? [] : g.arms;
               const defaultArm = withoutArms ? g.arms.find((a) => a.isDefault) : undefined;
@@ -351,7 +358,7 @@ export function ClassesPanel({
                   facts={[
                     {
                       label: withoutArms || g.arms.length !== 1 ? "arms" : "arm",
-                      value: withoutArms ? "none needed" : g.arms.length,
+                      value: withoutArms ? "No" : g.arms.length,
                       tone: "info",
                       icon: <LayersIcon className="h-4 w-4" />,
                     },
@@ -388,6 +395,13 @@ export function ClassesPanel({
                             ariaLabel: `Subjects of ${g.name}`,
                             onClick: () => setEditing({ kind: "offerings", classGroup: g }),
                           },
+                          // The class's own page (task 0139): its pupils, subject teachers and marks. One entry per arm.
+                          ...liveArms.map((a, i) => ({
+                            id: `open-arm-${i}`,
+                            label: liveArms.length === 1 ? "Class page" : `Class page: ${armLabel(a) || "Whole class"}`,
+                            ariaLabel: `Class page of ${classLabel(g.name, a)}`,
+                            onClick: () => router.push(`/my-classes/${a.id}`),
+                          })),
                           {
                             id: "template",
                             label: "Result template",
@@ -453,18 +467,32 @@ export function ClassesPanel({
                                 arm={a}
                                 onChange={() => setEditing({ kind: "teacher", classGroup: g, arm: a })}
                               />
+                              {branch.canEdit && !a.archivedAt && (
+                                <SubjectTeachersButton
+                                  label={classLabel(g.name, a)}
+                                  onClick={() => setTeachersOf({ kind: "arm", id: a.id, label: classLabel(g.name, a) })}
+                                />
+                              )}
                             </li>
                           );
                         })}
                       </ul>
                     ) : defaultArm ? (
                       // A class used without arms still has a class teacher (task 0134): kept on its hidden default arm, set from the class row.
-                      <ClassTeacherLine
-                        canEdit={branch.canEdit}
-                        classGroup={g}
-                        arm={defaultArm}
-                        onChange={() => setEditing({ kind: "teacher", classGroup: g, arm: defaultArm })}
-                      />
+                      <div className="flex flex-wrap items-center gap-x-4">
+                        <ClassTeacherLine
+                          canEdit={branch.canEdit}
+                          classGroup={g}
+                          arm={defaultArm}
+                          onChange={() => setEditing({ kind: "teacher", classGroup: g, arm: defaultArm })}
+                        />
+                        {branch.canEdit && !defaultArm.archivedAt && (
+                          <SubjectTeachersButton
+                            label={g.name}
+                            onClick={() => setTeachersOf({ kind: "arm", id: defaultArm.id, label: g.name })}
+                          />
+                        )}
+                      </div>
                     ) : undefined
                   }
                 >
@@ -498,6 +526,14 @@ export function ClassesPanel({
             sizes={layout.sizes}
             onSize={layout.setSize}
           />
+          {branch.canEdit && (
+            <ArchivedItems
+              kind="classes"
+              branchId={branchId}
+              stamp={groups}
+              onRestore={(item) => void archive(item.path, false, item.what)}
+            />
+          )}
         </section>
       ) : (
         <section aria-labelledby="subjects-heading" className="space-y-4">
@@ -611,6 +647,11 @@ export function ClassesPanel({
                   facts={[
                     { label: "Studied by", value: classes === 0 ? "No class yet" : `${classes} ${classes === 1 ? "class" : "classes"}` },
                   ]}
+                  below={
+                    branch.canEdit && classes > 0 ? (
+                      <SubjectTeachersButton label={s.name} onClick={() => setTeachersOf({ kind: "subject", id: s.id, label: s.name })} />
+                    ) : undefined
+                  }
                   actions={
                     branch.canEdit
                       ? [
@@ -644,6 +685,14 @@ export function ClassesPanel({
             sizes={layout.sizes}
             onSize={layout.setSize}
           />
+          {branch.canEdit && (
+            <ArchivedItems
+              kind="subjects"
+              branchId={branchId}
+              stamp={subjects}
+              onRestore={(item) => void archive(item.path, false, item.what)}
+            />
+          )}
         </section>
       )}
 
@@ -677,6 +726,7 @@ export function ClassesPanel({
           }}
         />
       )}
+      <SubjectTeachersDialog target={teachersOf} onClose={() => (setTeachersOf(null), void load())} />
       {templateOf && (
         <ClassTemplateDialog
           key={templateOf.id}
@@ -731,6 +781,18 @@ export function ClassesPanel({
         initial={editing?.kind === "arm" ? (editing.item?.name ?? "") : ""}
         arabic={{ initial: editing?.kind === "arm" ? (editing.item?.arabicText ?? "") : "" }}
         submitLabel={editing?.kind === "arm" && editing.item ? "Save" : "Add arm"}
+        // Archive takes a named arm out of use and can be undone under "Archived" (task 0139); the server refuses while pupils sit in it.
+        onArchive={
+          editing?.kind === "arm" && editing.item && !editing.item.isDefault && branch.canEdit
+            ? (() => {
+                const target = { id: editing.item.id, what: classLabel(editing.classGroup.name, editing.item) };
+                return () => {
+                  setEditing(null);
+                  void archive(`/api/v1/academics/arms/${target.id}`, true, target.what);
+                };
+              })()
+            : undefined
+        }
         // Delete is offered for an arm with no pupils; the server decides whether anything else is connected to it (task 0136).
         onDelete={
           editing?.kind === "arm" && editing.item && editing.item.enrolments === 0 && branch.canEdit
@@ -811,7 +873,7 @@ export function ClassesPanel({
         open={deletingArm !== null}
         onClose={() => (armDeletePending ? undefined : setDeletingArm(null))}
         title={deletingArm ? `Delete ${armLabel(deletingArm.arm) || "this arm"} of ${deletingArm.classGroup.name}?` : "Delete arm"}
-        description="This removes the arm for good, with its class teacher. It only works while nothing is connected to it (no pupils, marks, register or timetable). To keep an arm but stop using it, archive it instead."
+        description="This removes the arm for good, with its class teacher. It only works while nothing is connected to it (no pupils, marks, register or timetable)."
       >
         {armDeleteError && <Alert variant="error">{armDeleteError}</Alert>}
         <div className="flex flex-col-reverse gap-3 pt-3 sm:flex-row sm:justify-end">
@@ -879,6 +941,7 @@ function NameDialog({
   toggle,
   arabic,
   onDelete,
+  onArchive,
   submitLabel,
   onClose,
   onSubmit,
@@ -893,6 +956,7 @@ function NameDialog({
   toggle?: { label: string; info?: InfoTipKey };
   /// A "Delete" button beside Cancel (an arm with nothing connected, task 0136); it hands over to the caller's own confirmation.
   onDelete?: () => void;
+  onArchive?: () => void;
   submitLabel: string;
   onClose: () => void;
   /// The optional Arabic name (task 0138), under the name; its text is the fourth argument of `onSubmit` ("" = none).
@@ -910,6 +974,7 @@ function NameDialog({
           toggle={toggle}
           arabic={arabic}
           onDelete={onDelete}
+          onArchive={onArchive}
           submitLabel={submitLabel}
           onClose={onClose}
           onSubmit={onSubmit}
@@ -926,6 +991,7 @@ function NameForm({
   toggle,
   arabic,
   onDelete,
+  onArchive,
   submitLabel,
   onClose,
   onSubmit,
@@ -935,6 +1001,7 @@ function NameForm({
   extra?: Extra;
   toggle?: { label: string; info?: InfoTipKey };
   onDelete?: () => void;
+  onArchive?: () => void;
   submitLabel: string;
   onClose: () => void;
   arabic?: Arabic;
@@ -1007,6 +1074,11 @@ function NameForm({
         </div>
       )}
       <div className="flex flex-col-reverse gap-3 pt-1 sm:flex-row sm:justify-end">
+        {onArchive && (
+          <Button variant="secondary" onClick={onArchive} disabled={pending} className={onDelete ? undefined : "sm:mr-auto"}>
+            Archive arm
+          </Button>
+        )}
         {onDelete && (
           <Button variant="danger" onClick={onDelete} disabled={pending} className="sm:mr-auto">
             Delete
@@ -1134,6 +1206,21 @@ type StaffChoice = {
   isDraft: boolean;
   standing: string;
 };
+
+/// Opens "Subject teachers" for one arm (task 0139), beside its class teacher.
+function SubjectTeachersButton({ label, onClick }: { label: string; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={`Subject teachers of ${label}`}
+      className="inline-flex min-h-11 items-center gap-1.5 rounded-lg text-xs font-semibold text-brand-fg hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+    >
+      <BookOpenIcon aria-hidden="true" className="h-3.5 w-3.5" />
+      Subject teachers
+    </button>
+  );
+}
 
 /// An arm's class teacher on the Classes tab (task 0114): shown to everyone, chosen by an administrator. For a class used without arms (task 0134) it is the class's own teacher, kept on the hidden default arm.
 function ClassTeacherLine({

@@ -147,10 +147,10 @@ test.describe("change your email address", () => {
 
     // Signed out everywhere: this browser…
     await page.goto("/account");
-    await expect(page).toHaveURL(/\/login$/);
+    await expect(page).toHaveURL(/\/login\?next=%2Faccount$/);
     // …and the other device.
     await otherPage.reload();
-    await expect(otherPage).toHaveURL(/\/login$/);
+    await expect(otherPage).toHaveURL(/\/login(\?next=.*)?$/);
     await other.close();
 
     // The old address no longer signs in; the new one does, with the same password.
@@ -159,7 +159,8 @@ test.describe("change your email address", () => {
     await expect(alerts(page)).toContainText("incorrect");
     await fillCredentials(page, newEmail, user.password);
     await signInButton(page).click();
-    await expect(page).toHaveURL(/\/dashboard$/);
+    // back to the page that asked for the sign-in
+    await expect(page).toHaveURL(/\/account$/);
   });
 
   test("the success screen links to sign-in", async ({ page }) => {

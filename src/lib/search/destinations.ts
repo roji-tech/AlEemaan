@@ -62,6 +62,12 @@ const SETTINGS = tabs("/settings", "Settings", "setting", [
     keywords: ["student portal", "parent portal", "guardian", "results visible", "fees visible"],
   },
   {
+    id: "staff",
+    title: "Staff access",
+    summary: "What staff and class teachers may do: see every pupil, enter their class's marks, add its subjects.",
+    keywords: ["class teacher", "subject teacher", "permissions", "see all students", "enter marks", "add subjects"],
+  },
+  {
     id: "approval",
     title: "Results approval",
     summary: "Who must approve results before pupils and guardians see them, and in how many steps.",

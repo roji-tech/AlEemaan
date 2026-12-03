@@ -2,7 +2,7 @@ import "../support/env";
 import { test, expect } from "@playwright/test";
 import { Role, createUser, db, resetDatabase, seedInstance } from "../support/db";
 import { api, cookieHeader, loginAs } from "../support/http";
-import { resultsWorld } from "../support/results-world";
+import { letStaffSeeEveryPupil, resultsWorld } from "../support/results-world";
 import { resultFootprint } from "../support/result-footprint";
 
 // Task 0116, report-card sets, over real HTTP: the four seeded templates, trait ratings (1 to 5) and attendance for a pupil's term, who may enter them (an administrator or the class teacher of the
@@ -139,6 +139,10 @@ test.describe("the four seeded templates", () => {
 test.describe("trait ratings", () => {
   test("the sheet shows the pupil's template with no ratings yet; the administrator and the class teacher may enter, nobody else", async () => {
     const t = await setUp();
+    // other staff read no pupil of the class unless the branch lets staff see every pupil (task 0139)
+    for (const who of [t.otherTeacher, t.clerk])
+      expect((await api(traitsUrl(t.w.student.id, t.w.period.id), { cookie: who.cookie })).status).toBe(404);
+    await letStaffSeeEveryPupil(home.id);
     for (const who of [t.admin, t.classTeacher, t.otherTeacher, t.clerk]) {
       const res = await api(traitsUrl(t.w.student.id, t.w.period.id), { cookie: who.cookie });
       expect(res.status).toBe(200);
