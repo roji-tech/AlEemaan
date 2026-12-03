@@ -13,9 +13,11 @@ type Permissions = {
   viewAllPupils: boolean;
   classTeacherEditPupils: boolean;
   classTeacherAddPupils: boolean;
+  classTeacherChooseSubjects: boolean;
   classTeacherEnterMarks: boolean;
   classTeacherAddSubjects: boolean;
   classTeacherAddFromCatalogue: boolean;
+  emailAdminsOfPupilChanges: boolean;
 };
 
 const SWITCHES: { name: keyof Permissions; label: string; hint: string; under?: keyof Permissions }[] = [
@@ -35,6 +37,11 @@ const SWITCHES: { name: keyof Permissions; label: string; hint: string; under?: 
     hint: "To their own class only. The admission number is given automatically; guardians are added by an administrator.",
   },
   {
+    name: "classTeacherChooseSubjects",
+    label: "Class teachers choose who takes optional subjects",
+    hint: "For the pupils of their own class. Which subjects are optional is set by administrators.",
+  },
+  {
     name: "classTeacherEnterMarks",
     label: "Class teachers enter marks for all their class's subjects",
     hint: "Off: marks are entered by the teacher assigned to each subject (and by administrators).",
@@ -49,6 +56,11 @@ const SWITCHES: { name: keyof Permissions; label: string; hint: string; under?: 
     label: "... including from the school's subject catalogue",
     hint: "Adding one from the catalogue also makes it a subject of this branch.",
     under: "classTeacherAddSubjects",
+  },
+  {
+    name: "emailAdminsOfPupilChanges",
+    label: "E-mail administrators when class teachers add or change pupils",
+    hint: "At most one an hour for each teacher, naming no pupil. The notifications bell shows every change either way.",
   },
 ];
 

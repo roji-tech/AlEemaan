@@ -139,9 +139,11 @@ test.describe("which pupils staff may read", () => {
       viewAllPupils: false,
       classTeacherEditPupils: true,
       classTeacherAddPupils: true,
+      classTeacherChooseSubjects: true,
       classTeacherEnterMarks: false,
       classTeacherAddSubjects: true,
       classTeacherAddFromCatalogue: true,
+      emailAdminsOfPupilChanges: true,
     });
     const saved = await set(admin.cookie, { viewAllPupils: true });
     expect(saved.status, saved.text).toBe(200);

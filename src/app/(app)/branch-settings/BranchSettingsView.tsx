@@ -4,6 +4,7 @@ import { ProgramsSettingsPanel } from "@/components/programs/ProgramsSettingsPan
 import { BranchProfilePanel } from "@/components/settings/BranchProfilePanel";
 import { FamilySecretsPanel } from "@/components/settings/FamilySecretsPanel";
 import { LoginSwitchPanel } from "@/components/settings/LoginSwitchPanel";
+import { ReportCardOptionsPanel } from "@/components/settings/ReportCardOptionsPanel";
 import { StaffPermissionsPanel } from "@/components/settings/StaffPermissionsPanel";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { ReportSignaturesPanel } from "@/components/signatures/ReportSignaturesPanel";
@@ -42,7 +43,12 @@ export function BranchSettingsView({
       <div role="tabpanel" id={panelId("branch-settings", active)} aria-labelledby={tabId("branch-settings", active)} className="space-y-6">
         {active === "staff" && <StaffPermissionsPanel branches={branches} />}
         {active === "details" && <BranchProfilePanel branches={branches} />}
-        {active === "signatures" && <ReportSignaturesPanel branches={branches} />}
+        {active === "signatures" && (
+          <>
+            <ReportSignaturesPanel branches={branches} />
+            <ReportCardOptionsPanel branches={branches} />
+          </>
+        )}
         {active === "signin" && (
           <>
             <LoginSwitchPanel initial={loginBranches} canBulk={false} />

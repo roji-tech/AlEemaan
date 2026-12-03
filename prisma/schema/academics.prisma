@@ -299,8 +299,8 @@ model SubjectOffering {
   createdAt    DateTime @default(now())
   /// The place of this subject in the class's own order on the report card (task 0126): set from the order the subjects are saved in; null = never ordered by hand, so the order they were added in.
   sortOrder    Int?
-  /// Task 0148: false = every pupil of the class takes it; true = only the pupils chosen for it (`EnrollmentOptionalSubject`). Not read by the app until the release that uses it.
-  isOptional   Boolean  @default(false) @ignore
+  /// Task 0148: false = every pupil of the class takes it; true = only the pupils chosen for it (`EnrollmentOptionalSubject`).
+  isOptional   Boolean  @default(false)
 
   branch     Branch     @relation(fields: [branchId], references: [id], onDelete: Cascade)
   classGroup ClassGroup @relation(fields: [branchId, classGroupId], references: [branchId, id], onDelete: NoAction)

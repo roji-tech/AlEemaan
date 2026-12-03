@@ -19,9 +19,11 @@ const body = z
     viewAllPupils: z.boolean().optional(),
     classTeacherEditPupils: z.boolean().optional(),
     classTeacherAddPupils: z.boolean().optional(),
+    classTeacherChooseSubjects: z.boolean().optional(),
     classTeacherEnterMarks: z.boolean().optional(),
     classTeacherAddSubjects: z.boolean().optional(),
     classTeacherAddFromCatalogue: z.boolean().optional(),
+    emailAdminsOfPupilChanges: z.boolean().optional(),
   })
   .refine((b) => Object.keys(b).length > 1, { message: "Name a setting to change." });
 

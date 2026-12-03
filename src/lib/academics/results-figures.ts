@@ -1,3 +1,4 @@
+import { optionalCounts } from "@/lib/academics/optional-subjects";
 import { ResultStatus, Role } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { approverScope } from "@/lib/academics/approver-scope";
@@ -50,10 +51,19 @@ export async function resultsFigures(userId: string, role: Role, branchId: strin
   const [options, scope] = await Promise.all([entryOptions(userId, role, branchId), approverScope(branchId, userId)]);
   const cardArms = options.viewableArmIds ?? (await everyArm(branchId));
   const pairArms = [...new Set(options.pairs.map((p) => p.classArmId))];
-  const [pupils, rows] = await Promise.all([pupilsByArm([...new Set([...pairArms, ...cardArms])]), statusRows([term.id], pairArms)]);
+  const [pupils, rows, optional] = await Promise.all([
+    pupilsByArm([...new Set([...pairArms, ...cardArms])]),
+    statusRows([term.id], pairArms),
+    optionalCounts(pairArms),
+  ]);
   const marks =
     options.pairs.length > 0
-      ? options.pairs.map((p) => marksOf(rows, p.classArmId, p.subjectId, pupils.get(p.classArmId) ?? 0)).reduce(addMarks)
+      ? options.pairs
+          .map((p) =>
+            // An optional subject expects marks only for the pupils who take it (task 0148).
+            marksOf(rows, p.classArmId, p.subjectId, optional.get(`${p.classArmId}|${p.subjectId}`) ?? pupils.get(p.classArmId) ?? 0),
+          )
+          .reduce(addMarks)
       : null;
 
   const stagesOf = role === Role.ADMIN || (scope.approver && scope.general) ? "branch" : scope.armIds.size > 0 ? "approving" : "mine";

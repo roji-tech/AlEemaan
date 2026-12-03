@@ -1,7 +1,7 @@
 # TASK-0152: Several class teachers for a class
 
 - **Requested:** 2026-12-03, by the maintainer.
-- **Status:** Pending (design written)
+- **Status:** In progress
 - **Release:** database in release 1, feature in release 2
 
 ## Today

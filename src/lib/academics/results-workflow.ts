@@ -12,6 +12,7 @@ import { canSelfApproveResults } from "@/lib/settings/approvals";
 import { approverScope, covers, hasAnyScope, type ApproverScope } from "@/lib/academics/approver-scope";
 import { ConflictError, ForbiddenError } from "@/lib/academics/structure";
 import { awaitingReview, clearReviews } from "@/lib/academics/department-review";
+import { forgetNotOffered, recordNotOffered } from "@/lib/academics/not-offered";
 
 // Results, Slice P2b: the REVIEW WORKFLOW. DRAFT -> SUBMITTED -> APPROVED -> PUBLISHED -> LOCKED, with the back-steps and the unlock. The caller's authority over the
 // BRANCH was checked by `withBranch` in the route; here each action has its own rule (who, from which status), a batch is ALL OR NOTHING in one transaction with the
@@ -261,6 +262,9 @@ export async function transitionResults(actorUserId: string, role: Role, branchI
         }
       }
     }
+    // "Not offered" lines of optional subjects (task 0148): recorded by the first publish, forgotten when nothing of the subject stays published.
+    if (input.action === "publish") await recordNotOffered(tx, branchId, results);
+    if (input.action === "unlock") await forgetNotOffered(tx, branchId, results);
     // A result sent back to DRAFT can change again, so a department review of it no longer stands (task 0101 F).
     if (input.action === "return") await clearReviews(tx, branchId, ids);
     return { action: input.action, count: results.length, status: rule.to };

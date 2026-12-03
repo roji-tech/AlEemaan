@@ -1,3 +1,4 @@
+import { classTeacherIs } from "@/lib/academics/teaching";
 import { Prisma, Role } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
@@ -41,7 +42,7 @@ export const attendanceInput = z.strictObject({ periodId: id, timesOpen: day, ti
 export const traitsStudentBranch = async (studentId: string) =>
   (await prisma.studentRecord.findUnique({ where: { id: studentId }, select: { branchId: true } }))?.branchId ?? null;
 
-/// The pupil's place for the term's session: the class and arm they are enrolled in and that arm's class teacher.
+/// The pupil's place for the term's session: the class and arm they are enrolled in.
 async function placement(branchId: string, studentId: string, sessionId: string) {
   return prisma.studentEnrollment
     .findUnique({
@@ -53,7 +54,6 @@ async function placement(branchId: string, studentId: string, sessionId: string)
             id: true,
             name: true,
             arabicText: true,
-            classTeacherId: true,
             classGroup: { select: { id: true, name: true, gradeLabel: true, arabicText: true } },
           },
         },
@@ -65,12 +65,12 @@ async function placement(branchId: string, studentId: string, sessionId: string)
 /// The class and arm the pupil is enrolled in for the term's session (names and ids), or null: what the card falls back on before any result exists.
 export const enrolledPlace = (branchId: string, studentId: string, sessionId: string) => placement(branchId, studentId, sessionId);
 
-/// May this person enter trait ratings and attendance for this pupil: an administrator of the branch (checked by the route), or a teacher who is the class teacher of the pupil's arm.
-async function mayEnter(actor: Actor, branchId: string, classTeacherId: string | null): Promise<boolean> {
+/// May this person enter trait ratings and attendance for this pupil: an administrator of the branch (checked by the route), or a teacher who is a class teacher of the pupil's arm.
+async function mayEnter(actor: Actor, branchId: string, classArmId: string | null): Promise<boolean> {
   if (actor.role === Role.ADMIN) return true;
-  if (actor.role !== Role.TEACHING_STAFF || !classTeacherId) return false;
-  const mine = await prisma.staffRecord.findFirst({ where: { branchId, userId: actor.userId, ...LIVE_STAFF }, select: { id: true } });
-  return mine?.id === classTeacherId;
+  if (actor.role !== Role.TEACHING_STAFF || !classArmId) return false;
+  const mine = classTeacherIs({ userId: actor.userId, branchId, ...LIVE_STAFF });
+  return (await prisma.classArm.count({ where: { id: classArmId, branchId, ...mine } })) > 0;
 }
 
 const published = async (branchId: string, studentId: string, periodId: string) =>
@@ -192,7 +192,7 @@ export async function traitSheet(actor: Actor, branchId: string, studentId: stri
     attendanceView(branchId, studentId, period),
     termDates(branchId, period),
     published(branchId, studentId, periodId),
-    mayEnter(actor, branchId, arm?.classTeacherId ?? null),
+    mayEnter(actor, branchId, arm?.id ?? null),
   ]);
   return {
     student: { id: student.id, name: `${student.firstName} ${student.lastName}` },
@@ -214,7 +214,7 @@ async function guard(actor: Actor, branchId: string, studentId: string, periodId
   ]);
   if (!student || !period) throw new ConflictError("That student or term does not exist in this branch.");
   const arm = await placement(branchId, studentId, period.sessionId);
-  if (!(await mayEnter(actor, branchId, arm?.classTeacherId ?? null)))
+  if (!(await mayEnter(actor, branchId, arm?.id ?? null)))
     throw new ForbiddenError("Only an administrator or this pupil's class teacher can enter these.");
   if (await published(branchId, studentId, periodId))
     throw new ConflictError("This student's results for the term are already published, so these can't change.");

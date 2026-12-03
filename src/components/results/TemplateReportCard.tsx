@@ -69,6 +69,8 @@ export function TemplateReportCard({ card, origin }: { card: Card; origin: strin
   const att = card.attendance;
   const scaleLine = TRAIT_SCALE.map((t) => `${t.rating} ${t.label}`).join(" · ");
   const hasAnnual = card.subjects.some((x) => x.annual !== null && x.annual !== undefined);
+  /// How many columns follow the total: the earlier terms, the annual figures, position, grade, remark and signature.
+  const afterTotal = Math.max(1, earlier.length + (hasAnnual && earlier.length > 0 ? 2 : 0) + 1 + (secondary ? 1 : 0) + 2);
 
   return (
     <article
@@ -149,7 +151,7 @@ export function TemplateReportCard({ card, origin }: { card: Card; origin: strin
         </table>
       </section>
 
-      {card.subjects.length === 0 ? (
+      {card.subjects.length === 0 && !card.notOffered?.length ? (
         <p className="mt-3 rounded border border-dashed border-black p-3 text-center">No published results for this term yet.</p>
       ) : (
         <div
@@ -238,6 +240,17 @@ export function TemplateReportCard({ card, origin }: { card: Card; origin: strin
                   <td className={`${CELL} min-w-12 print:min-w-8`} />
                 </tr>
               ))}
+              {/* Optional subjects this pupil was not offered (task 0148): named, with no figures, and not in the total. */}
+              {card.notOffered?.map((n) => (
+                <tr key={n.subjectId}>
+                  <th scope="row" className={`${CELL} text-left font-semibold`}>
+                    {n.name}
+                  </th>
+                  <td className={CELL} colSpan={4 + afterTotal}>
+                    Not offered
+                  </td>
+                </tr>
+              ))}
               <tr className={`${TINT} font-bold`}>
                 <th scope="row" className={`${CELL} text-left`}>
                   TOTAL
@@ -246,10 +259,7 @@ export function TemplateReportCard({ card, origin }: { card: Card; origin: strin
                 <td className={CELL}>{fmt(sumOf((x) => x.caTotal))}</td>
                 <td className={CELL}>{fmt(sumOf((x) => x.exam))}</td>
                 <td className={CELL}>{fmt(s.totalScore)}</td>
-                <td
-                  className={CELL}
-                  colSpan={Math.max(1, earlier.length + (hasAnnual && earlier.length > 0 ? 2 : 0) + 1 + (secondary ? 1 : 0) + 2)}
-                />
+                <td className={CELL} colSpan={afterTotal} />
               </tr>
             </tbody>
           </table>

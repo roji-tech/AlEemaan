@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Role } from "@prisma/client";
 import { requirePageSession } from "@/lib/auth/page-session";
+import { staffPermissionsOf } from "@/lib/academics/staff-permissions";
 import { classLabel } from "@/lib/academics/class-label";
 import { todayText } from "@/lib/academics/staff-overview";
 import { teachingArms } from "@/lib/academics/teaching";
@@ -15,6 +17,7 @@ import { EditPupilDetails } from "@/components/students/EditPupilDetails";
 import { PhotoEditor } from "@/components/photos/PhotoEditor";
 import { StandingBadge } from "@/components/standing/StandingBadge";
 import { Avatar } from "@/components/ui/Avatar";
+import { OptionalChooserButton } from "@/components/teaching/OptionalChooserButton";
 import { CollapsibleSection } from "@/components/ui/CollapsibleSection";
 import { ArrowLeftIcon, PrinterIcon } from "@/components/ui/icons";
 
@@ -31,12 +34,21 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
   const { id } = await params;
   const file = await pupilFile(session.userId, id);
   if (!file) notFound();
-  const { student, role, isAdmin, name, className, armId, contacts, guardiansLinked, attendance } = file;
+  const { student, role, isAdmin, name, className, armId, contacts, guardiansLinked, attendance, subjects, hasOptional } = file;
   const [results, mine] = await Promise.all([
     mayReadPupilResults(session.userId, student.branchId, role, student.id),
     armId && !isAdmin ? teachingArms(session.userId, [student.branchId]) : Promise.resolve([]),
   ]);
   const opensClass = armId !== null && (isAdmin || mine.some((a) => a.armId === armId));
+  // Who chooses this pupil's optional subjects (task 0148): an administrator, or their class teacher while the branch lets; the API decides again.
+  const mayChoose =
+    hasOptional &&
+    armId !== null &&
+    !student.archived &&
+    (isAdmin ||
+      (role === Role.TEACHING_STAFF &&
+        mine.some((a) => a.armId === armId && a.isClassTeacher) &&
+        (await staffPermissionsOf(student.branchId)).classTeacherChooseSubjects));
   const editor = await detailsEditor(session.userId, student);
   const photo = await photoOf("student", student.id);
   const initials = initialsOf(`${student.firstName} ${student.lastName}`, null);
@@ -211,6 +223,38 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
                 ))}
               </ul>
             </>
+          )}
+        </CollapsibleSection>
+      )}
+
+      {(subjects.length > 0 || hasOptional) && (
+        <CollapsibleSection
+          id="student-subjects"
+          title="Subjects"
+          bodyClassName="mt-3"
+          actions={
+            mayChoose && (
+              <OptionalChooserButton
+                armId={armId!}
+                armLabel={className ?? "Class"}
+                pupilId={student.id}
+                label="Choose optional subjects"
+                className={SECONDARY}
+              />
+            )
+          }
+        >
+          {subjects.length === 0 ? (
+            <p className={EMPTY}>No subjects yet.</p>
+          ) : (
+            <ul className="flex flex-wrap gap-2">
+              {subjects.map((s) => (
+                <li key={s.id} className={CHIP}>
+                  {s.name}
+                  {s.optional && <span className="font-normal text-fg-muted"> · optional</span>}
+                </li>
+              ))}
+            </ul>
           )}
         </CollapsibleSection>
       )}

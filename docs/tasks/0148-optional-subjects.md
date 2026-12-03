@@ -1,7 +1,7 @@
 # TASK-0148: Optional subjects (who takes which subject)
 
 - **Requested:** 2026-12-03, by the maintainer.
-- **Status:** Approved 2026-12-03 ("go with your assumptions"). Database in release 1, feature in release 2.
+- **Status:** In progress. Approved 2026-12-03 ("go with your assumptions"). Database in release 1, feature in release 2.
 - **Priority:** High
 - **Assignee:** Agent
 - **Target branch:** `claude/optional-subjects`
@@ -150,8 +150,11 @@ Pupils and guardians can change nothing.
 ### 4.6 API
 
 - `GET`/`PUT /api/v1/academics/arms/[id]/optional-subjects`: the arm's optional subjects and pupils; add and remove choices.
-- `PUT /api/v1/academics/class-groups/[id]/subjects/[subjectId]` `{ optional, startWith }`.
-- `staff-permissions` also takes `classTeacherChooseSubjects`; a new settings route for the report card option.
+- `GET`/`PUT /api/v1/academics/class-groups/[id]/optional-subjects` (PUT `{ subjectId, optional, startWith }`), administrators.
+- `GET`/`PUT /api/v1/settings/report-card-options` `{ branchId, showNotOffered }`.
+- `staff-permissions` also takes `classTeacherChooseSubjects`.
+
+As built, differences from the screens above: Required or Optional is set from a class's **Optional subjects** action on Academics, Classes (its own window, so the subject list's Save is untouched).
 
 ## 5. Review: gaps found and how the design closes them
 

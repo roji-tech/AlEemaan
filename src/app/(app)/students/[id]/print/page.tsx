@@ -185,6 +185,12 @@ export default async function PupilProfileSheet({ params }: { params: Promise<{ 
           </Section>
         )}
 
+        {file.subjects.length > 0 && (
+          <Section title="Subjects">
+            <p className="wrap-break-word">{file.subjects.map((s) => (s.optional ? `${s.name} (optional)` : s.name)).join(", ")}</p>
+          </Section>
+        )}
+
         <Section title="Class history">
           {student.enrollments.length === 0 ? (
             <p className="text-neutral-600">Not placed in a class yet.</p>

@@ -258,3 +258,19 @@ export function invitationsEmail(input: {
     ].join("\n"),
   };
 }
+
+/// Task 0153: names the teacher and the branch, never a pupil; the app's own notices say what changed.
+export function pupilChangesEmail(to: string, what: { teacher: string; branch: string }) {
+  return {
+    to,
+    subject: `${brand.name}: a class teacher added or changed pupil records`,
+    text: [
+      `${what.teacher} added or changed pupil records in ${what.branch}.`,
+      ``,
+      `To see what changed, sign in and open the notifications bell:`,
+      `${base("admin")}/dashboard`,
+      ``,
+      `You get at most one of these an hour for each teacher. A branch can turn them off under Staff access.`,
+    ].join("\n"),
+  };
+}
