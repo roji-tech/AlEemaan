@@ -401,3 +401,77 @@ test.describe("the grading in use on the Results page", () => {
     expect((await read(outsider.cookie)).status).toBe(404);
   });
 });
+
+test.describe("the figures above the Results tabs (task 0140)", () => {
+  const url = () => `/api/v1/academics/result-sheets/figures?branchId=${home.id}`;
+  const figures = async (cookie: string) => (await api(url(), { cookie })).json.data.figures;
+
+  test("count what each person may enter and read; the branch for its administrator; no class, nothing; another branch is not found", async () => {
+    const w = await resultsWorld(home.id, "mine");
+    // a second class of the same term, taught by nobody here
+    const group = await db.classGroup.create({ data: { branchId: home.id, name: "JSS other" } });
+    const arm = await db.classArm.create({ data: { branchId: home.id, classGroupId: group.id, name: "A" } });
+    await db.subjectOffering.create({ data: { branchId: home.id, classGroupId: group.id, subjectId: w.subject.id } });
+    const pupil = await db.studentRecord.create({
+      data: {
+        branchId: home.id,
+        firstName: "Bola",
+        lastName: "Other",
+        gender: "MALE",
+        dateOfBirth: new Date("2012-01-01"),
+        admissionNo: "ADM/other/1",
+      },
+    });
+    await db.studentEnrollment.create({
+      data: { branchId: home.id, studentId: pupil.id, sessionId: w.session.id, className: group.name, arm: "A", classArmId: arm.id },
+    });
+    const teacher = await subjectTeacherOf(w);
+    const idle = await staffMember(Role.TEACHING_STAFF, "Idle");
+    const admin = await asRole(Role.ADMIN);
+    const mark = (studentId: string, classArmId: string, status: "PUBLISHED" | "SUBMITTED") =>
+      db.result.create({
+        data: {
+          branchId: home.id,
+          studentId,
+          subjectId: w.subject.id,
+          periodId: w.period.id,
+          classArmId,
+          schemeId: w.scheme.id,
+          scaleId: w.scale.id,
+          componentScores: [{ name: "Test 1", max: 20, score: 15 }],
+          examScore: 40,
+          examMax: 60,
+          caTotal: 25,
+          total: 65,
+          maxScore: 100,
+          gradeLetter: "C",
+          gradeRemark: "Credit",
+          enteredByUserId: admin.user.id,
+          status,
+        },
+      });
+    await mark(w.student.id, w.arm.id, "PUBLISHED");
+    await mark(pupil.id, arm.id, "SUBMITTED");
+
+    expect(await figures(teacher.cookie)).toMatchObject({
+      term: { label: "1st Term" },
+      marks: { entered: 1, expected: 1, published: 1 },
+      everyPair: false,
+      stagesOf: "mine",
+      stages: { submitted: 0, published: 1 },
+      reports: { ready: 1, pupils: 1 },
+    });
+    expect(await figures(admin.cookie)).toMatchObject({
+      marks: { entered: 2, expected: 2 },
+      everyPair: true,
+      stagesOf: "branch",
+      stages: { submitted: 1, published: 1 },
+      reports: { ready: 1, pupils: 2 },
+    });
+    expect(await figures(idle.cookie)).toMatchObject({ marks: null, stages: null, reports: null });
+
+    const outsider = await asRole(Role.TEACHING_STAFF, other.id);
+    expect((await api(url(), { cookie: outsider.cookie })).status).toBe(404);
+    expect((await api(url())).status).toBe(401);
+  });
+});

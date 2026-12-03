@@ -53,10 +53,12 @@ export function ReviewPanel({
   branches,
   selectedBranchId,
   onSelectBranch,
+  onChanged,
 }: {
   branches: BranchChoice[];
   selectedBranchId?: string;
   onSelectBranch?: (id: string) => void;
+  onChanged?: () => void;
 }) {
   // The branches this person reviews in: the ones they administer and the ones where they are an approver (task 0039).
   const admin = branches.filter((b) => b.canEdit || b.canApprove);
@@ -124,6 +126,7 @@ export function ReviewPanel({
         : { variant: "error", text: say(reply, "That didn't work.") },
     );
     setUnlocking(null);
+    if (reply.ok) onChanged?.();
     await load();
   }
 

@@ -3,6 +3,7 @@ import type { ComponentType, ReactNode, SVGProps } from "react";
 import { ROLE_LABELS } from "@/lib/roles";
 import type { BranchToday, MarksCount, MyTeaching } from "@/lib/academics/staff-overview";
 import { BookOpenIcon, ClipboardIcon, GraduationCapIcon, UsersIcon } from "@/components/ui/icons";
+import { ProgressBar } from "@/components/ui/ProgressBar";
 
 // The staff overview's sections (task 0139): figures, my classes, my subjects and what is happening in each branch. Server components: they only draw what they are given.
 
@@ -33,7 +34,7 @@ export function MarksBar({ marks }: { marks: MarksCount }) {
       <p className="text-sm text-fg">
         {marks.entered} of {marks.expected} marks entered
       </p>
-      <progress aria-hidden="true" className="mt-1 h-2 w-full accent-brand" value={marks.entered} max={Math.max(marks.expected, 1)} />
+      <ProgressBar value={marks.entered} max={marks.expected} />
     </div>
   );
 }

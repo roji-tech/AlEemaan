@@ -31,11 +31,13 @@ export function DepartmentReviewPanel({
   branches,
   selectedBranchId,
   onSelectBranch,
+  onChanged,
 }: {
   /// The branches where the switch is on and this person may review (the page chose them).
   branches: BranchChoice[];
   selectedBranchId?: string;
   onSelectBranch?: (id: string) => void;
+  onChanged?: () => void;
 }) {
   const mine = branches.filter((b) => b.headReview);
   const branchId = mine.some((b) => b.id === selectedBranchId) ? selectedBranchId! : (mine[0]?.id ?? "");
@@ -97,6 +99,7 @@ export function DepartmentReviewPanel({
           : `${n} ${n === 1 ? "result" : "results"} of ${group.subjectName} in ${group.armName} sent back to the teacher.`,
     });
     setReturning(null);
+    onChanged?.();
     await load();
   }
 
