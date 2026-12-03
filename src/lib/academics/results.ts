@@ -6,13 +6,17 @@ import { DomainError } from "@/lib/academics/sessions";
 import { ConflictError } from "@/lib/academics/structure";
 import { lockScale, lockScheme } from "@/lib/academics/assessment";
 import { gradeFor, toHundredths } from "@/lib/academics/scoring";
-import { templateMarks } from "@/lib/results/templates";
+import { marksSetupFor } from "@/lib/academics/marks-setup";
+import { materialise, schemeKey, sheetSubjectScheme } from "@/lib/academics/subject-schemes";
 import { LIVE_PUPIL } from "@/lib/drafts/live";
+import { staffPermissionsOf } from "@/lib/academics/staff-permissions";
+import { isClassTeacherOf, teachingArms } from "@/lib/academics/teaching";
+import { viewableArmIds } from "@/lib/students/visibility";
 
 // Results, Slice P2a: ENTERING them. One row per student x subject x period; the arm, scheme and scale are snapshotted onto it, the first result locks the scheme
 // and the scale, and every entry, edit and removal writes a ResultAudit row in the same transaction. The status machine beyond DRAFT is Slice P2b. The caller's
 // authority over the BRANCH was checked by `withBranch` in the route (ADR 0015); what this module adds is the finer rule of the design: a teacher may enter results
-// only for a subject and arm they are assigned to (results only - who may take attendance is unchanged), an administrator for any.
+// only for a subject and arm they are assigned to (or, when the branch allows it, any subject of the arm they are class teacher of - task 0139) (results only - who may take attendance is unchanged), an administrator for any.
 // All arithmetic is in hundredths (`toHundredths`), so no float ever reaches the database.
 
 const id = z.string().min(1);
@@ -38,7 +42,8 @@ const hundredths = (n: number) => Math.round(n * 100);
 const dec = (h: number) => new Prisma.Decimal(h).div(100);
 
 /// Whether this person may enter results for this subject and arm: an administrator of the branch always; anyone else needs a live staff record in the branch,
-/// linked to their account, with an assignment for exactly this subject and arm.
+/// linked to their account, with an assignment for exactly this subject and arm - or, while the branch lets class teachers enter marks (task 0139, off by default), to be the
+/// class teacher of the arm. That the class studies the subject is checked with the sheet (`loadContext`).
 export async function mayEnterResults(
   userId: string,
   role: Role,
@@ -52,7 +57,8 @@ export async function mayEnterResults(
     where: { branchId, subjectId, classArmId, staffRecord: { userId, branchId, archivedAt: null } },
     select: { id: true },
   });
-  return assigned !== null;
+  if (assigned !== null) return true;
+  return (await staffPermissionsOf(branchId)).classTeacherEnterMarks && (await isClassTeacherOf(userId, branchId, classArmId));
 }
 
 type Context = Awaited<ReturnType<typeof loadContext>>;
@@ -76,33 +82,26 @@ async function loadContext(branchId: string, periodId: string, classArmId: strin
   if (subject.archivedAt) throw new ConflictError("That subject is archived.");
   const offered = await prisma.subjectOffering.findFirst({ where: { classGroupId: arm.classGroupId, subjectId }, select: { id: true } });
   if (!offered) throw new ConflictError("That class does not study this subject.");
-  // The marks structure (task 0116, docs/tasks/0116 D7): a scheme of this class's own wins, then the class's result template's scheme, then the branch's default scheme; the grade scale is
-  // the template's, else the branch's live default. All must be live. A scheme of a template that was archived with nothing replacing it is a 409 naming the template (templateMarks).
-  const own = await prisma.assessmentScheme.findFirst({
-    where: { branchId, classGroupId: arm.classGroupId, archivedAt: null },
-    include: { components: { orderBy: [{ sortOrder: "asc" }, { name: "asc" }] } },
-  });
-  const fromTemplate = await templateMarks(branchId, arm.classGroupId, own === null);
-  const scheme =
-    own ??
-    fromTemplate.scheme ??
-    // `hosted: false`: the branch's default is never a scheme made for a template or a school-wide one hosted here.
-    (await prisma.assessmentScheme.findFirst({
-      where: { branchId, classGroupId: null, archivedAt: null, hosted: false },
-      include: { components: { orderBy: [{ sortOrder: "asc" }, { name: "asc" }] } },
-    }));
+  // The marks structure (task 0116, docs/tasks/0116 D7): see `marksSetupFor` for the class's. A teacher's own scheme for the subject beats it (`sheetSubjectScheme`, task 0139).
+  const [{ scheme: usual, scale }, own] = await Promise.all([
+    marksSetupFor(branchId, arm.classGroupId),
+    sheetSubjectScheme(branchId, periodId, classArmId, subjectId),
+  ]);
+  const scheme = own.use
+    ? {
+        id: schemeKey(own.use),
+        name: own.use.name,
+        totalMax: own.use.totalMax,
+        examMax: own.use.examMax,
+        components: own.use.components,
+      }
+    : usual;
   if (!scheme)
     throw new ConflictError(
       'Set up an assessment scheme for this branch first (Academics, Assessment and grading). The school-wide scheme is not used automatically: use "Use the school-wide scheme" there to copy it into this branch.',
     );
-  const scale =
-    fromTemplate.scale ??
-    (await prisma.gradeScale.findFirst({
-      where: { branchId, isDefault: true, archivedAt: null },
-      include: { bands: { orderBy: { minScore: "asc" } } },
-    }));
   if (!scale) throw new ConflictError("Set up a default grade scale for this branch first (Academics, Assessment and grading).");
-  return { period, arm, subject, scheme, scale };
+  return { period, arm, subject, scheme, scale, own };
 }
 
 export const rosterOf = (branchId: string, sessionId: string, classArmId: string) =>
@@ -136,6 +135,11 @@ export async function getSheet(branchId: string, q: z.infer<typeof sheetQuery>) 
       totalMax: num(ctx.scheme.totalMax),
       examMax: num(ctx.scheme.examMax),
       components: ctx.scheme.components.map((c) => ({ name: c.name, max: num(c.maxScore) })),
+      /// The teacher's own scheme for this subject, not the class's; `pending`: waiting for approval, so marks under it cannot be published yet.
+      own: ctx.own.use !== null,
+      pending: ctx.own.use?.pending ?? false,
+      /// A scheme written for this subject that does not apply to this sheet, because it already has marks under another.
+      heldBack: ctx.own.held?.name ?? null,
     },
     scale: {
       id: ctx.scale.id,
@@ -218,6 +222,8 @@ export async function saveSheet(actorUserId: string, branchId: string, input: Sh
     let created = 0;
     let updated = 0;
     let removed = 0;
+    // A scheme still waiting for approval gets its row with the first mark saved under it.
+    const schemeId = ctx.own.use && computed.length > 0 ? await materialise(tx, branchId, ctx.own.use) : ctx.scheme.id;
     const existing = new Map(
       (
         await tx.result.findMany({
@@ -240,7 +246,7 @@ export async function saveSheet(actorUserId: string, branchId: string, input: Sh
       const row = existing.get(e.studentId);
       const content = {
         classArmId: input.classArmId,
-        schemeId: ctx.scheme.id,
+        schemeId,
         scaleId: ctx.scale.id,
         componentScores: c.stored as unknown as Prisma.InputJsonValue,
         examScore: dec(c.examH),
@@ -257,6 +263,7 @@ export async function saveSheet(actorUserId: string, branchId: string, input: Sh
             `${names.get(e.studentId)}'s result has been submitted; ask an administrator to send it back before changing it.`,
           );
         if (
+          row.schemeId === schemeId &&
           hundredths(num(row.total)) === c.totalH &&
           sameParts(row.componentScores as StoredPart[], c.stored) &&
           hundredths(num(row.examScore)) === c.examH
@@ -294,7 +301,7 @@ export async function saveSheet(actorUserId: string, branchId: string, input: Sh
       }
     }
     if (created + updated > 0) {
-      await lockScheme(tx, ctx.scheme.id);
+      await lockScheme(tx, schemeId);
       await lockScale(tx, ctx.scale.id);
     }
     return { created, updated, removed };
@@ -304,7 +311,8 @@ export async function saveSheet(actorUserId: string, branchId: string, input: Sh
 export const optionsQuery = z.object({ branchId: id });
 
 /// What the entry screen offers this person: the terms of the active session(s) and the (class arm, subject) pairs they may enter - every offered pair for an
-/// administrator, only the assigned ones for a teacher. The same rule `mayEnterResults` applies on every request; this only lists it.
+/// administrator; for a teacher the assigned ones, plus every subject of the arms they are class teacher of while the branch allows it (task 0139). The same rule
+/// `mayEnterResults` applies on every request; this only lists it. It also says what a teacher with nothing to enter needs to be told, and which arms they may read report cards for.
 export async function entryOptions(userId: string, role: Role, branchId: string) {
   const periods = await prisma.academicPeriod.findMany({
     where: { branchId, archivedAt: null, session: { status: "ACTIVE" } },
@@ -312,16 +320,26 @@ export async function entryOptions(userId: string, role: Role, branchId: string)
     select: { id: true, label: true, isCurrent: true, session: { select: { label: true } } },
   });
   type Pair = { classArmId: string; armName: string; subjectId: string; subjectName: string };
-  let pairs: Pair[] = [];
-  if (role === Role.ADMIN) {
-    const offerings = await prisma.subjectOffering.findMany({
-      where: { branchId, subject: { archivedAt: null }, classGroup: { archivedAt: null } },
+  const liveArms = { where: { archivedAt: null }, select: { id: true, name: true } } as const;
+  const offeringsOf = (classGroupIds?: string[]) =>
+    prisma.subjectOffering.findMany({
+      where: {
+        branchId,
+        subject: { archivedAt: null },
+        classGroup: { archivedAt: null },
+        ...(classGroupIds ? { classGroupId: { in: classGroupIds } } : {}),
+      },
       select: {
+        classGroupId: true,
         subject: { select: { id: true, name: true } },
-        classGroup: { select: { name: true, sortOrder: true, arms: { where: { archivedAt: null }, select: { id: true, name: true } } } },
+        classGroup: { select: { name: true, sortOrder: true, arms: liveArms } },
       },
     });
-    pairs = offerings.flatMap((o) =>
+  let pairs: Pair[] = [];
+  let classTeacherOf: string[] = [];
+  let classTeacherEnterMarks = false;
+  if (role === Role.ADMIN) {
+    pairs = (await offeringsOf()).flatMap((o) =>
       o.classGroup.arms.map((a) => ({
         classArmId: a.id,
         armName: classLabel(o.classGroup.name, a),
@@ -330,27 +348,31 @@ export async function entryOptions(userId: string, role: Role, branchId: string)
       })),
     );
   } else if (role === Role.TEACHING_STAFF) {
-    const mine = await prisma.staffSubjectAssignment.findMany({
-      where: {
-        branchId,
-        staffRecord: { userId, branchId, archivedAt: null },
-        subject: { archivedAt: null },
-        classArm: { archivedAt: null, classGroup: { archivedAt: null } },
-      },
-      select: {
-        subject: { select: { id: true, name: true } },
-        classArm: { select: { id: true, name: true, classGroup: { select: { name: true } } } },
-      },
-    });
-    pairs = mine.map((m) => ({
-      classArmId: m.classArm.id,
-      armName: classLabel(m.classArm.classGroup.name, m.classArm),
-      subjectId: m.subject.id,
-      subjectName: m.subject.name,
-    }));
+    const mine = await teachingArms(userId, [branchId]);
+    pairs = mine.flatMap((arm) =>
+      arm.subjects.map((s) => ({ classArmId: arm.armId, armName: arm.label, subjectId: s.id, subjectName: s.name })),
+    );
+    const own = mine.filter((arm) => arm.isClassTeacher);
+    classTeacherOf = own.map((arm) => arm.label);
+    classTeacherEnterMarks = (await staffPermissionsOf(branchId)).classTeacherEnterMarks;
+    if (classTeacherEnterMarks && own.length > 0) {
+      const offerings = await offeringsOf(own.map((arm) => arm.classGroupId));
+      const known = new Set(pairs.map((p) => `${p.classArmId}|${p.subjectId}`));
+      for (const arm of own)
+        for (const o of offerings.filter((x) => x.classGroupId === arm.classGroupId))
+          if (!known.has(`${arm.armId}|${o.subject.id}`))
+            pairs.push({ classArmId: arm.armId, armName: arm.label, subjectId: o.subject.id, subjectName: o.subject.name });
+    }
   }
   pairs.sort((a, b) => a.armName.localeCompare(b.armName) || a.subjectName.localeCompare(b.subjectName));
-  return { periods: periods.map((p) => ({ id: p.id, label: p.label, session: p.session.label, isCurrent: p.isCurrent })), pairs };
+  return {
+    periods: periods.map((p) => ({ id: p.id, label: p.label, session: p.session.label, isCurrent: p.isCurrent })),
+    pairs,
+    classTeacherOf,
+    classTeacherEnterMarks,
+    /// `null`: every arm of the branch.
+    viewableArmIds: await viewableArmIds(userId, branchId, role),
+  };
 }
 
 /// The students of an arm for a term (the report-card picker): enrolled in the arm in the term's session, active, not archived.

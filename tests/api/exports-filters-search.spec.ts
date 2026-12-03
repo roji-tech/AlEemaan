@@ -150,6 +150,12 @@ test("search: records from the viewer's branches only; invoices only for an admi
   });
   await db.staffRecord.create({ data: { branchId: home.id, category: "TEACHING", firstName: "Zainab", lastName: "Teacher" } });
   const teacher = await asRole(Role.TEACHING_STAFF);
+  // Pupils follow who may read them (task 0139): none for a teacher with no class, until the branch lets staff see every pupil.
+  const before = (await api(`/api/v1/search?q=zainab`, { cookie: teacher.cookie })).json.data.results as { kind: string }[];
+  expect(before.filter((h) => h.kind === "pupil")).toEqual([]);
+  await db.settingValue.create({
+    data: { scope: "BRANCH", branchId: home.id, key: "staff.viewAllPupils", value: true, status: "APPROVED" },
+  });
   const res = await api(`/api/v1/search?q=${encodeURIComponent("zainab")}`, { cookie: teacher.cookie });
   expect(res.status).toBe(200);
   expect(res.headers.get("cache-control")).toBe("no-store");

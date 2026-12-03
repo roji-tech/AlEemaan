@@ -2,6 +2,7 @@ import "../support/env";
 import { test, expect } from "@playwright/test";
 import { Role, createUser, db, seedInstance } from "../support/db";
 import { api, cookieHeader, loginAs } from "../support/http";
+import { letStaffSeeEveryPupil } from "../support/results-world";
 
 const STUDENTS_ROUTE = "/api/v1/students";
 
@@ -291,6 +292,11 @@ test.describe("Students API — who may read", () => {
       });
     inPrimary = await make(primary.id, "2026/SC01", "Prim");
     inSecondary = await make(secondary.id, "2026/SC02", "Sec");
+    // These are about WHICH BRANCHES a person reads. Both let staff see every pupil, so nothing here is refused for the narrower rule of task 0139 (class-teacher-tools covers that).
+    for (const branchId of [primary.id, secondary.id]) await letStaffSeeEveryPupil(branchId);
+  });
+  test.afterAll(async () => {
+    await db.settingValue.deleteMany({ where: { key: "staff.viewAllPupils" } });
   });
 
   const inBranch = async (role: Role, branchId: string) => {

@@ -1,3 +1,4 @@
+import { audit } from "@/lib/academics/structure";
 import { NextRequest } from "next/server";
 import { Role, AssignmentStatus } from "@prisma/client";
 import { withAuthGated } from "@/lib/auth/branch-gate";
@@ -64,6 +65,8 @@ export const POST = withAuthGated(
         ...parsed.data,
         createdById: auth.userId,
       });
+      // Who set it, also for someone with no staff record (task 0139: they see its hand-ins).
+      await audit(auth.userId, "ASSIGNMENT_CREATED", "Assignment", assignment.id, { branchId: assignment.branchId });
 
       return ok(assignment, {}, 201);
     } catch (error) {

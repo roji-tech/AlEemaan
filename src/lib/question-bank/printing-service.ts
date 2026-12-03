@@ -1,13 +1,10 @@
+import { mayViewPupil } from "@/lib/students/visibility";
 import { prisma } from "@/lib/db";
 import { reachForm } from "@/lib/forms/access";
 import { loadViewer } from "@/lib/question-bank/viewer";
 import { staffMaySee } from "@/lib/question-bank/rules";
 import { getEffectiveBankSettings } from "@/lib/question-bank/settings-service";
-import {
-  PrintTargetKind,
-  Role,
-  BankVisibility,
-} from "@prisma/client";
+import { PrintTargetKind, Role, BankVisibility } from "@prisma/client";
 import {
   canPrintTarget,
   canPupilPrintAttempt,
@@ -138,14 +135,15 @@ export async function printTarget(params: PrintTargetParams): Promise<{
 
   // 2. Validate recipient pupil if specified (Handout release per §7.7)
   let recipientStudent: { firstName: string; lastName: string; admissionNo: string } | null = null;
-  if (params.recipientStudentId) {
+  if (params.recipientStudentId && (await mayViewPupil(params.userId, params.recipientStudentId))) {
     recipientStudent = await prisma.studentRecord.findFirst({
       where: { id: params.recipientStudentId, branchId: params.branchId },
       select: { firstName: true, lastName: true, admissionNo: true },
     });
-    if (!recipientStudent) {
-      throw new PrintingServiceError("Recipient student not found in this branch.", 404, "NOT_FOUND");
-    }
+  }
+  // The same answer for a pupil of another branch and one this person may not read (task 0139).
+  if (params.recipientStudentId && !recipientStudent) {
+    throw new PrintingServiceError("Recipient student not found in this branch.", 404, "NOT_FOUND");
   }
 
   // 3. Resolve target facts and printable questions
@@ -245,7 +243,14 @@ export async function printTarget(params: PrintTargetParams): Promise<{
 
     case PrintTargetKind.FORM: {
       // a blank copy is for anyone who may view the form (the door of the route says who may print at all); a copy with the answer key is the managers'
-      if (!(await reachForm({ branchId: params.branchId, userId: params.userId, formId: params.targetId, access: params.includeAnswerKey ? "manage" : "view" }))) {
+      if (
+        !(await reachForm({
+          branchId: params.branchId,
+          userId: params.userId,
+          formId: params.targetId,
+          access: params.includeAnswerKey ? "manage" : "view",
+        }))
+      ) {
         throw new PrintingServiceError("Form not found in this branch.", 404, "NOT_FOUND");
       }
       const form = await prisma.form.findFirst({
@@ -281,7 +286,8 @@ export async function printTarget(params: PrintTargetParams): Promise<{
 
       docTitle = form.title;
       docInstructions = form.instructions;
-      kindLabel = form.kind === "PAPER_WORK" ? "PAPER WORK ASSIGNMENT" : form.kind === "QUESTIONNAIRE" ? "SURVEY & QUESTIONNAIRE" : "PRACTICE SET";
+      kindLabel =
+        form.kind === "PAPER_WORK" ? "PAPER WORK ASSIGNMENT" : form.kind === "QUESTIONNAIRE" ? "SURVEY & QUESTIONNAIRE" : "PRACTICE SET";
 
       for (const q of form.questions) {
         docTotalPoints += q.points;
@@ -328,7 +334,11 @@ export async function printTarget(params: PrintTargetParams): Promise<{
       );
 
       if (!permCheck.allowed) {
-        throw new PrintingServiceError(permCheck.reason ?? "Printing exam materials during near-exam window is restricted.", 403, "FORBIDDEN");
+        throw new PrintingServiceError(
+          permCheck.reason ?? "Printing exam materials during near-exam window is restricted.",
+          403,
+          "FORBIDDEN",
+        );
       }
 
       docTitle = quiz.title;
@@ -463,8 +473,16 @@ export async function listPrintLogs(params: ListPrintLogsParams) {
       reason: l.reason,
       createdAt: l.createdAt,
       printedBy: l.user ? { id: l.user.id, name: l.user.name, email: l.user.email } : null,
-      student: l.student ? { id: l.student.id, name: `${l.student.firstName} ${l.student.lastName}`, admissionNo: l.student.admissionNo } : null,
-      recipientStudent: l.recipientStudent ? { id: l.recipientStudent.id, name: `${l.recipientStudent.firstName} ${l.recipientStudent.lastName}`, admissionNo: l.recipientStudent.admissionNo } : null,
+      student: l.student
+        ? { id: l.student.id, name: `${l.student.firstName} ${l.student.lastName}`, admissionNo: l.student.admissionNo }
+        : null,
+      recipientStudent: l.recipientStudent
+        ? {
+            id: l.recipientStudent.id,
+            name: `${l.recipientStudent.firstName} ${l.recipientStudent.lastName}`,
+            admissionNo: l.recipientStudent.admissionNo,
+          }
+        : null,
     })),
   };
 }

@@ -1,3 +1,4 @@
+import { teacherSchemeRowIds } from "@/lib/academics/subject-schemes";
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
@@ -321,7 +322,12 @@ export async function listTemplates(branchId: string, includeArchived = false) {
 /// The live schemes a template may name: the branch's own (default or a class's) and the ones made for templates; not a school-wide or a teacher's scheme (those have a scope).
 async function usableSchemes(branchId: string) {
   const rows = await prisma.assessmentScheme.findMany({
-    where: { branchId, archivedAt: null, OR: [{ hosted: false }, { scopes: { none: {} } }] },
+    where: {
+      branchId,
+      archivedAt: null,
+      OR: [{ hosted: false }, { scopes: { none: {} } }],
+      id: { notIn: await teacherSchemeRowIds(prisma, branchId) },
+    },
     select: { id: true, name: true, classGroupId: true, hosted: true, classGroup: { select: { name: true } } },
     orderBy: { name: "asc" },
   });
@@ -389,7 +395,8 @@ async function checkSchemeChoice(tx: Tx, branchId: string, id: string) {
     where: { id, branchId, archivedAt: null, OR: [{ hosted: false }, { scopes: { none: {} } }] },
     select: { id: true },
   });
-  if (!row) throw new ConflictError("That assessment scheme does not exist in this branch, is archived, or cannot be used by a template.");
+  if (!row || (await teacherSchemeRowIds(tx, branchId)).includes(id))
+    throw new ConflictError("That assessment scheme does not exist in this branch, is archived, or cannot be used by a template.");
 }
 async function checkScaleChoice(tx: Tx, branchId: string, id: string) {
   if (!(await tx.gradeScale.findFirst({ where: { id, branchId, archivedAt: null }, select: { id: true } })))

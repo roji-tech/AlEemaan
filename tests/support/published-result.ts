@@ -19,10 +19,10 @@ export const SCHOOL = {
 };
 export const REMARKS = { teacher: "Works hard.", principal: "Keep it up." };
 
-export const asRole = async (role: Role, branchId: string): Promise<{ cookie: string }> => {
+export const asRole = async (role: Role, branchId: string): Promise<{ cookie: string; userId: string }> => {
   const user = await createUser();
   await db.membership.create({ data: { userId: user.id, branchId, role } });
-  return { cookie: cookieHeader((await loginAs(user)).token!) };
+  return { cookie: cookieHeader((await loginAs(user)).token!), userId: user.id };
 };
 
 export async function publishedWorld(options: { remarks?: boolean } = {}) {

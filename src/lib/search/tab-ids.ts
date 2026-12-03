@@ -2,7 +2,7 @@
 // tab without these changing, and a test fails when the index and these disagree. Labels stay with the pages; only the ids are shared.
 
 /// Settings (superadmins).
-export const SETTINGS_TAB_IDS = ["profile", "academics", "portal", "approval", "programs", "discipline", "signin"] as const;
+export const SETTINGS_TAB_IDS = ["profile", "academics", "portal", "staff", "approval", "programs", "discipline", "signin"] as const;
 /// Academics (administrators): the same ids as `components/academics/sections.ts`, which is the page's own list and is compared with this one by a test.
 export const ACADEMICS_TAB_IDS = ["classes", "subjects", "catalogue", "sessions", "grading", "staff", "departments", "promotion"] as const;
 /// Approvals: `self` is shown to superadmins only.

@@ -171,7 +171,8 @@ export async function transitionResults(actorUserId: string, role: Role, branchI
       const pendingDrafts = await tx.assessmentSchemeDraft.findMany({
         where: {
           OR: [{ id: { in: schemeIds } }, { approvedSchemeId: { in: schemeIds } }],
-          status: { in: [SettingStatus.PENDING, SettingStatus.REJECTED] },
+          // Anything but approved: waiting, rejected, or rejected and then edited back into a draft (task 0139).
+          status: { not: SettingStatus.APPROVED },
         },
       });
       if (pendingApprovals.length > 0 || pendingDrafts.length > 0) {

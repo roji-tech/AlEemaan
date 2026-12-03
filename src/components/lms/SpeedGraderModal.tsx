@@ -44,6 +44,8 @@ export function SpeedGraderModal({
 }: SpeedGraderModalProps) {
   const [submissionsList, setSubmissionsList] = useState<SubmissionItem[]>(initialSubmissions || []);
   const [loadingList, setLoadingList] = useState(false);
+  // Hand-ins left out because their pupils are not in this person's classes (task 0139).
+  const [hidden, setHidden] = useState(0);
   const [selectedIndex, setSelectedIndex] = useState(0);
 
   const selectedSub = submissionsList[selectedIndex];
@@ -64,6 +66,7 @@ export function SpeedGraderModal({
       if (res.ok) {
         const body = await res.json();
         setSubmissionsList(body.data || []);
+        setHidden(Number(body.meta?.hidden ?? 0));
       }
     } catch {
       // ignore
@@ -136,10 +139,18 @@ export function SpeedGraderModal({
   return (
     <Dialog open={isOpen} onClose={onClose} title={`Speed Grader: ${assignmentTitle}`} wide>
       <div className="space-y-4">
+        {!loadingList && hidden > 0 && (
+          <p className="text-sm text-fg-muted">
+            {hidden} {hidden === 1 ? "hand-in is" : "hand-ins are"} from pupils outside your classes and {hidden === 1 ? "is" : "are"} not
+            shown.
+          </p>
+        )}
         {loadingList ? (
           <p className="py-8 text-center text-sm text-fg-muted animate-pulse">Loading student submissions...</p>
         ) : submissionsList.length === 0 ? (
-          <p className="py-8 text-center text-sm text-fg-muted">No student submissions recorded for this assignment yet.</p>
+          <p className="py-8 text-center text-sm text-fg-muted">
+            {hidden > 0 ? "There is nothing here for you to mark." : "No student submissions recorded for this assignment yet."}
+          </p>
         ) : (
           <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
             {/* Student Submissions List */}
@@ -162,17 +173,11 @@ export function SpeedGraderModal({
                         {sub.student.firstName} {sub.student.lastName}
                       </span>
                       {sub.score !== null ? (
-                        <span
-                          className={`text-xs ${
-                            idx === selectedIndex ? "text-white font-bold" : "text-ok-fg font-semibold"
-                          }`}
-                        >
+                        <span className={`text-xs ${idx === selectedIndex ? "text-white font-bold" : "text-ok-fg font-semibold"}`}>
                           {sub.score}/{totalPoints}
                         </span>
                       ) : (
-                        <span className={`text-xs ${idx === selectedIndex ? "text-white" : "text-fg-muted"}`}>
-                          Ungraded
-                        </span>
+                        <span className={`text-xs ${idx === selectedIndex ? "text-white" : "text-fg-muted"}`}>Ungraded</span>
                       )}
                     </div>
                     <span className={`text-xs block ${idx === selectedIndex ? "text-white" : "text-fg-muted"}`}>

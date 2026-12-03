@@ -1,5 +1,6 @@
 "use client";
 
+import { useSearchQuery } from "@/components/ui/useSearchQuery";
 import { useEffect, useState } from "react";
 import { Alert } from "@/components/ui/Alert";
 import { Collection, Item, ItemInitials } from "@/components/ui/Collection";
@@ -25,8 +26,8 @@ function Chip({ tone, children }: { tone: keyof typeof TONE; children: React.Rea
 }
 
 export function GuardiansPanel({ onNotice }: { onNotice: (text: string) => void }) {
-  const [searchText, setSearchText] = useState("");
-  const [q, setQ] = useState("");
+  const [searchText, setSearchText] = useSearchQuery();
+  const [q, setQ] = useState(searchText.trim());
   const [status, setStatus] = useState("");
   const [open, setOpen] = useState<string | null>(null);
   const layout = useCollectionView("users-guardians", { defaultView: "grid" });

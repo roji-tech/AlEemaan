@@ -3,6 +3,7 @@ import { test, expect } from "@playwright/test";
 import { BankQuestionType, FormKind, FormStatus, Gender, Role, BankVisibility, PrintTargetKind } from "@prisma/client";
 import { createUser, db, resetDatabase, seedInstance, type TestUser } from "../support/db";
 import { api, cookieHeader, loginAs } from "../support/http";
+import { makeClassTeacher } from "../support/results-world";
 
 const PUPIL_1_DOB = "2013-05-10";
 const PUPIL_2_DOB = "2014-06-15";
@@ -366,18 +367,25 @@ test.describe("Printing API (Task 0032 Slice 10)", () => {
     });
 
     // 1. Teacher prints handout explicitly releasing it to Student 1
-    const printRes = await api("/api/v1/question-bank/print", {
-      method: "POST",
-      cookie: teacher1Cookie,
-      body: {
-        branchId: home.id,
-        targetKind: PrintTargetKind.FORM,
-        targetId: form.id,
-        recipientStudentId: student1.id,
-        reason: "Accommodated paper handout for offline study",
-        format: "json",
-      },
-    });
+    const release = () =>
+      api("/api/v1/question-bank/print", {
+        method: "POST",
+        cookie: teacher1Cookie,
+        body: {
+          branchId: home.id,
+          targetKind: PrintTargetKind.FORM,
+          targetId: form.id,
+          recipientStudentId: student1.id,
+          reason: "Accommodated paper handout for offline study",
+          format: "json",
+        },
+      });
+    // not to a pupil the teacher may not read (task 0139): nothing is printed or logged
+    expect((await release()).status).toBe(404);
+    expect(await db.questionBankPrintLog.count()).toBe(0);
+    const { classArmId } = await db.studentEnrollment.findFirstOrThrow({ where: { studentId: student1.id } });
+    await makeClassTeacher(teacher1.id, home.id, classArmId!);
+    const printRes = await release();
 
     expect(printRes.status).toBe(200);
     const watermark = printRes.json.data.watermark;
@@ -450,10 +458,9 @@ test.describe("Printing API (Task 0032 Slice 10)", () => {
     const p1Cookie = await portalCookie(student1.admissionNo, PUPIL_1_DOB);
 
     // 3. Attempt to print while in-progress is refused
-    const inProgressRes = await api(
-      `/api/v1/portal/students/${student1.id}/question-bank/practice/${session.id}/print?format=json`,
-      { cookie: p1Cookie },
-    );
+    const inProgressRes = await api(`/api/v1/portal/students/${student1.id}/question-bank/practice/${session.id}/print?format=json`, {
+      cookie: p1Cookie,
+    });
     expect(inProgressRes.status).toBe(400);
     expect(inProgressRes.json.error.message).toContain("only print completed practice sessions");
 
@@ -464,10 +471,9 @@ test.describe("Printing API (Task 0032 Slice 10)", () => {
     });
 
     // 5. Printing completed practice session succeeds
-    const completedRes = await api(
-      `/api/v1/portal/students/${student1.id}/question-bank/practice/${session.id}/print?format=json`,
-      { cookie: p1Cookie },
-    );
+    const completedRes = await api(`/api/v1/portal/students/${student1.id}/question-bank/practice/${session.id}/print?format=json`, {
+      cookie: p1Cookie,
+    });
     expect(completedRes.status).toBe(200);
     expect(completedRes.json.data.title).toContain("Photosynthesis Basics");
     expect(completedRes.json.data.watermark).toContain(student1.name);
@@ -481,10 +487,9 @@ test.describe("Printing API (Task 0032 Slice 10)", () => {
     expect(log.targetKind).toBe(PrintTargetKind.PRACTICE_SESSION);
 
     // 6. Cross-student portal isolation: student 1 cannot print student 2's session
-    const crossStudentRes = await api(
-      `/api/v1/portal/students/${student2.id}/question-bank/practice/${session.id}/print?format=json`,
-      { cookie: p1Cookie },
-    );
+    const crossStudentRes = await api(`/api/v1/portal/students/${student2.id}/question-bank/practice/${session.id}/print?format=json`, {
+      cookie: p1Cookie,
+    });
     expect(crossStudentRes.status).toBe(403);
   });
 

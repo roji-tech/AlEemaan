@@ -12,8 +12,11 @@ export const dynamic = "force-dynamic";
 
 // Entering marks, reviewing and publishing them, and the report cards (Slice P2d). The page offers the branches the person holds a STAFF role in (a superadmin: all)
 // and whether they administer each. It is display: the results APIs behind every list and button decide, on every request.
-export default async function ResultsPage() {
+export default async function ResultsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { session, isAdmin, isSuperAdmin } = await requirePageSession();
+  // A link from a class page (task 0139): the tab, class and subject to open on. Only what the person may choose is used (the panels check against their own lists).
+  const query = await searchParams;
+  const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
   const visible = await branchIdsFor(session.userId);
   const scope = await adminScope(session.userId);
   const approverIn = new Set(await approverBranchIds(session.userId)); // where they approve results as a member (task 0039), not as an administrator
@@ -58,6 +61,9 @@ export default async function ResultsPage() {
           }))}
           isAdmin={isAdmin}
           isSuperAdmin={isSuperAdmin}
+          initialTab={one(query.tab)}
+          initialArmId={one(query.arm)}
+          initialSubjectId={one(query.subject)}
         />
       )}
     </div>

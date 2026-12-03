@@ -1,5 +1,6 @@
 "use client";
 
+import { useSearchQuery } from "@/components/ui/useSearchQuery";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useNotice } from "@/components/ui/Toaster";
 import { Alert } from "@/components/ui/Alert";
@@ -45,7 +46,7 @@ export function DepartmentsPanel({
   const [headReview, setHeadReview] = useState<boolean | null>(null);
   const [departments, setDepartments] = useState<Department[] | null>(null);
   const [archived, setArchived] = useState(false);
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useSearchQuery();
   const [page, setPage] = useState(1);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useNotice();

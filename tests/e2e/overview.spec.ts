@@ -35,7 +35,7 @@ test("a new school is told what to set up first, each with a link to do it", asy
   await expectAccessible(page, "the overview of a new school");
 
   await todo.getByRole("link", { name: "Create a session" }).click();
-  await expect(page).toHaveURL(/\/academics\?section=sessions/);
+  await expect(page).toHaveURL(/\/academics\?tab=sessions/);
   await expect(page.getByRole("dialog").getByRole("heading", { name: "New academic session" })).toBeVisible();
 });
 
@@ -60,7 +60,7 @@ test("the figures count real records and open the page they count", async ({ pag
   await expect(page).toHaveURL(/\/academics$/);
   await page.goBack();
   await page.getByRole("link", { name: /^Branches with an active session/ }).click();
-  await expect(page).toHaveURL(/\/academics\?section=sessions/);
+  await expect(page).toHaveURL(/\/academics\?tab=sessions/);
   await expect(page.getByRole("tab", { name: "Sessions", exact: true })).toHaveAttribute("aria-selected", "true");
 });
 

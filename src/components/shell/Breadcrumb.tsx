@@ -4,10 +4,11 @@ import { usePathname } from "next/navigation";
 import { PAGE_LABELS } from "./nav";
 
 /// "Admin / Branches" — where you are, in the top bar. Two levels only: the person's section
-/// and the page (there are no deeper pages yet). `aria-current="page"` marks the last crumb.
+/// and the page. `aria-current="page"` marks the last crumb.
 export function Breadcrumb({ section }: { section: string }) {
   const pathname = usePathname();
-  const page = PAGE_LABELS[pathname];
+  // A class's own page (task 0139) is the one address with an id in it.
+  const page = PAGE_LABELS[pathname] ?? (pathname.startsWith("/my-classes/") ? "My class" : undefined);
 
   return (
     <nav aria-label="Breadcrumb">

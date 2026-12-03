@@ -4,7 +4,8 @@ import { withAuthGated } from "@/lib/auth/branch-gate";
 import { type AuthContext } from "@/lib/auth/with-auth";
 import { ok, fail } from "@/lib/api/envelope";
 import { gradeSubmissionSchema } from "@/lib/lms/validation";
-import { gradeSubmission, LmsError } from "@/lib/lms/service";
+import { gradeSubmission, getAssignmentById, LmsError } from "@/lib/lms/service";
+import { handInsFor, setterOf } from "@/lib/lms/audience";
 import { readJsonObject } from "@/lib/api/validate";
 
 interface RouteParams {
@@ -32,6 +33,12 @@ export const PATCH = withAuthGated(
       if (!parsed.success) {
         return fail(parsed.error.issues[0]?.message ?? "Invalid grade payload", 400, "VALIDATION");
       }
+
+      // Only a hand-in this person may see can be marked by them (task 0139); any other is the same "not found" as an unknown one.
+      const assignment = await getAssignmentById(branchId, assignmentId);
+      const named = assignment.submissions.filter((s) => s.id === subId);
+      if ((await handInsFor(auth.userId, branchId, await setterOf(assignment), named)).rows.length === 0)
+        return fail("Submission not found", 404);
 
       const graded = await gradeSubmission(branchId, assignmentId, subId, parsed.data, auth.userId);
 

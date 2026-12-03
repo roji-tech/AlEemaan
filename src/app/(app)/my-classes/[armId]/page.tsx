@@ -1,0 +1,305 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { Role } from "@prisma/client";
+import { prisma } from "@/lib/db";
+import { requirePageSession } from "@/lib/auth/page-session";
+import { resolveBranchRole } from "@/lib/auth/branch-access";
+import { checkArmAttendanceAccess } from "@/lib/attendance/access";
+import { classLabel, isHiddenArm } from "@/lib/academics/class-label";
+import { classSubjectChoices } from "@/lib/academics/class-subjects";
+import { gradingInUse, marksOf, statusRows, termNow } from "@/lib/academics/staff-overview";
+import { staffPermissionsOf } from "@/lib/academics/staff-permissions";
+import { teachingArms } from "@/lib/academics/teaching";
+import { CURRENT_PLACE } from "@/lib/students/visibility";
+import { LIVE_STAFF } from "@/lib/drafts/live";
+import { SubjectTeachers } from "@/components/teaching/SubjectTeachers";
+import { PageHeader } from "@/components/shell/PageHeader";
+import { ArabicText } from "@/components/ui/ArabicText";
+import { ItemInitials } from "@/components/ui/Collection";
+import { ArrowLeftIcon } from "@/components/ui/icons";
+import { AddClassSubjects } from "@/components/teaching/AddClassSubjects";
+import { GradingCards } from "@/components/teaching/GradingCards";
+import { MarksBar, marksStages } from "@/components/teaching/TeachingSections";
+
+export const metadata: Metadata = { title: "My class" };
+export const dynamic = "force-dynamic";
+
+// One class arm for the people who work with it (task 0139): its class teacher, its subject teachers and the branch's administrators; anyone else gets "not found". It shows and links;
+// every API behind a link or button decides again.
+
+const TILE = "rounded-2xl border border-line bg-surface p-5 shadow-card";
+const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
+const HEADING = "text-sm font-semibold tracking-wider text-fg-muted uppercase";
+const SECONDARY = `inline-flex min-h-11 items-center justify-center rounded-xl border border-line-strong bg-surface px-4 text-sm font-semibold text-fg hover:bg-surface-2 ${FOCUS}`;
+const PRIMARY = `inline-flex min-h-11 items-center justify-center rounded-xl bg-brand-strong px-4 text-sm font-semibold text-white hover:bg-brand-strong-hover ${FOCUS}`;
+
+const query = (params: Record<string, string>) => new URLSearchParams(params).toString();
+
+export default async function MyClassPage({ params }: { params: Promise<{ armId: string }> }) {
+  const { session } = await requirePageSession();
+  const { armId } = await params;
+  const arm = await prisma.classArm.findFirst({
+    where: { id: armId, archivedAt: null, classGroup: { archivedAt: null } },
+    select: {
+      id: true,
+      name: true,
+      isDefault: true,
+      arabicText: true,
+      branchId: true,
+      classGroupId: true,
+      branch: { select: { name: true } },
+      classGroup: { select: { name: true, arabicText: true, arms: { where: { archivedAt: null }, select: { id: true } } } },
+      classTeacher: { select: { title: true, firstName: true, lastName: true, archivedAt: true } },
+    },
+  });
+  if (!arm) notFound();
+  const role = await resolveBranchRole(session.userId, arm.branchId);
+  if (!role) notFound();
+  const mine = (await teachingArms(session.userId, [arm.branchId])).find((a) => a.armId === arm.id);
+  const isAdmin = role === Role.ADMIN;
+  if (!isAdmin && !mine) notFound();
+
+  const [offerings, assignments, permissions, term, enrolments, attendance] = await Promise.all([
+    prisma.subjectOffering.findMany({
+      where: { branchId: arm.branchId, classGroupId: arm.classGroupId, subject: { archivedAt: null } },
+      orderBy: [{ sortOrder: { sort: "asc", nulls: "last" } }, { createdAt: "asc" }, { id: "asc" }],
+      select: { subject: { select: { id: true, name: true, arabicText: true, catalog: { select: { arabicText: true } } } } },
+    }),
+    prisma.staffSubjectAssignment.findMany({
+      where: { branchId: arm.branchId, classArmId: arm.id, staffRecord: { archivedAt: null } },
+      orderBy: { createdAt: "asc" },
+      select: { id: true, subjectId: true, staffRecordId: true, staffRecord: { select: { title: true, firstName: true, lastName: true } } },
+    }),
+    staffPermissionsOf(arm.branchId),
+    termNow(arm.branchId),
+    prisma.studentEnrollment.findMany({
+      where: { branchId: arm.branchId, classArmId: arm.id, ...CURRENT_PLACE, student: { archivedAt: null } },
+      orderBy: [{ student: { lastName: "asc" } }, { student: { firstName: "asc" } }, { student: { id: "asc" } }],
+      select: {
+        student: {
+          select: {
+            id: true,
+            firstName: true,
+            middleName: true,
+            lastName: true,
+            arabicText: true,
+            admissionNo: true,
+            gender: true,
+            isDraft: true,
+          },
+        },
+      },
+    }),
+    checkArmAttendanceAccess(arm.branchId, session.userId, arm.id),
+  ]);
+  const pupils = enrolments.map((e) => e.student);
+  const counted = pupils.filter((p) => !p.isDraft).length;
+  const rows = term.term ? await statusRows([term.term.id], [arm.id]) : [];
+
+  const teaches = new Set(mine?.subjects.map((s) => s.id) ?? []);
+  const isClassTeacher = mine?.isClassTeacher ?? false;
+  const mayWrite = role === Role.ADMIN || role === Role.TEACHING_STAFF;
+  // The same rule as `mayEnterResults`; the results API decides again.
+  const mayEnter = (subjectId: string) =>
+    isAdmin || (mayWrite && (teaches.has(subjectId) || (isClassTeacher && permissions.classTeacherEnterMarks)));
+  const mayAdd = isAdmin || (mayWrite && isClassTeacher && permissions.classTeacherAddSubjects);
+  const offered = offerings.map((o) => o.subject);
+  const mayTakeFromCatalogue = isAdmin || permissions.classTeacherAddFromCatalogue;
+  const choices = mayAdd ? await classSubjectChoices(arm.branchId, arm.classGroupId, mayTakeFromCatalogue) : null;
+
+  const label = classLabel(arm.classGroup.name, arm);
+  const arabic = [arm.classGroup.arabicText, isHiddenArm(arm) ? null : arm.arabicText].filter(Boolean).join(" ");
+  const teacher = arm.classTeacher && !arm.classTeacher.archivedAt ? arm.classTeacher : null;
+  const person = (p: { title: string | null; firstName: string; lastName: string }) =>
+    [p.title, p.firstName, p.lastName].filter(Boolean).join(" ");
+  const myPart = [
+    isClassTeacher && "You are the class teacher",
+    teaches.size > 0 && `You teach ${mine!.subjects.map((s) => s.name).join(", ")}`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  // Administrators assign subject teachers here too.
+  const staff = isAdmin
+    ? await prisma.staffRecord.findMany({
+        where: { branchId: arm.branchId, ...LIVE_STAFF },
+        orderBy: [{ firstName: "asc" }, { lastName: "asc" }, { id: "asc" }],
+        select: { id: true, title: true, firstName: true, lastName: true, userId: true },
+      })
+    : [];
+  // The class's own marking and any subject scheme that marks this arm; the branch's default is left to the overview.
+  const grading = (
+    await gradingInUse(
+      { branchId: arm.branchId, branchName: arm.branch.name },
+      [{ branchId: arm.branchId, classGroupId: arm.classGroupId, label }],
+      [arm.id],
+    )
+  ).filter((g) => !g.isDefault || g.classes.length > 0);
+  const where = { branch: arm.branchId, arm: arm.id };
+
+  return (
+    <div className="space-y-8">
+      <div className="space-y-3">
+        <Link
+          href="/dashboard"
+          prefetch={false}
+          className={`inline-flex min-h-11 items-center gap-2 rounded-md text-sm font-semibold text-brand-fg hover:underline ${FOCUS}`}
+        >
+          <ArrowLeftIcon aria-hidden="true" className="h-4 w-4" />
+          Overview
+        </Link>
+        <PageHeader
+          title={label}
+          description={
+            <>
+              {arm.branch.name} · {teacher ? `Class teacher: ${person(teacher)}` : "No class teacher yet"}
+              {myPart && <span className="block">{myPart}</span>}
+            </>
+          }
+        />
+        {arabic && (
+          <p className="text-lg text-fg">
+            <ArabicText value={arabic} />
+          </p>
+        )}
+        <nav aria-label={`Work for ${label}`} className="flex flex-wrap gap-2">
+          {attendance.allowed && (
+            <Link href={`/attendance?${query(where)}`} prefetch={false} className={SECONDARY}>
+              Attendance
+            </Link>
+          )}
+          <Link href={`/results?${query({ tab: "cards", ...where })}`} prefetch={false} className={SECONDARY}>
+            Report cards
+          </Link>
+          <Link href={`/timetable?${query({ branch: arm.branchId })}`} prefetch={false} className={SECONDARY}>
+            Timetable
+          </Link>
+          <Link href={`/lms?${query({ branch: arm.branchId })}`} prefetch={false} className={SECONDARY}>
+            Coursework
+          </Link>
+        </nav>
+      </div>
+
+      <section aria-labelledby="class-subjects-heading">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 id="class-subjects-heading" className={HEADING}>
+            Subjects
+          </h2>
+          {choices && (
+            <AddClassSubjects
+              armId={arm.id}
+              className={arm.classGroup.name}
+              severalArms={arm.classGroup.arms.length > 1}
+              branch={choices.branch}
+              catalogue={choices.catalogue}
+            />
+          )}
+        </div>
+        {!term.term && <p className="mt-2 text-sm text-fg-muted">No current term is set, so marks are not counted.</p>}
+        {offered.length === 0 ? (
+          <p className="mt-4 rounded-2xl border border-dashed border-line-strong p-6 text-center text-sm text-fg-muted">
+            This class studies no subjects yet, so there are no marks to enter.{" "}
+            {mayAdd ? "Add its subjects to begin." : "An administrator or the class teacher adds them."}
+          </p>
+        ) : (
+          <ul className={`mt-4 divide-y divide-line ${TILE} py-2`}>
+            {offered.map((s) => {
+              const teachers = assignments.filter((a) => a.subjectId === s.id).map((a) => person(a.staffRecord));
+              const seesMarks = isAdmin || isClassTeacher || teaches.has(s.id);
+              const marks = term.term && seesMarks ? marksOf(rows, arm.id, s.id, counted) : null;
+              const arabicName = s.arabicText ?? s.catalog?.arabicText;
+              return (
+                <li key={s.id} className="flex flex-col gap-3 py-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="min-w-0 sm:flex-1">
+                    <p className="font-semibold wrap-break-word text-fg">
+                      {s.name} {arabicName && <ArabicText value={arabicName} />}
+                    </p>
+                    {isAdmin ? (
+                      <SubjectTeachers
+                        armId={arm.id}
+                        classLabel={label}
+                        subject={{ id: s.id, name: s.name }}
+                        assigned={assignments
+                          .filter((a) => a.subjectId === s.id)
+                          .map((a) => ({ assignmentId: a.id, staffId: a.staffRecordId, name: person(a.staffRecord) }))}
+                        staff={staff.map((p) => ({ id: p.id, name: person(p), signsIn: p.userId !== null }))}
+                      />
+                    ) : (
+                      <p className="text-sm text-fg-muted">
+                        {teachers.length > 0 ? `Taught by ${teachers.join(", ")}` : "No subject teacher yet"}
+                      </p>
+                    )}
+                  </div>
+                  {marks && (
+                    <div className="sm:w-56">
+                      <MarksBar marks={marks} />
+                      {marksStages(marks) && <p className="text-xs text-fg-muted">{marksStages(marks)}</p>}
+                    </div>
+                  )}
+                  {mayEnter(s.id) && (
+                    <Link
+                      href={`/results?${query({ ...where, subject: s.id })}`}
+                      prefetch={false}
+                      aria-label={`Enter marks for ${s.name}`}
+                      className={PRIMARY}
+                    >
+                      Enter marks
+                    </Link>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
+
+      <section aria-labelledby="class-pupils-heading">
+        <h2 id="class-pupils-heading" className={HEADING}>
+          Pupils ({pupils.length})
+        </h2>
+        {pupils.length === 0 ? (
+          <p className="mt-4 rounded-2xl border border-dashed border-line-strong p-6 text-center text-sm text-fg-muted">
+            No pupil is placed in this class in the active session.
+          </p>
+        ) : (
+          <ul className={`mt-4 divide-y divide-line ${TILE} py-2`}>
+            {pupils.map((p) => {
+              const name = [p.firstName, p.middleName, p.lastName].filter(Boolean).join(" ");
+              return (
+                <li key={p.id} className="relative flex items-center gap-3 py-3">
+                  <ItemInitials text={`${p.firstName[0] ?? ""}${p.lastName[0] ?? ""}`.toUpperCase()} />
+                  <div className="min-w-0 flex-1">
+                    <p className="font-semibold wrap-break-word text-fg">
+                      <Link
+                        href={`/students?${query({ branch: arm.branchId, q: p.admissionNo })}`}
+                        prefetch={false}
+                        className={`rounded after:absolute after:inset-0 after:content-[''] hover:underline ${FOCUS}`}
+                      >
+                        {name}
+                      </Link>{" "}
+                      {p.arabicText && <ArabicText value={p.arabicText} />}
+                    </p>
+                    <p className="text-sm text-fg-muted">
+                      {p.admissionNo}
+                      {p.gender ? ` · ${p.gender === "MALE" ? "Male" : "Female"}` : ""}
+                      {p.isDraft ? " · Draft" : ""}
+                    </p>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
+
+      <section aria-labelledby="class-grading-heading">
+        <h2 id="class-grading-heading" className={HEADING}>
+          Assessment and grading
+        </h2>
+        <div className="mt-4">
+          <GradingCards items={grading} showBranch={false} />
+        </div>
+      </section>
+    </div>
+  );
+}

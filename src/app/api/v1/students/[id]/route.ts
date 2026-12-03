@@ -6,6 +6,7 @@ import { studentBranchId, studentNotFound } from "@/lib/students/scope";
 import { withBranch } from "@/lib/auth/with-branch";
 import { branchIdsFor } from "@/lib/auth/branch-access";
 import { getStudent, updateStudent, archiveStudent, studentUpdateSchema } from "@/lib/students/service";
+import { pupilRestriction } from "@/lib/students/visibility";
 import { readJsonBody } from "@/lib/api/validate";
 
 type Context = { params: Promise<{ id: string }> };
@@ -18,7 +19,8 @@ export const GET = withAuth<Context>(
   async (_req, auth, context) => {
     const { id } = await context.params;
     try {
-      const student = await getStudent(id, await branchIdsFor(auth.userId));
+      // A pupil outside the reader's own classes (task 0139) is the same "not found" as another branch's.
+      const student = await getStudent(id, await branchIdsFor(auth.userId), await pupilRestriction(auth.userId));
       if (!student) {
         return fail(`Student "${id}" not found`, 404, "NOT_FOUND");
       }

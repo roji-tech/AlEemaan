@@ -1,0 +1,127 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { Alert } from "@/components/ui/Alert";
+import { SwitchField } from "@/components/ui/SwitchField";
+import { getJson, sendJson } from "@/components/auth/postJson";
+
+// What a branch lets its staff and class teachers do (task 0139): shown on Settings (a superadmin, every branch) and on Academics > Staff (that branch). Each switch is saved as it is
+// flipped; the API decides who may and audits the change.
+
+type Permissions = {
+  viewAllPupils: boolean;
+  classTeacherEnterMarks: boolean;
+  classTeacherAddSubjects: boolean;
+  classTeacherAddFromCatalogue: boolean;
+};
+
+const SWITCHES: { name: keyof Permissions; label: string; hint: string; under?: keyof Permissions }[] = [
+  {
+    name: "viewAllPupils",
+    label: "Staff see every pupil of the branch",
+    hint: "Off: staff who are not administrators see only the pupils of classes they are class teacher of or teach a subject in.",
+  },
+  {
+    name: "classTeacherEnterMarks",
+    label: "Class teachers enter marks for all their class's subjects",
+    hint: "Off: marks are entered by the teacher assigned to each subject (and by administrators).",
+  },
+  {
+    name: "classTeacherAddSubjects",
+    label: "Class teachers add subjects to their class",
+    hint: "They can add, never remove. Subjects belong to the class, so every arm of it gets them.",
+  },
+  {
+    name: "classTeacherAddFromCatalogue",
+    label: "... including from the school's subject catalogue",
+    hint: "Adding one from the catalogue also makes it a subject of this branch.",
+    under: "classTeacherAddSubjects",
+  },
+];
+
+function BranchSwitches({ branch, showName }: { branch: { id: string; name: string }; showName: boolean }) {
+  const [permissions, setPermissions] = useState<Permissions | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    let live = true;
+    void getJson(`/api/v1/settings/staff-permissions?branchId=${encodeURIComponent(branch.id)}`).then((reply) => {
+      if (!live) return;
+      if (reply.ok) {
+        setError(null);
+        setPermissions(reply.data!.permissions as Permissions);
+      } else setError(reply.message ?? "Couldn't load these settings.");
+    });
+    return () => {
+      live = false;
+    };
+  }, [branch.id]);
+
+  async function set(name: keyof Permissions, on: boolean) {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    const reply = await sendJson("/api/v1/settings/staff-permissions", "PUT", { branchId: branch.id, [name]: on });
+    setBusy(false);
+    if (!reply.ok) return setError(reply.message ?? "That didn't work.");
+    setPermissions(reply.data!.permissions as Permissions);
+  }
+
+  return (
+    <div className="space-y-2">
+      {showName && <h3 className="text-sm font-semibold text-fg">{branch.name}</h3>}
+      {error && <Alert variant="error">{error}</Alert>}
+      {!permissions ? (
+        !error && (
+          <p className="text-sm text-fg-muted" aria-busy="true">
+            Loading…
+          </p>
+        )
+      ) : (
+        <ul className="space-y-2">
+          {SWITCHES.map((s) => {
+            const blocked = s.under !== undefined && !permissions[s.under];
+            return (
+              <li key={s.name} className={s.under ? "pl-6" : ""}>
+                <SwitchField
+                  label={
+                    showName ? (
+                      <span>
+                        {s.label}
+                        <span className="sr-only"> ({branch.name})</span>
+                      </span>
+                    ) : (
+                      s.label
+                    )
+                  }
+                  checked={permissions[s.name] && !blocked}
+                  disabled={busy || blocked}
+                  onChange={(e) => void set(s.name, e.target.checked)}
+                />
+                <p className="pl-14 text-xs text-fg-muted">{s.hint}</p>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+export function StaffPermissionsPanel({ branches }: { branches: { id: string; name: string }[] }) {
+  if (branches.length === 0) return null;
+  return (
+    <section aria-labelledby="staff-permissions-heading" className="space-y-4 rounded-2xl border border-line bg-surface p-5 shadow-card">
+      <div>
+        <h2 id="staff-permissions-heading" className="text-base font-semibold text-fg">
+          What staff and class teachers may do
+        </h2>
+        {branches.length === 1 && <p className="text-sm text-fg-muted">{branches[0].name}</p>}
+      </div>
+      {branches.map((b) => (
+        <BranchSwitches key={b.id} branch={b} showName={branches.length > 1} />
+      ))}
+    </section>
+  );
+}

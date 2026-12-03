@@ -5,6 +5,8 @@ import { adminScope, branchIdsFor, mayAdminister } from "@/lib/auth/branch-acces
 import { PageHeader } from "@/components/shell/PageHeader";
 import { StudentsPanel } from "@/components/students/StudentsPanel";
 import { branchAdminMaySuspend } from "@/lib/standing/settings-service";
+import { staffPermissionsIn } from "@/lib/academics/staff-permissions";
+import { teachingArms } from "@/lib/academics/teaching";
 import { ProgramPlaceStatus } from "@prisma/client";
 import { viewerOf } from "@/lib/programs/access";
 import { schoolEnabled } from "@/lib/programs/common";
@@ -42,6 +44,13 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
     ),
   );
 
+  // Where this person sees only the pupils of their own classes (task 0139): which arms those are, for the class filter and the words on screen. The API does the narrowing.
+  const asStaff = branches.filter((b) => !mayAdminister(scope, b.id)).map((b) => b.id);
+  const permissions = await staffPermissionsIn(asStaff);
+  const narrowed = asStaff.filter((id) => !permissions.get(id)!.viewAllPupils);
+  const arms = await teachingArms(session.userId, narrowed);
+  const ownClasses = Object.fromEntries(narrowed.map((id) => [id, arms.filter((a) => a.branchId === id).map((a) => a.armId)]));
+
   // A branch made for a program (task 0043, 8.6) says how pupils of the other branches join it (task 0110), to whoever has a place in that program: a super admin may add them (while
   // programs are on for the school), and a super admin or program admin sees how many there are. Display only: the program's API decides on every request.
   const ownPrograms = await prisma.program.findMany({
@@ -73,7 +82,9 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
         description={
           isAdmin
             ? "Register pupils, put them in a class, keep guardian contacts, and import a whole class from a spreadsheet. Nothing is ever deleted - pupils are archived."
-            : "The pupils of your branches. Only an administrator of a branch can change them."
+            : narrowed.length > 0
+              ? "The pupils of your classes. Only an administrator of a branch can change them."
+              : "The pupils of your branches. Only an administrator of a branch can change them."
         }
       />
       {branches.length === 0 ? (
@@ -84,6 +95,7 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
         <StudentsPanel
           standingCan={standingCan}
           programs={programs}
+          ownClasses={ownClasses}
           initialBranchId={one(query.branch)}
           initialQuery={one(query.q)?.slice(0, 64)}
           branches={branches.map((b) => ({ id: b.id, name: b.name, canEdit: mayAdminister(scope, b.id) }))}
