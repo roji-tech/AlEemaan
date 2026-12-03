@@ -72,7 +72,7 @@ test("a class teacher edits from the Students list: Edit on their own pupils ope
   page,
 }) => {
   const { branch, mine, teacher } = await world();
-  const other = await resultsWorld(branch.id, "elsewhere");
+  const other = await resultsWorld(branch.id, "elsewhere", true);
   await db.settingValue.create({
     data: { scope: "BRANCH", branchId: branch.id, key: "staff.viewAllPupils", value: true, status: "APPROVED" },
   });
@@ -136,9 +136,13 @@ test("a staff file: reached from the staff list by an administrator and from Acc
   await page.getByRole("link", { name: new RegExp(mine.group.name) }).click();
   await expect(page).toHaveURL(new RegExp(`/my-classes/${mine.arm.id}$`));
 
+  // the app's own "not found" page (the built-in one is refused by the content-security policy), and nothing of the colleague
   await page.goto(`/staff/${colleague.id}`);
+  await expect(page.getByRole("heading", { level: 1, name: "Not found" })).toBeVisible();
   await expect(page.getByRole("heading", { level: 1, name: /Colleague/ })).toHaveCount(0);
   await expect(page.getByText("Secret Street")).toHaveCount(0);
+  await expectAccessible(page, "the not found page");
+  expect(await noSideScroll(page)).toBe(true);
 });
 
 test("a pupil's profile prints as one A4 sheet with only the sheet on it", async ({ page }) => {

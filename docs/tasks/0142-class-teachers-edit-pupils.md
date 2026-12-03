@@ -1,7 +1,7 @@
 # 0142: Class teachers correct their own pupils' details
 
 - **Period / Focus:** 2026-12-03 (requested by the maintainer)
-- **Status:** In Progress
+- **Status:** Completed
 - **Priority:** High
 - **Assignee:** Agent
 - **Target Branch / PR:** `claude/people-pages` -> `dev`
@@ -34,3 +34,5 @@ The Students list and grid show **Edit** on the pupils a class teacher may corre
 - [x] browser: a class teacher corrects a name; the switch turned off
 
 Run 2026-12-03 and released to production the same day (#396, #397, #398): unit and area API specs 2028 passed; browser specs for the screens touched, desktop and phone, passed after the "not found" fix (1716 passed in the re-run). The full browser suite was not run.
+
+Run 2026-12-03 on the release candidate: unit, the related API specs and the browser specs for these screens passed (details in the release pull request). The whole browser suite was not run.
