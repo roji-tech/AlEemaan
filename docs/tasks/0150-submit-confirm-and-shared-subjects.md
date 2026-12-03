@@ -1,7 +1,7 @@
 # TASK-0150: Confirm before submitting marks; subjects with several teachers
 
 - **Requested:** 2026-12-03, by the maintainer.
-- **Status:** In progress
+- **Status:** In `dev` (#406, 2026-12-03). Not yet on `master` or `prod`.
 - **Release:** 1 (no database change)
 
 ## What was asked
@@ -25,6 +25,6 @@ A teacher may submit only the marks they entered (an administrator may submit an
 
 ## Verification
 
-- [ ] API: the sheet marks own and others' drafts; a shared sheet submits in two halves
-- [ ] Browser: cancel sends nothing; confirm submits
-- [ ] `tsc`, lint, format, build
+- [x] API: the sheet marks own and others' drafts; a shared sheet submits in two halves
+- [x] Browser: cancel sends nothing; confirm submits
+- [x] `tsc`, lint, format, build
