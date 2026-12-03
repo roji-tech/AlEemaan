@@ -1,7 +1,7 @@
 # 0143: A staff member's file page
 
 - **Period / Focus:** 2026-12-03 (requested by the maintainer)
-- **Status:** In Progress
+- **Status:** Completed
 - **Priority:** High
 - **Assignee:** Agent
 - **Target Branch / PR:** `claude/people-pages` -> `dev`
@@ -20,5 +20,7 @@
 
 ## 3. Verification
 
-- [ ] tsc, eslint, prettier, build, unit tests
-- [ ] browser: administrator, the person themself, a colleague (refused), phone width, accessibility scan
+- [x] tsc, eslint, prettier, build, unit tests
+- [x] browser: administrator, the person themself, a colleague (refused), phone width, accessibility scan
+
+Run 2026-12-03 and released to production the same day (#396, #397, #398): unit and area API specs 2028 passed; browser specs for the screens touched, desktop and phone, passed after the "not found" fix (1716 passed in the re-run). The full browser suite was not run.

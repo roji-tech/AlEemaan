@@ -29,6 +29,8 @@ The Students list and grid show **Edit** on the pupils a class teacher may corre
 
 ## 3. Verification
 
-- [ ] tsc, eslint, prettier, build, unit tests
-- [ ] API: who may and may not, refused fields, switch off, namesake
-- [ ] browser: a class teacher corrects a name; the switch turned off
+- [x] tsc, eslint, prettier, build, unit tests
+- [x] API: who may and may not, refused fields, switch off, namesake
+- [x] browser: a class teacher corrects a name; the switch turned off
+
+Run 2026-12-03 and released to production the same day (#396, #397, #398): unit and area API specs 2028 passed; browser specs for the screens touched, desktop and phone, passed after the "not found" fix (1716 passed in the re-run). The full browser suite was not run.

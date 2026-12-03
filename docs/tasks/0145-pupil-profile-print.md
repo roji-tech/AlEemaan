@@ -1,7 +1,7 @@
 # 0145: Print a pupil's profile on A4
 
 - **Period / Focus:** 2026-12-03 (requested by the maintainer)
-- **Status:** In Progress
+- **Status:** Completed
 - **Priority:** High
 - **Assignee:** Agent
 - **Target Branch / PR:** `claude/people-pages` -> `dev`
@@ -18,5 +18,7 @@
 
 ## 3. Verification
 
-- [ ] tsc, eslint, prettier, build, unit tests
-- [ ] browser: the sheet, print media, one PDF page, accessibility scan, phone width
+- [x] tsc, eslint, prettier, build, unit tests
+- [x] browser: the sheet, print media, one PDF page, accessibility scan, phone width
+
+Run 2026-12-03 and released to production the same day (#396, #397, #398): unit and area API specs 2028 passed; browser specs for the screens touched, desktop and phone, passed after the "not found" fix (1716 passed in the re-run). The full browser suite was not run.
