@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Tabs, panelId, tabId } from "@/components/ui/Tabs";
 import { useTabParam } from "@/components/ui/useTabParam";
 import { SETTINGS_TAB_IDS } from "@/lib/search/tab-ids";
+import { ReportSignaturesPanel } from "@/components/signatures/ReportSignaturesPanel";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { Card } from "@/components/ui/Card";
 import { TextField } from "@/components/ui/TextField";
@@ -68,6 +69,7 @@ const SETTINGS_TABS: readonly { id: (typeof SETTINGS_TAB_IDS)[number]; label: st
   { id: "portal", label: "Portal access" },
   { id: "staff", label: "Staff access" },
   { id: "approval", label: "Results approval" },
+  { id: "signatures", label: "Report signatures" },
   { id: "programs", label: "Programs" },
   { id: "discipline", label: "Discipline" },
   { id: "signin", label: "Sign-in access" },
@@ -195,6 +197,9 @@ export function SettingsView({ initialSettings, branches, initialSessions, hasMf
             <FamilySecretsPanel />
           </div>
         )}
+
+        {/* Signatures and the stamp on report cards (task 0146) */}
+        {activeTab === "signatures" && <ReportSignaturesPanel branches={branches} />}
 
         {/* What staff and class teachers may do, per branch (task 0139) */}
         {activeTab === "staff" && <StaffPermissionsPanel branches={branches} />}

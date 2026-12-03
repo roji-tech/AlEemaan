@@ -465,6 +465,7 @@ model StaffRecord {
   invitations        Invitation[]
   departments        DepartmentMember[]
   photo              ProfilePhoto?
+  signature          ReportSignature?
 
   @@unique([branchId, id])
   @@index([branchId])

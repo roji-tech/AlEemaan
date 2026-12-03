@@ -7,6 +7,7 @@ import { ReviewPanel } from "@/components/results/ReviewPanel";
 import { CardsPanel } from "@/components/results/CardsPanel";
 import { TemplatesPanel } from "@/components/results/TemplatesPanel";
 import { SchoolTemplatesPanel } from "@/components/results/SchoolTemplatesPanel";
+import { ReportSignaturesPanel } from "@/components/signatures/ReportSignaturesPanel";
 import type { BranchChoice } from "@/components/academics/common";
 import { ResultsFigures } from "@/components/results/ResultsFigures";
 import { useBranchSelection } from "@/components/ui/useBranchSelection";
@@ -134,7 +135,13 @@ export function ResultsSections({
             initialStudentId={initialStudentId}
           />
         )}
-        {active === "templates" && <TemplatesPanel branches={adminBranches} initialBranchId={selectedBranchId} />}
+        {active === "templates" && (
+          <div className="space-y-6">
+            <TemplatesPanel branches={adminBranches} initialBranchId={selectedBranchId} />
+            {/* Signatures and the stamp printed on the cards (task 0146). */}
+            <ReportSignaturesPanel branches={adminBranches.map((b) => ({ id: b.id, name: b.name }))} />
+          </div>
+        )}
         {active === "school-templates" && isSuperAdmin && <SchoolTemplatesPanel />}
       </div>
     </div>
