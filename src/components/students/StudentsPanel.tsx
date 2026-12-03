@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/Button";
 import { Collection, Item, ItemInitials, type ItemAction, type ItemFact } from "@/components/ui/Collection";
 import { Dialog } from "@/components/ui/Dialog";
 import { ListToolbar } from "@/components/ui/ListToolbar";
+import { AddPupil, type AddableClass } from "@/components/students/AddPupil";
 import type { MenuAction } from "@/components/ui/ActionsMenu";
 import { Pager } from "@/components/ui/Pager";
 import { SelectField } from "@/components/ui/SelectField";
@@ -120,10 +121,13 @@ export function StudentsPanel({
   initialBranchId,
   initialQuery = "",
   ownClasses = {},
+  addTo = {},
   today = "",
   photos = false,
 }: {
   branches: BranchChoice[];
+  /// For each branch, the classes this person adds pupils to as their class teacher (task 0149). Display only: the API decides.
+  addTo?: Record<string, AddableClass[]>;
   /// For the class teacher's edit window (task 0142): today ("YYYY-MM-DD") and whether photographs can be stored.
   today?: string;
   photos?: boolean;
@@ -324,6 +328,9 @@ export function StudentsPanel({
                 </Button>
                 <Button onClick={() => setEditing({ kind: "form", item: null })}>New student</Button>
               </div>
+            )}
+            {!branch.canEdit && addTo[branchId] && (
+              <AddPupil key={branchId} classes={addTo[branchId]} today={today} onAdded={() => void load()} />
             )}
           </div>
           <p className="mt-1 text-sm text-fg-muted">

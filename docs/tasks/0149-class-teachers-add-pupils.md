@@ -22,7 +22,7 @@
 - **Guardians:** a guardian's phone or e-mail can be what signs a parent in.
 - **Drafts, fee settings, standing.**
 
-**API:** `POST /api/v1/academics/arms/[id]/pupils`. A strict body: any other field is refused. An arm of another branch is "not found". Refused (409) when the branch has no active session, so a pupil is never created outside the teacher's class. A namesake is a 409 that can be confirmed (`allowDuplicate`) without telling the teacher the other pupil's admission number. The audit row says `via: CLASS_TEACHER` and the arm. At most 100 an hour for each teacher.
+**API:** `POST /api/v1/academics/arms/[id]/pupils`. A strict body: any other field is refused. An arm of another branch is "not found". Refused (409) when the branch has no active session, so a pupil is never created outside the teacher's class. A namesake is a 409 that can be confirmed (`allowDuplicate`) without telling the teacher the other pupil's admission number. The audit row says `via: CLASS_TEACHER` and the arm. At most 40 in five minutes for each teacher.
 
 **Screens:** "Add pupil" on the class page and on the Students page.
 

@@ -26,7 +26,7 @@ export const GET = withAuth(
           if (!(await mayEnterResults(auth.userId, branch.role, branch.branchId, query.subjectId, query.classArmId))) {
             if (!covers(await approverScope(branch.branchId, auth.userId), query.classArmId)) return notAssigned();
           }
-          return ok({ sheet: await getSheet(branch.branchId, query) });
+          return ok({ sheet: await getSheet(branch.branchId, query, { userId: auth.userId, role: branch.role }) });
         }),
     ),
   ),

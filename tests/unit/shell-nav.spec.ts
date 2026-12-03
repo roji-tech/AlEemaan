@@ -50,7 +50,7 @@ test.describe("groupNav: sections for each kind of person", () => {
 
   test("a branch administrator has no Branches or Settings, and the rest stays where it was", () => {
     const groups = groupNav(admin());
-    expect(labels(groups[1].items)).toEqual(["Academics", "Finance", "Approvals", "Users"]);
+    expect(labels(groups[1].items)).toEqual(["Branch settings", "Academics", "Finance", "Approvals", "Users"]);
   });
 
   test("a teacher: a section of one entry (Announcements) comes out as a plain link, in its place, with no heading", () => {
@@ -104,7 +104,7 @@ test.describe("groupNav: sections for each kind of person", () => {
       navFor(false, false, true, true, pagesOf({ included: everything })),
       navFor(false, false, false, true, pagesOf({ included: everything })),
     ]) {
-      for (const adminsOnly of ["Branches", "Settings", "Academics", "Communication", "Finance", "Approvals", "Users"]) {
+      for (const adminsOnly of ["Branches", "Settings", "Branch settings", "Academics", "Communication", "Finance", "Approvals", "Users"]) {
         expect(labels(items), adminsOnly).not.toContain(adminsOnly);
       }
     }

@@ -319,6 +319,17 @@ const PAGES: Destination[] = [
     group: "page",
   },
   {
+    id: "/branch-settings",
+    title: "Branch settings",
+    href: "/branch-settings",
+    page: "/branch-settings",
+    only: "admin",
+    trail: ["Branch settings"],
+    summary: "What your branch lets staff do, its report card details and signatures, sign-in, programs and discipline.",
+    keywords: ["settings", "staff access", "class teacher", "permissions", "signature", "stamp", "motto", "principal"],
+    group: "page",
+  },
+  {
     id: "/settings",
     title: "Settings",
     href: "/settings",
