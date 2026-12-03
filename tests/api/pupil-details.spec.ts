@@ -147,3 +147,30 @@ test("a namesake is asked about without telling the class teacher the other pupi
   expect(first.text).not.toContain("HIDDEN/9999");
   expect((await edit(t.cookie, w.student.id, { firstName: "Same", lastName: "Name", allowDuplicate: true })).status).toBe(200);
 });
+
+test("the list marks the pupils a class teacher may correct: their own only, none when switched off, none for an administrator", async () => {
+  const mine = await resultsWorld(home.id, "mine");
+  const theirs = await resultsWorld(home.id, "theirs");
+  const t = await classTeacherOf(mine);
+  await db.settingValue.create({
+    data: { scope: "BRANCH", branchId: home.id, key: "staff.viewAllPupils", value: true, status: "APPROVED" },
+  });
+  const marked = async (cookie: string) => {
+    const res = await api(`/api/v1/students?branchId=${home.id}`, { cookie });
+    expect(res.status, res.text).toBe(200);
+    const rows = (res.json as { data: { students: { id: string; canEditDetails?: boolean }[] } }).data.students;
+    return { all: rows.length, own: rows.filter((r) => r.canEditDetails).map((r) => r.id) };
+  };
+  const seen = await marked(t.cookie);
+  expect(seen.all).toBeGreaterThan(1);
+  expect(seen.own).toEqual([mine.student.id]);
+  expect(seen.own).not.toContain(theirs.student.id);
+
+  const admin = await asRole(Role.ADMIN);
+  expect((await marked(admin.cookie)).own).toEqual([]);
+
+  await db.settingValue.create({
+    data: { scope: "BRANCH", branchId: home.id, key: "classTeacher.editPupils", value: false, status: "APPROVED" },
+  });
+  expect((await marked(t.cookie)).own).toEqual([]);
+});

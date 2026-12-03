@@ -37,6 +37,7 @@ import { BulkAdmissionDialog } from "@/components/finance/BulkAdmissionDialog";
 import { draftPill } from "@/components/academics/StaffDetails";
 import { AGE_MAX, activePupilFilters, pupilFilterQuery, type PupilFilters } from "@/lib/students/list-filters";
 import { PupilGuardiansDialog } from "@/components/guardians/PupilGuardiansDialog";
+import { PupilDetailsDialog, type EditedPupil } from "@/components/students/PupilDetailsDialog";
 import { AccessCodesDialog } from "@/components/guardians/AccessCodesDialog";
 import { ClassSlipsDialog } from "@/components/guardians/ClassSlipsDialog";
 import { RELATIONSHIP_OPTIONS, type GuardianMatch } from "@/components/guardians/model";
@@ -60,6 +61,8 @@ type Student = {
   archived: boolean;
   /// The small copy of their photograph (task 0144), when there is one.
   photoUrl?: string | null;
+  /// This person is their class teacher and may correct their personal details (task 0142).
+  canEditDetails?: boolean;
   /// A draft (task 0101 D1): saved unfinished. `missing` is what it still needs, by the server's rule.
   isDraft: boolean;
   missing: string[];
@@ -87,6 +90,25 @@ type Show = "live" | "suspended" | "expelled" | "archived";
 
 const RESIDENCE_TEXT = { DAY: "Day", BOARDING: "Boarding" } as const;
 
+/// A row of the list as the class teacher's edit window wants it.
+const edited = (s: Student): EditedPupil => ({
+  id: s.id,
+  name: `${s.firstName} ${s.lastName}`,
+  initials: initialsOf(s.firstName, s.lastName),
+  admissionNo: s.admissionNo,
+  className: s.currentClass,
+  photo: s.photoUrl ?? null,
+  saved: {
+    firstName: s.firstName,
+    middleName: s.middleName ?? "",
+    lastName: s.lastName,
+    arabicText: s.arabicText ?? "",
+    gender: s.gender,
+    dateOfBirth: s.dateOfBirth ?? "",
+    residence: s.residence ?? "",
+  },
+});
+
 /// "AY" for Amina Yusuf: the first letter of the first and the last name (whole characters, so an emoji or an accented letter is not cut in half).
 const initialsOf = (first: string, last: string) => `${Array.from(first.trim())[0] ?? ""}${Array.from(last.trim())[0] ?? ""}`.toUpperCase();
 
@@ -98,8 +120,13 @@ export function StudentsPanel({
   initialBranchId,
   initialQuery = "",
   ownClasses = {},
+  today = "",
+  photos = false,
 }: {
   branches: BranchChoice[];
+  /// For the class teacher's edit window (task 0142): today ("YYYY-MM-DD") and whether photographs can be stored.
+  today?: string;
+  photos?: boolean;
   /// Branches where this person sees only the pupils of their own classes (task 0139), with those arms. Display only: the API narrows the list itself.
   ownClasses?: Record<string, string[]>;
   /// From a link (the top-bar search, task 0113): the branch to open and the search to start with. A branch the person does not have is ignored.
@@ -135,6 +162,8 @@ export function StudentsPanel({
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useNotice();
   const [editing, setEditing] = useState<Editing>(null);
+  // The class teacher's window (task 0142): kept after closing, so focus returns to the button that opened it.
+  const [details, setDetails] = useState<{ pupil: EditedPupil; open: boolean } | null>(null);
   const [restoreAsk, setRestoreAsk] = useState<{ student: Student; message: string } | null>(null);
   const [standingAsk, setStandingAsk] = useState<StandingAsk | null>(null);
   const [historyOf, setHistoryOf] = useState<{ endpoint: string; name: string } | null>(null);
@@ -590,7 +619,20 @@ export function StudentsPanel({
                     </>
                   ) : undefined
                 }
-                actions={branch.canEdit ? actions : undefined}
+                actions={
+                  branch.canEdit
+                    ? actions
+                    : s.canEditDetails
+                      ? [
+                          {
+                            id: "edit",
+                            label: "Edit",
+                            ariaLabel: `Edit ${name}`,
+                            onClick: () => setDetails({ pupil: edited(s), open: true }),
+                          },
+                        ]
+                      : undefined
+                }
                 menu={branch.canEdit ? { name, actions: menu } : undefined}
               />
             );
@@ -658,6 +700,18 @@ export function StudentsPanel({
           classes={classes}
           onClose={() => setSlips((v) => ({ ...v, open: false }))}
           onDone={(text) => setNotice({ variant: "success", text })}
+        />
+      )}
+      {details && (
+        <PupilDetailsDialog
+          key={details.pupil.id}
+          open={details.open}
+          pupil={details.pupil}
+          today={today}
+          photos={photos}
+          onClose={() => setDetails((d) => d && { ...d, open: false })}
+          onSaved={() => void load()}
+          onPhotoChanged={() => void load()}
         />
       )}
       <StudentDialog

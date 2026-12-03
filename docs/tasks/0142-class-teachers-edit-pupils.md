@@ -23,6 +23,10 @@
 
 **Screens:** "Edit details" on the pupil's file opens a form (`?edit=1` opens it from a link). The Students page and the class page say that a class teacher can correct details.
 
+### The edit window (asked for by the maintainer, 2026-12-03)
+
+The Students list and grid show **Edit** on the pupils a class teacher may correct (the list API marks them `canEditDetails`; the details route still decides when it is used). It opens a window without leaving the list, and the pupil's file opens the same window: who is being edited with their photograph at the top, the name and the facts grouped, gender and day or boarding as one-tap buttons, a count of changes, and Save kept in view. Closing with changes asks first.
+
 ## 3. Verification
 
 - [ ] tsc, eslint, prettier, build, unit tests
