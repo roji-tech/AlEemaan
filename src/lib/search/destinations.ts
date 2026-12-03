@@ -64,7 +64,8 @@ const SETTINGS = tabs("/settings", "Settings", "setting", [
   {
     id: "staff",
     title: "Staff access",
-    summary: "What staff and class teachers may do: see every pupil, enter their class's marks, add its subjects.",
+    summary:
+      "What staff and class teachers may do: see every pupil, correct their pupils' details, enter their class's marks, add its subjects.",
     keywords: ["class teacher", "subject teacher", "permissions", "see all students", "enter marks", "add subjects"],
   },
   {

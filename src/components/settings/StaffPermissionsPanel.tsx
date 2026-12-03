@@ -10,6 +10,7 @@ import { getJson, sendJson } from "@/components/auth/postJson";
 
 type Permissions = {
   viewAllPupils: boolean;
+  classTeacherEditPupils: boolean;
   classTeacherEnterMarks: boolean;
   classTeacherAddSubjects: boolean;
   classTeacherAddFromCatalogue: boolean;
@@ -20,6 +21,11 @@ const SWITCHES: { name: keyof Permissions; label: string; hint: string; under?: 
     name: "viewAllPupils",
     label: "Staff see every pupil of the branch",
     hint: "Off: staff who are not administrators see only the pupils of classes they are class teacher of or teach a subject in.",
+  },
+  {
+    name: "classTeacherEditPupils",
+    label: "Class teachers correct their pupils' names and details",
+    hint: "Names, Arabic name, gender, date of birth, day or boarding. Admission number, class, guardians and standing stay with administrators.",
   },
   {
     name: "classTeacherEnterMarks",

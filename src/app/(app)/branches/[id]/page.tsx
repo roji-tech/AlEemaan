@@ -36,7 +36,7 @@ export default async function BranchPage({ params }: { params: Promise<{ id: str
   const branch = isPlausibleId(id)
     ? await prisma.branch.findUnique({ where: { id }, select: { id: true, name: true, code: true, createdAt: true } })
     : null;
-  // A sentence and not `notFound()`: the app has no not-found page of its own and Next's default one carries an inline style the CSP refuses (see programs/[id]/page.tsx). A malformed id
+  // A sentence of this page's own (with the way back to All branches) and not the general not-found page. A malformed id
   // and an unknown one get the same words.
   if (!branch) {
     return (

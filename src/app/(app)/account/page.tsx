@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import Link from "next/link";
+import { prisma } from "@/lib/db";
 import { requirePageSession } from "@/lib/auth/page-session";
 import { ROLE_LABELS } from "@/lib/roles";
 import { PageHeader } from "@/components/shell/PageHeader";
@@ -23,6 +25,12 @@ export default async function AccountPage() {
   const { name, email } = session.user;
   const mfa = await getMfaStatus(session.userId);
   const [level, waiting] = await Promise.all([requiredLevelFor(session.userId), openRequestFor(session.userId)]);
+  // The person's own staff records, one per branch (task 0143): only branches they are still a member of, as the file page itself requires.
+  const records = await prisma.staffRecord.findMany({
+    where: { userId: session.userId, archivedAt: null, branchId: { in: memberships.map((m) => m.branchId) } },
+    orderBy: { branch: { name: "asc" } },
+    select: { id: true, branch: { select: { name: true } } },
+  });
 
   return (
     <div className="space-y-8">
@@ -48,6 +56,26 @@ export default async function AccountPage() {
           </ul>
         )}
       </Card>
+
+      {records.length > 0 && (
+        <Card>
+          <h2 className="text-lg font-semibold text-fg">My staff file</h2>
+          <p className="mt-1 text-sm text-fg-muted">Your details as the school holds them: contact, classes and subjects.</p>
+          <ul className="mt-3 flex flex-wrap gap-3">
+            {records.map((r) => (
+              <li key={r.id}>
+                <Link
+                  href={`/staff/${r.id}`}
+                  prefetch={false}
+                  className="inline-flex min-h-11 items-center rounded-xl border border-line-strong bg-surface px-4 text-sm font-semibold text-fg hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                >
+                  Open my file{records.length > 1 ? ` (${r.branch?.name})` : ""}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
 
       <Card>
         <h2 className="text-lg font-semibold text-fg">Email address</h2>
