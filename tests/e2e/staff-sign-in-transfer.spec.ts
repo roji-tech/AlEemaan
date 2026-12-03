@@ -49,7 +49,7 @@ async function setUp(page: Page) {
 test("Users > Staff: select everyone who can be invited and invite them, no e-mail typed; the cards then say Invited", async ({ page }) => {
   await setUp(page);
   await page.goto("/users?tab=staff");
-  await expect(page.getByRole("heading", { level: 2, name: "Staff" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: "Staff", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Select everyone who can be invited (2)" }).click();
   const bar = page.getByRole("region", { name: "Selected staff" });
   await expect(bar).toContainText("2 selected");
@@ -89,7 +89,7 @@ test("Invite someone points to the staff records", async ({ page }) => {
   await page.getByRole("button", { name: "Invite someone" }).click();
   await page.getByRole("dialog", { name: "Invite someone" }).getByRole("button", { name: "Choose from staff records" }).click();
   await expect(page).toHaveURL(/tab=staff/);
-  await expect(page.getByRole("heading", { level: 2, name: "Staff" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: "Staff", exact: true })).toBeVisible();
 });
 
 test("the card's menu adds a person to another branch; the card then says Also in", async ({ page }) => {

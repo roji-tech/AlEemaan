@@ -4,6 +4,7 @@ import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { test, expect } from "../support/fixtures";
 import { Role, createUser, db, seedInstance } from "../support/db";
+import { letStaffSeeEveryPupil } from "../support/results-world";
 import { signInThroughUi, clickAction } from "./helpers";
 
 // The Students screen in a real browser (Slice UI1): a branch administrator registers a pupil (with the server's namesake refusal and the audited "register
@@ -152,6 +153,7 @@ test("students: a teacher can look but has no buttons that change anything", asy
     },
   });
   const teacher = await createUser({ role: Role.TEACHING_STAFF, superAdmin: false, name: `${tag} Teacher` });
+  await letStaffSeeEveryPupil(branch.id); // otherwise a teacher with no class sees no pupil (task 0139)
   await signInThroughUi(page, teacher);
   await page.goto("/students");
   await expect(page.getByRole("listitem").filter({ hasText: `${tag}Look` })).toBeVisible();

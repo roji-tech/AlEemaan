@@ -16,6 +16,7 @@ import { LIVE_STAFF } from "@/lib/drafts/live";
 import { SubjectTeachers } from "@/components/teaching/SubjectTeachers";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { ArabicText } from "@/components/ui/ArabicText";
+import { CollapsibleSection } from "@/components/ui/CollapsibleSection";
 import { ItemInitials } from "@/components/ui/Collection";
 import { ArrowLeftIcon } from "@/components/ui/icons";
 import { AddClassSubjects } from "@/components/teaching/AddClassSubjects";
@@ -30,7 +31,6 @@ export const dynamic = "force-dynamic";
 
 const TILE = "rounded-2xl border border-line bg-surface p-5 shadow-card";
 const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
-const HEADING = "text-sm font-semibold tracking-wider text-fg-muted uppercase";
 const SECONDARY = `inline-flex min-h-11 items-center justify-center rounded-xl border border-line-strong bg-surface px-4 text-sm font-semibold text-fg hover:bg-surface-2 ${FOCUS}`;
 const PRIMARY = `inline-flex min-h-11 items-center justify-center rounded-xl bg-brand-strong px-4 text-sm font-semibold text-white hover:bg-brand-strong-hover ${FOCUS}`;
 
@@ -180,12 +180,13 @@ export default async function MyClassPage({ params }: { params: Promise<{ armId:
         </nav>
       </div>
 
-      <section aria-labelledby="class-subjects-heading">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 id="class-subjects-heading" className={HEADING}>
-            Subjects
-          </h2>
-          {choices && (
+      {/* Each section folds away, and stays as it was left on the next visit. */}
+      <CollapsibleSection
+        id="class-subjects"
+        title="Subjects"
+        bodyClassName="mt-3 space-y-3"
+        actions={
+          choices && (
             <AddClassSubjects
               armId={arm.id}
               className={arm.classGroup.name}
@@ -193,16 +194,17 @@ export default async function MyClassPage({ params }: { params: Promise<{ armId:
               branch={choices.branch}
               catalogue={choices.catalogue}
             />
-          )}
-        </div>
-        {!term.term && <p className="mt-2 text-sm text-fg-muted">No current term is set, so marks are not counted.</p>}
+          )
+        }
+      >
+        {!term.term && <p className="text-sm text-fg-muted">No current term is set, so marks are not counted.</p>}
         {offered.length === 0 ? (
-          <p className="mt-4 rounded-2xl border border-dashed border-line-strong p-6 text-center text-sm text-fg-muted">
+          <p className="rounded-2xl border border-dashed border-line-strong p-6 text-center text-sm text-fg-muted">
             This class studies no subjects yet, so there are no marks to enter.{" "}
             {mayAdd ? "Add its subjects to begin." : "An administrator or the class teacher adds them."}
           </p>
         ) : (
-          <ul className={`mt-4 divide-y divide-line ${TILE} py-2`}>
+          <ul className={`divide-y divide-line ${TILE} py-2`}>
             {offered.map((s) => {
               const teachers = assignments.filter((a) => a.subjectId === s.id).map((a) => person(a.staffRecord));
               const seesMarks = isAdmin || isClassTeacher || teaches.has(s.id);
@@ -251,18 +253,15 @@ export default async function MyClassPage({ params }: { params: Promise<{ armId:
             })}
           </ul>
         )}
-      </section>
+      </CollapsibleSection>
 
-      <section aria-labelledby="class-pupils-heading">
-        <h2 id="class-pupils-heading" className={HEADING}>
-          Pupils ({pupils.length})
-        </h2>
+      <CollapsibleSection id="class-pupils" title={`Pupils (${pupils.length})`} bodyClassName="mt-3">
         {pupils.length === 0 ? (
-          <p className="mt-4 rounded-2xl border border-dashed border-line-strong p-6 text-center text-sm text-fg-muted">
+          <p className="rounded-2xl border border-dashed border-line-strong p-6 text-center text-sm text-fg-muted">
             No pupil is placed in this class in the active session.
           </p>
         ) : (
-          <ul className={`mt-4 divide-y divide-line ${TILE} py-2`}>
+          <ul className={`divide-y divide-line ${TILE} py-2`}>
             {pupils.map((p) => {
               const name = [p.firstName, p.middleName, p.lastName].filter(Boolean).join(" ");
               return (
@@ -290,16 +289,11 @@ export default async function MyClassPage({ params }: { params: Promise<{ armId:
             })}
           </ul>
         )}
-      </section>
+      </CollapsibleSection>
 
-      <section aria-labelledby="class-grading-heading">
-        <h2 id="class-grading-heading" className={HEADING}>
-          Assessment and grading
-        </h2>
-        <div className="mt-4">
-          <GradingCards items={grading} showBranch={false} />
-        </div>
-      </section>
+      <CollapsibleSection id="class-grading" title="Assessment and grading" bodyClassName="mt-3">
+        <GradingCards items={grading} showBranch={false} />
+      </CollapsibleSection>
     </div>
   );
 }

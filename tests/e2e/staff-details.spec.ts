@@ -46,7 +46,7 @@ async function openStaff(page: Page) {
   });
   await signInThroughUi(page, admin);
   await page.goto("/academics?tab=staff");
-  await expect(page.getByRole("heading", { level: 2, name: "Staff" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: "Staff", exact: true })).toBeVisible();
 }
 
 test("the card says what a person does and whether they are a corps member; the name opens all their details", async ({ page }) => {

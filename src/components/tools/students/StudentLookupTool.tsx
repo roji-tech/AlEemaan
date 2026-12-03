@@ -121,7 +121,7 @@ export function StudentLookupTool() {
         <div className="pt-1">
           <Link
             href={`/students/${selectedStudent.id}`}
-            className="flex w-full items-center justify-center rounded-xl bg-brand py-2 text-xs font-semibold text-white hover:bg-brand/90 transition-colors"
+            className="flex w-full items-center justify-center rounded-xl bg-brand-strong py-2 text-xs font-semibold text-white hover:bg-brand-strong-hover transition-colors"
           >
             Open Full Student File →
           </Link>
