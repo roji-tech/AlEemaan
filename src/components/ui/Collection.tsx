@@ -163,6 +163,7 @@ const oneLineFor = (facts: number, style: "stats" | "details") =>
 ///   children          a line or two under the title (chips, a line of text); narrow by design
 ///   below             anything that needs the WHOLE width of the item, under everything else: a session's terms, a class's arms. Not squeezed beside the facts and the buttons.
 ///   href              the whole item opens this page (a stretched link on the title; the actions stay clickable above it)
+///   onOpen            the same for a window instead of a page (a stretched button on the title); anything pressable in `below` needs `relative z-10` to stay above it
 ///   actions / menu    what can be done to the item. Two or more fold into ONE three-dots button (`ActionsMenu`) at the item's top right, so a row is never a wall of buttons and
 ///                     a phone gets the same tidy card as a desktop. One action alone stays a button. `actionsStyle="buttons"` keeps them all visible: for the one or two decisions
 ///                     a screen exists for (Approve, Reject). `name` is what the three dots are called ("Actions for <name>"); it defaults to the title when that is plain text.
@@ -177,6 +178,8 @@ export function Item({
   below,
   href,
   hrefLabel,
+  onOpen,
+  openLabel,
   actions,
   menu,
   actionsStyle = "menu",
@@ -192,6 +195,8 @@ export function Item({
   below?: ReactNode;
   href?: string;
   hrefLabel?: string;
+  onOpen?: () => void;
+  openLabel?: string;
   actions?: readonly ItemAction[];
   menu?: { name: string; actions: readonly MenuAction[] };
   actionsStyle?: "menu" | "buttons";
@@ -227,6 +232,16 @@ export function Item({
           >
             {title}
           </Link>
+        ) : onOpen ? (
+          <button
+            type="button"
+            onClick={onOpen}
+            aria-label={openLabel}
+            aria-haspopup="dialog"
+            className="rounded text-left after:absolute after:inset-0 after:content-[''] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          >
+            {title}
+          </button>
         ) : (
           title
         )}

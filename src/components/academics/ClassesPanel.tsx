@@ -35,6 +35,7 @@ import { AddFromCatalogDialog, TagChips } from "@/components/academics/SubjectCa
 import { SwitchField } from "@/components/ui/SwitchField";
 import { armLabel, classLabel, isHiddenArm } from "@/lib/academics/class-label";
 import { ArchivedItems } from "@/components/academics/ArchivedItems";
+import { SubjectClassesDialog, type SubjectClasses } from "@/components/academics/SubjectClassesDialog";
 import { SubjectTeachersDialog, type TeacherTarget } from "@/components/academics/SubjectTeachersDialog";
 
 // The Academics page's lists and dialogs (Slice P1): classes with their arms and subjects, and the branch's subjects. Presentation only - the academics API
@@ -122,6 +123,12 @@ export function ClassesPanel({
   // A class asked to be deleted (task 0135): confirmed first; the server refuses a class anything is connected to and says what.
   const [deleting, setDeleting] = useState<ClassGroup | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  // The subject whose classes are shown (task 0154).
+  const [classesOf, setClassesOf] = useState<SubjectClasses | null>(null);
+  // A subject to delete for good, live or archived.
+  const [deletingSubject, setDeletingSubject] = useState<{ path: string; what: string } | null>(null);
+  const [subjectDeleteError, setSubjectDeleteError] = useState<string | null>(null);
+  const [subjectDeletePending, setSubjectDeletePending] = useState(false);
   const [deletePending, setDeletePending] = useState(false);
   // An arm asked to be deleted (task 0136): confirmed first; the server refuses an arm anything is connected to and says what.
   const [deletingArm, setDeletingArm] = useState<{ classGroup: ClassGroup; arm: Arm } | null>(null);
@@ -202,6 +209,19 @@ export function ClassesPanel({
     setNotice({ variant: "success", text: `${name} deleted.` });
     await load();
   }
+  const askDeleteSubject = (path: string, what: string) => (setSubjectDeleteError(null), setDeletingSubject({ path, what }));
+  async function confirmDeleteSubject() {
+    if (!deletingSubject) return;
+    setSubjectDeletePending(true);
+    setSubjectDeleteError(null);
+    const reply = await sendJson(deletingSubject.path, "DELETE");
+    setSubjectDeletePending(false);
+    if (!reply.ok) return setSubjectDeleteError(say(reply, "That didn't work."));
+    const name = deletingSubject.what;
+    setDeletingSubject(null);
+    setNotice({ variant: "success", text: `${name} deleted.` });
+    await load();
+  }
   async function confirmDeleteArm() {
     if (!deletingArm) return;
     setArmDeletePending(true);
@@ -221,6 +241,12 @@ export function ClassesPanel({
   };
   const subjectName = (id: string) => subjects?.find((s) => s.id === id)?.name ?? "";
   const usedBy = (id: string) => (groups ?? []).filter((g) => g.subjectIds.includes(id)).length;
+  const showClasses = (name: string, archived: boolean, on: readonly { id: string; name: string; archived?: boolean }[]) =>
+    setClassesOf({
+      name,
+      archived,
+      classes: on.map((c) => ({ ...c, arms: groups?.find((g) => g.id === c.id)?.arms.filter((a) => !a.archivedAt) ?? [] })),
+    });
 
   const clearFilters = () => {
     setSearch("");
@@ -640,6 +666,14 @@ export function ClassesPanel({
                     </ItemTile>
                   }
                   title={s.name}
+                  onOpen={() =>
+                    showClasses(
+                      s.name,
+                      false,
+                      (groups ?? []).filter((g) => g.subjectIds.includes(s.id)),
+                    )
+                  }
+                  openLabel={`Classes studying ${s.name}`}
                   subtitle={
                     s.code ||
                     s.arabicText ||
@@ -684,6 +718,18 @@ export function ClassesPanel({
                             variant: "ghost",
                             onClick: () => archive(`/api/v1/academics/subjects/${s.id}`, true, s.name),
                           },
+                          // Only while no class studies it; the server decides whether anything else is connected to it.
+                          ...(classes === 0
+                            ? [
+                                {
+                                  id: "delete",
+                                  label: "Delete",
+                                  ariaLabel: `Delete ${s.name}`,
+                                  variant: "ghost" as const,
+                                  onClick: () => askDeleteSubject(`/api/v1/academics/subjects/${s.id}`, s.name),
+                                },
+                              ]
+                            : []),
                         ]
                       : undefined
                   }
@@ -707,6 +753,8 @@ export function ClassesPanel({
               branchId={branchId}
               stamp={subjects}
               onRestore={(item) => void archive(item.path, false, item.what)}
+              onDelete={(item) => askDeleteSubject(item.path, item.what)}
+              onShow={(item) => showClasses(item.what, true, item.classes ?? [])}
             />
           )}
         </section>
@@ -883,6 +931,28 @@ export function ClassesPanel({
             Cancel
           </Button>
           <Button onClick={() => void confirmConvert()}>Use without arms</Button>
+        </div>
+      </Dialog>
+      <SubjectClassesDialog target={classesOf} canOpen={branch.canEdit} onClose={() => setClassesOf(null)} />
+      <Dialog
+        open={deletingSubject !== null}
+        onClose={() => (subjectDeletePending ? undefined : setDeletingSubject(null))}
+        title={deletingSubject ? `Delete ${deletingSubject.what}?` : "Delete subject"}
+        description="This removes the subject for good. It only works while no class studies it and nothing is recorded under it (marks, teachers, timetable, assignments). To keep a subject but stop using it, archive it instead."
+      >
+        {subjectDeleteError && <Alert variant="error">{subjectDeleteError}</Alert>}
+        <div className="flex flex-col-reverse gap-3 pt-3 sm:flex-row sm:justify-end">
+          <Button variant="ghost" onClick={() => setDeletingSubject(null)} disabled={subjectDeletePending}>
+            Cancel
+          </Button>
+          <Button
+            variant="danger"
+            onClick={() => void confirmDeleteSubject()}
+            loading={subjectDeletePending}
+            aria-label={deletingSubject ? `Delete ${deletingSubject.what} for good` : "Delete"}
+          >
+            {subjectDeletePending ? "Deleting…" : "Delete for good"}
+          </Button>
         </div>
       </Dialog>
       <Dialog
@@ -1127,6 +1197,14 @@ function OfferingsDialog({
   const [problem, setProblem] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const subjectNameOf = (id: string) => subjects.find((x) => x.id === id)?.name ?? "";
+  // The search only narrows what is shown: what is ticked stays ticked.
+  const [query, setQuery] = useState("");
+  const wanted = query.trim().toLowerCase();
+  const shown = wanted
+    ? subjects.filter((s) => [s.name, s.code, s.arabicText ?? s.catalogArabicText].some((v) => v?.toLowerCase().includes(wanted)))
+    : subjects;
+  // A click outside closes the window only while nothing has been changed, so a stray tap never throws ticks away.
+  const untouched = JSON.stringify(chosen) === JSON.stringify(classGroup?.subjectIds ?? []);
   // The order of this list is the order the report card prints the class's subjects in (task 0126).
   const move = (index: number, by: -1 | 1) =>
     setChosen((all) => {
@@ -1145,7 +1223,26 @@ function OfferingsDialog({
     else setProblem(say(reply, "That didn't work."));
   }
   return (
-    <Dialog open={classGroup !== null} onClose={onClose} title={classGroup ? `Subjects of ${classGroup.name}` : "Subjects"}>
+    <Dialog
+      open={classGroup !== null}
+      onClose={onClose}
+      title={classGroup ? `Subjects of ${classGroup.name}` : "Subjects"}
+      closeOnOutside={untouched && !pending}
+      toolbar={
+        subjects.length > 0 ? (
+          <TextField
+            label="Find a subject"
+            hideLabel
+            type="search"
+            placeholder="Find a subject"
+            autoComplete="off"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            data-no-initial-focus
+          />
+        ) : undefined
+      }
+    >
       {classGroup && (
         <form onSubmit={submit} noValidate className="space-y-3">
           {subjects.length === 0 ? (
@@ -1153,7 +1250,12 @@ function OfferingsDialog({
           ) : (
             <fieldset className="space-y-1">
               <legend className="text-xs font-semibold tracking-wide text-fg-2 uppercase">This class studies</legend>
-              {subjects.map((s) => (
+              {shown.length === 0 && (
+                <p role="status" className="py-2 text-sm text-fg-muted">
+                  No subject matches “{query.trim()}”.
+                </p>
+              )}
+              {shown.map((s) => (
                 <CheckboxField
                   key={s.id}
                   label={s.name}
@@ -1231,7 +1333,7 @@ function SubjectTeachersButton({ label, onClick }: { label: string; onClick: () 
       type="button"
       onClick={onClick}
       aria-label={`Subject teachers of ${label}`}
-      className="inline-flex min-h-11 items-center gap-1.5 rounded-lg text-xs font-semibold text-brand-fg hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      className="relative z-10 inline-flex min-h-11 items-center gap-1.5 rounded-lg text-xs font-semibold text-brand-fg hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
     >
       <BookOpenIcon aria-hidden="true" className="h-3.5 w-3.5" />
       Subject teachers
