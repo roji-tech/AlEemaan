@@ -1,7 +1,7 @@
 # TASK-0153: Tell administrators when a class teacher adds or changes a pupil
 
 - **Requested:** 2026-12-03, by the maintainer.
-- **Status:** In progress
+- **Status:** Built; released 2026-12-04 (release 2).
 - **Release:** database in release 1, feature in release 2
 
 ## What was asked
@@ -28,7 +28,7 @@ A photo given while the pupil is being added is part of adding them, not a secon
 
 ## Verification
 
-- [ ] API: who receives; who does not; reading another person's; removed administrator
-- [ ] E-mail once per hour, no pupil name, switch off
-- [ ] Browser: bell, count, open, mark all read
-- [ ] `tsc`, lint, format, build, migration check
+- [x] API: who receives; who does not; reading another person's; removed administrator
+- [x] E-mail once per hour, no pupil name, switch off (test mailbox; no real e-mail sent)
+- [x] Browser: bell, count, open, mark all read
+- [x] `tsc`, lint, format, build, migration check
