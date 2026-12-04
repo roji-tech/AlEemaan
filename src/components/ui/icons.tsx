@@ -538,3 +538,12 @@ export function BellIcon(props: IconProps) {
     </svg>
   );
 }
+
+export function ListChecksIcon(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <path d="m3 7 2 2 4-4M3 17l2 2 4-4" />
+      <path d="M13 6h8M13 12h8M13 18h8" />
+    </svg>
+  );
+}

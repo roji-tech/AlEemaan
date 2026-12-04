@@ -15,6 +15,7 @@ import {
   KeyIcon,
   LayersIcon,
   LayersOffIcon,
+  ListChecksIcon,
   LogOutIcon,
   MailIcon,
   PencilIcon,
@@ -51,6 +52,8 @@ const RULES: readonly { test: RegExp; look: () => Look }[] = [
   { test: /expel|terminate|withdraw/, look: () => ({ tone: "danger", icon: <LogOutIcon className={ICON} /> }) },
   { test: /remove|delete|revoke/, look: () => ({ tone: "danger", icon: <TrashIcon className={ICON} /> }) },
   { test: /subject/, look: () => ({ tone: "brand", icon: <BookOpenIcon className={ICON} /> }) },
+  // Task 0148: which subjects only some pupils take, a list with ticks (not the subjects book).
+  { test: /^optional/, look: () => ({ tone: "brand", icon: <ListChecksIcon className={ICON} /> }) },
   // Task 0101 D1: finishing a draft is a tick; putting a record back to unfinished is a page.
   { test: /complete/, look: () => ({ tone: "ok", icon: <CheckIcon className={ICON} /> }) },
   { test: /draft/, look: () => ({ tone: "neutral", icon: <FileTextIcon className={ICON} /> }) },
