@@ -15,6 +15,7 @@ A subject archived **after** a class took it stayed on the class. The class list
 ## The subjects window
 
 - A search box (name, code, Arabic name). What is ticked stays ticked while searching.
+- The class's own subjects are listed first ("This class studies"), then "Other subjects". The order is set when the window opens and does not change while ticking.
 - The title and Close stay put while a long window scrolls. This is in the shared `Dialog`, so **every** window does it.
 - A click outside closes this window **only while nothing has been changed** (`closeOnOutside`). The rule of task 0117 is kept: other windows with a form do not close on an outside click.
 

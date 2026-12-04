@@ -41,12 +41,15 @@ export function AppShell({
   user,
   sidebarCollapsed = false,
   foldedSections = [],
+  banner,
   children,
 }: {
   user: ShellUser;
   /// The remembered choice (a cookie, read by the layout) so the first paint has the right width.
   sidebarCollapsed?: boolean;
   foldedSections?: readonly SectionId[];
+  /// Something every page must show under the top bar (the term-ending notice, task 0155).
+  banner?: ReactNode;
   children: ReactNode;
 }) {
   const section = user.isAdmin ? "Admin" : user.roleLabel;
@@ -105,6 +108,7 @@ export function AppShell({
             />
           </div>
         </header>
+        {banner}
 
         {/* pb-44 on phones: the floating tab bar (~72 px + its 12 px gap + the safe area) AND the floating tools button above it (it ends about 148 px from the bottom) must never
             cover the last thing on the page, nor the list of a three-dots menu opened on the last row (task 0100: at pb-32 that list's last item was behind the tools button). */}

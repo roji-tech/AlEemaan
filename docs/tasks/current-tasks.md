@@ -898,3 +898,7 @@
 ## TASK-0154: Class subjects could not be saved; subjects window search; delete a subject (requested 2026-12-04)
 
 [Task file](0154-subjects-window-and-delete.md). A subject archived after a class took it made every save refuse. Also a search box, a title and Close that stay put, closing on an outside click while untouched, and deleting a subject no class studies. No migration.
+
+## TASK-0155: Term-ending notice (requested 2026-12-04)
+
+[Task file](0155-term-ending-notice.md). A bar under the top bar from 10 days before the current term ends, for staff of that branch. No migration.
