@@ -19,6 +19,8 @@ import { useCollectionView } from "@/components/ui/useCollectionView";
 import { ViewToggle } from "@/components/ui/ViewToggle";
 import { getJson, sendJson } from "@/components/auth/postJson";
 import { say, type BranchChoice } from "@/components/academics/common";
+import { PendingSubjects } from "@/components/academics/PendingSubjects";
+import type { PendingSubject } from "@/lib/academics/subject-catalog-rules";
 import { Pill } from "@/components/academics/StaffDetails";
 import { AddToBranchesDialog, CatalogEntryDialog, TagChips, type CatalogEntry } from "@/components/academics/SubjectCatalogDialogs";
 import { subjectCatalogEntity } from "@/lib/bulk/subject-catalog";
@@ -32,6 +34,8 @@ type Editing = { kind: "entry"; item: CatalogEntry | null } | null;
 
 export function SubjectCatalogPanel({ branches }: { branches: BranchChoice[] }) {
   const [entries, setEntries] = useState<CatalogEntry[] | null>(null);
+  // Task 0157: new branch subjects waiting for approval. Read again with the catalogue, since adding an entry there takes its name off the list.
+  const [pending, setPending] = useState<PendingSubject[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [, setNotice] = useNotice();
   const [search, setSearch] = useSearchQuery();
@@ -50,6 +54,9 @@ export function SubjectCatalogPanel({ branches }: { branches: BranchChoice[] }) 
     setError(null);
     setEntries(reply.data!.entries as CatalogEntry[]);
     setChosen(new Set());
+    const waiting = await getJson("/api/v1/subject-catalog/pending");
+    if (!waiting.ok) return setError(say(waiting, "Couldn't load the subjects waiting for approval."));
+    setPending(waiting.data!.pending as PendingSubject[]);
   }, [state]);
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- loading data when the list shown changes is exactly what this effect is for
@@ -105,6 +112,7 @@ export function SubjectCatalogPanel({ branches }: { branches: BranchChoice[] }) 
         says it is the same subject. Add a subject to the branches that teach it.
       </p>
       {error && <Alert variant="error">{error}</Alert>}
+      {state === "live" && <PendingSubjects pending={pending} onDone={done} />}
       <ListToolbar
         searchValue={search}
         onSearch={(v) => (setSearch(v), setPage(1))}

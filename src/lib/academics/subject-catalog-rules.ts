@@ -120,3 +120,45 @@ export const ADD_RESULT_TEXT: Record<AddResult, string> = {
   clash: "Has another subject with that name",
   gone: "Not found",
 };
+
+// --- new branch subjects waiting for approval (task 0157) -----------------------------------------------------------------
+
+export const CATALOG_HAS_NAME = "The catalogue already has a subject with that name.";
+export const approvePendingInput = z.strictObject({ name: structureName, code: subjectCode });
+export const rejectPendingInput = z.strictObject({ name: structureName });
+
+/// A live branch subject that no catalogue entry is linked to.
+export type UnlinkedSubject = {
+  subjectId: string;
+  branchId: string;
+  branchName: string;
+  name: string;
+  code: string | null;
+  arabicText: string | null;
+};
+export type PendingSubject = {
+  /// As the first branch to add it wrote it.
+  name: string;
+  /// The first code a branch gave it, to fill the approval form; null when none did.
+  code: string | null;
+  arabicText: string | null;
+  branches: { branchId: string; branchName: string; subjectId: string; code: string | null }[];
+};
+
+/// What waits for approval: the unlinked subjects (oldest first) whose name the catalogue has no entry for, live or archived, with one item for each name. By name.
+export function pendingFrom(unlinked: readonly UnlinkedSubject[], catalogueNames: readonly string[]): PendingSubject[] {
+  const key = (name: string) => name.trim().toLowerCase();
+  const known = new Set(catalogueNames.map(key));
+  const items = new Map<string, PendingSubject>();
+  for (const s of unlinked) {
+    const k = key(s.name);
+    if (known.has(k)) continue;
+    const item = items.get(k) ?? { name: s.name.trim(), code: null, arabicText: null, branches: [] };
+    item.code ??= s.code;
+    item.arabicText ??= s.arabicText;
+    item.branches.push({ branchId: s.branchId, branchName: s.branchName, subjectId: s.subjectId, code: s.code });
+    items.set(k, item);
+  }
+  for (const item of items.values()) item.branches.sort((a, b) => a.branchName.localeCompare(b.branchName));
+  return [...items.values()].sort((a, b) => a.name.localeCompare(b.name));
+}

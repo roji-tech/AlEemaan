@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import type { ComponentType, SVGProps } from "react";
+import { listPending } from "@/lib/academics/subject-catalog-pending";
 import { prisma } from "@/lib/db";
 import { requirePageSession } from "@/lib/auth/page-session";
 import { adminScope, branchIdsFor, mayAdminister } from "@/lib/auth/branch-access";
@@ -64,7 +65,7 @@ function Stat({ label, value, icon: Icon, href }: { label: string; value: string
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
-type Todo = { key: string; rank: number; branch: string; title: string; why: string; cta: string; href: string };
+type Todo = { key: string; rank: number; branch?: string; title: string; why: string; cta: string; href: string };
 
 // The front door: after sign-in a person lands here. Every figure below is read from the database —
 // nothing is placeholder. (Student records, staff, timetables etc. arrive with their phases and get
@@ -175,6 +176,9 @@ export default async function OverviewPage() {
   const total = (m: Map<string, number>) => [...m.values()].reduce((n, v) => n + v, 0);
   const withSession = branches.filter((b) => sessionOf.has(b.id)).length;
 
+  // New branch subjects a superadmin has yet to approve into the catalogue (task 0157).
+  const waitingSubjects = scope.superAdmin ? (await listPending()).length : 0;
+
   // What is missing, branch by branch, for the branches this person administers: no active session first (it is what stops pupils being placed in a class), then classes, subjects, pupils.
   const todos: Todo[] = branches
     .filter((b) => mayAdminister(scope, b.id))
@@ -232,6 +236,20 @@ export default async function OverviewPage() {
           ]
         : []),
     ])
+    .concat(
+      waitingSubjects > 0
+        ? [
+            {
+              key: "catalogue-approval",
+              rank: 0.5,
+              title: `${plural(waitingSubjects, "new subject", "new subjects")} waiting for approval`,
+              why: "Added in a branch. Approve each into the catalogue with its code, or reject it.",
+              cta: "Review",
+              href: "/academics?tab=catalogue",
+            },
+          ]
+        : [],
+    )
     .sort((a, b) => a.rank - b.rank);
   const shownTodos = todos.slice(0, 6);
 
@@ -294,7 +312,7 @@ export default async function OverviewPage() {
                 <li key={t.key} className={`${TILE} flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between`}>
                   <div className="min-w-0">
                     <p className="font-semibold text-fg">
-                      {t.title} <span className="font-normal text-fg-muted">in {t.branch}</span>
+                      {t.title} {t.branch && <span className="font-normal text-fg-muted">in {t.branch}</span>}
                     </p>
                     <p className="mt-0.5 text-sm text-fg-muted">{t.why}</p>
                   </div>

@@ -907,3 +907,7 @@
 
 [Task file](0156-resend-many-invitations.md). Tick invitations on Users > Pending invitations and resend them together; an e-mail refused as too fast is tried again. No migration.
 
+## TASK-0157: New branch subjects are approved into the catalogue (requested 2026-12-04)
+
+[Task file](0157-catalogue-approval.md). A subject the catalogue does not have waits for the superadmin, who approves it with its code (linked and coded in the branches) or rejects it. It works in its branch meanwhile. No migration.
+
