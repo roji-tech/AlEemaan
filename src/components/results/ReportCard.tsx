@@ -54,6 +54,8 @@ export type Card = {
   preview: boolean;
   /// Signature and stamp images (task 0146), only on a card that may be signed.
   signatures?: CardSignatures | null;
+  /// Optional subjects the pupil was not offered (task 0148), when the branch prints them. They count in nothing.
+  notOffered?: { subjectId: string; name: string; arabicText: string | null }[];
   layout?: {
     code: string;
     name: string;
@@ -134,7 +136,7 @@ export function ReportCard({ card, origin }: { card: Card; origin: string }) {
         </div>
       </dl>
 
-      {card.subjects.length === 0 ? (
+      {card.subjects.length === 0 && !card.notOffered?.length ? (
         <p className="mt-4 rounded-xl border border-dashed border-line-strong p-4 text-center text-sm text-fg-muted">
           No published results for this term yet.
         </p>
@@ -184,6 +186,16 @@ export function ReportCard({ card, origin }: { card: Card; origin: string }) {
                   <td className="py-1.5 pr-3 tabular-nums">{fmt(x.percent)}</td>
                   <td className="py-1.5 pr-3 font-bold">{x.gradeLetter}</td>
                   <td className="py-1.5">{x.gradeRemark}</td>
+                </tr>
+              ))}
+              {card.notOffered?.map((n) => (
+                <tr key={n.subjectId} className="border-t border-line print:border-black">
+                  <th scope="row" className="py-1.5 pr-3 text-left font-medium">
+                    {n.name}
+                  </th>
+                  <td colSpan={6} className="py-1.5 text-fg-muted print:text-black">
+                    Not offered
+                  </td>
                 </tr>
               ))}
             </tbody>

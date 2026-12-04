@@ -33,7 +33,17 @@ export function generateReportCardHtml(card: Card, origin: string): string {
         <td style="padding: 8px 12px; border-bottom: 1px solid #e2e8f0; color: #475569;">${escapeHtml(sub.gradeRemark)}</td>
       </tr>`,
     )
-    .join("");
+    .join("")
+    .concat(
+      // Optional subjects not offered (task 0148): named, with no figures.
+      ...(card.notOffered ?? []).map(
+        (sub) => `
+      <tr>
+        <td style="padding: 8px 12px; border-bottom: 1px solid #e2e8f0; font-weight: 600;">${escapeHtml(sub.name)}</td>
+        <td colspan="5" style="padding: 8px 12px; border-bottom: 1px solid #e2e8f0; color: #64748b;">Not offered</td>
+      </tr>`,
+      ),
+    );
 
   const legendText = card.legend.map((l) => `${escapeHtml(l.letter)} (${l.min}–${l.max}) ${escapeHtml(l.remark)}`).join(" · ");
 

@@ -1,3 +1,4 @@
+import { optionalCounts } from "@/lib/academics/optional-subjects";
 import { ResultStatus, Role } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { classLabel } from "@/lib/academics/class-label";
@@ -7,7 +8,7 @@ import { dayNumber, progressOf } from "@/lib/academics/session-progress";
 import { staffPermissionsIn, staffPermissionsOf } from "@/lib/academics/staff-permissions";
 import { agreed, anyTeacherSchemes, schemeKey, teacherSchemes } from "@/lib/academics/subject-schemes";
 import { ConflictError } from "@/lib/academics/structure";
-import { teachingArms, type TeachingArm } from "@/lib/academics/teaching";
+import { teachingArms, type TeachingArm, classTeacherSelect, classTeachersOf } from "@/lib/academics/teaching";
 import { LIVE_PUPIL } from "@/lib/drafts/live";
 import { resolveSchoolTimeZone } from "@/lib/question-bank/school-day";
 import { schoolDay } from "@/lib/students/list-filters";
@@ -154,8 +155,9 @@ export async function myTeaching(userId: string, branches: readonly StaffBranch[
   if (arms.length === 0) return { classes: [], subjects: [], pupils: 0, marks: null };
   const armIds = arms.map((a) => a.armId);
   const periodOf = new Map(today.map((t) => [t.branchId, t.term?.id]));
-  const [pupils, permissions, offerings, results] = await Promise.all([
+  const [pupils, optional, permissions, offerings, results] = await Promise.all([
     pupilsByArm(armIds),
+    optionalCounts(armIds),
     staffPermissionsIn(ids),
     prisma.subjectOffering.findMany({
       where: { classGroupId: { in: arms.map((a) => a.classGroupId) }, subject: { archivedAt: null } },
@@ -176,7 +178,10 @@ export async function myTeaching(userId: string, branches: readonly StaffBranch[
       for (const o of offerings) if (o.classGroupId === arm.classGroupId) enterable.add(o.subjectId);
     const marks =
       periodOf.get(arm.branchId) && enterable.size > 0
-        ? [...enterable].map((subjectId) => marksOf(results, arm.armId, subjectId, count)).reduce(addMarks, NO_MARKS)
+        ? // An optional subject expects marks only for the pupils who take it (task 0148).
+          [...enterable]
+            .map((subjectId) => marksOf(results, arm.armId, subjectId, optional.get(`${arm.armId}|${subjectId}`) ?? count))
+            .reduce(addMarks, NO_MARKS)
         : null;
     return { ...arm, branchName: branch.branchName, pupils: count, marks };
   });
@@ -294,7 +299,7 @@ async function subjectGrading(branch: { branchId: string; branchName: string }, 
       name: true,
       classGroupId: true,
       classGroup: { select: { name: true } },
-      classTeacher: { select: { userId: true, archivedAt: true } },
+      ...classTeacherSelect,
     },
   });
   const [offerings, assignments, permissions] = await Promise.all([
@@ -313,8 +318,8 @@ async function subjectGrading(branch: { branchId: string; branchName: string }, 
   const markers = (arm: (typeof arms)[number], subjectId: string): string[] => {
     const assigned = assignments.filter((a) => a.classArmId === arm.id && a.subjectId === subjectId);
     if (assigned.length > 0) return assigned.flatMap((a) => (a.staffRecord.userId ? [a.staffRecord.userId] : []));
-    const teacher = arm.classTeacher;
-    return permissions.classTeacherEnterMarks && teacher?.userId && !teacher.archivedAt ? [teacher.userId] : [];
+    if (!permissions.classTeacherEnterMarks) return [];
+    return classTeachersOf(arm).flatMap((t) => (t.userId ? [t.userId] : []));
   };
   const everyone = arms.flatMap((arm) =>
     offerings.filter((o) => o.classGroupId === arm.classGroupId).flatMap((o) => markers(arm, o.subjectId)),

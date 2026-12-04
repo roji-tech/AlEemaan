@@ -12,6 +12,7 @@ import { cardExtras, enrolledPlace } from "@/lib/results/report-traits";
 import { annualFigures } from "@/lib/results/report-traits-rules";
 import { NOT_DRAFT } from "@/lib/drafts/live";
 import { signaturesForCard } from "@/lib/signatures/service";
+import { notOfferedLines } from "@/lib/academics/not-offered";
 
 // Results, Slice P2c: the REPORT CARD (computed, never stored), the teacher's and principal's remarks, and the public verification of one published result.
 // The caller's authority over the BRANCH was checked by `withBranch` in the route (ADR 0015). Outside staff only ever see PUBLISHED / LOCKED results; an
@@ -251,8 +252,11 @@ export async function getReportCard(branchId: string, studentId: string, periodI
     period.session.archivedAt === null &&
     (await prisma.result.count({ where: { branchId, studentId, periodId, status: { notIn: [...PUBLISHED] } } })) === 0;
   const signatures = signable ? await signaturesForCard(branchId, first?.classArm.classTeacherId ?? null) : null;
+  // Optional subjects the pupil was not offered (task 0148): printed after the marked ones while the branch asks; they count in nothing.
+  const notOffered = await notOfferedLines(branchId, studentId, period, includeUnpublished);
   return {
     signatures,
+    notOffered,
     school: {
       name: profile.schoolName,
       principal: profile.values.principal,

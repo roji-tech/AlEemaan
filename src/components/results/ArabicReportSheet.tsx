@@ -27,6 +27,8 @@ const CELL = "border border-black px-1 py-1 align-middle break-words sm:px-1.5 p
 const PAIR = "flex flex-col gap-x-2 sm:flex-row sm:items-center sm:justify-between print:flex-row print:items-center print:justify-between";
 
 const fmt = (n: number) => String(Math.round(n * 100) / 100);
+/// "Not registered", the school's wording for a subject a pupil does not offer (the maintainer, 2026-12-03).
+const NOT_OFFERED_AR = "غير مسجل";
 
 function Ar({ children, className = "" }: { children: ReactNode; className?: string }) {
   return (
@@ -70,13 +72,16 @@ function Row({
   marks,
   grade,
   remark,
+  notOffered = false,
 }: {
   number: number;
   en: string;
   ar: string;
-  marks: string;
+  marks?: string;
   grade?: string;
   remark?: string;
+  /// The subject was not offered: the three result columns say so as one.
+  notOffered?: boolean;
 }) {
   return (
     <tr>
@@ -89,11 +94,22 @@ function Row({
           <Ar className="text-right text-[1.15em]">{ar}</Ar>
         </span>
       </th>
-      <td className={`${CELL} w-[15%] text-center font-semibold tabular-nums sm:w-[13%] print:w-[13%]`}>
-        <span dir="ltr">{marks}</span>
-      </td>
-      <td className={`${CELL} w-[13%] text-center font-bold sm:w-[14%] print:w-[14%]`}>{grade}</td>
-      <td className={`${CELL} w-[18%] text-center`}>{remark}</td>
+      {notOffered ? (
+        <td colSpan={3} className={`${CELL} text-center`}>
+          <Ar className="inline-block font-semibold">{NOT_OFFERED_AR}</Ar>{" "}
+          <span dir="ltr" className="inline-block text-[9px] uppercase sm:text-[10px] print:text-[10px]">
+            Not offered
+          </span>
+        </td>
+      ) : (
+        <>
+          <td className={`${CELL} w-[15%] text-center font-semibold tabular-nums sm:w-[13%] print:w-[13%]`}>
+            <span dir="ltr">{marks}</span>
+          </td>
+          <td className={`${CELL} w-[13%] text-center font-bold sm:w-[14%] print:w-[14%]`}>{grade}</td>
+          <td className={`${CELL} w-[18%] text-center`}>{remark}</td>
+        </>
+      )}
     </tr>
   );
 }
@@ -119,6 +135,9 @@ export function ArabicReportSheet({ card, origin }: { card: Card; origin: string
   const attendance = present === null ? "—" : open === null ? String(present) : `${present} / ${open}`;
   const overall = bandFor(s.average, card.legend);
   const n = card.subjects.length;
+  // Optional subjects not offered (task 0148) are listed after the marked ones and take the next numbers; the totals leave them out.
+  const skipped = card.notOffered ?? [];
+  const listed = n + skipped.length;
   const verified = options?.verifyLinks === true ? card.subjects.filter((x) => x.verificationToken) : [];
 
   return (
@@ -200,7 +219,7 @@ export function ArabicReportSheet({ card, origin }: { card: Card; origin: string
             </tr>
           </thead>
           <tbody>
-            {n === 0 && (
+            {listed === 0 && (
               <tr>
                 <td colSpan={5} className={`${CELL} text-center`}>
                   <span dir="ltr">No published results for this term yet.</span>
@@ -221,14 +240,23 @@ export function ArabicReportSheet({ card, origin }: { card: Card; origin: string
                 />
               );
             })}
-            <Row number={n + 1} en={ROW_ATTENDANCE.en} ar={ROW_ATTENDANCE.ar} marks={attendance} />
+            {skipped.map((x, i) => {
+              const names = sheetNames(layout, x.name, x.arabicText);
+              return <Row key={x.subjectId} number={n + i + 1} en={names.english} ar={names.arabic} notOffered />;
+            })}
+            <Row number={listed + 1} en={ROW_ATTENDANCE.en} ar={ROW_ATTENDANCE.ar} marks={attendance} />
             <Row
-              number={n + 2}
+              number={listed + 2}
               en={ROW_GRAND_TOTAL.en}
               ar={ROW_GRAND_TOTAL.ar}
               marks={n === 0 ? "—" : `${fmt(s.totalScore)} / ${fmt(s.totalMax)}`}
             />
-            <Row number={n + 3} en={ROW_PERCENTAGE.en} ar={ROW_PERCENTAGE.ar} marks={s.average === null ? "—" : `${fmt(s.average)}%`} />
+            <Row
+              number={listed + 3}
+              en={ROW_PERCENTAGE.en}
+              ar={ROW_PERCENTAGE.ar}
+              marks={s.average === null ? "—" : `${fmt(s.average)}%`}
+            />
           </tbody>
         </table>
       </div>

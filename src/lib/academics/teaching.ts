@@ -1,7 +1,8 @@
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { classLabel } from "@/lib/academics/class-label";
 
-// Who teaches what (task 0139): the ONE place that answers it, from the staff record linked to the person's account. An arm is theirs when they are its class teacher or are assigned a
+// Who teaches what (task 0139): the ONE place that answers it, from the staff record linked to the person's account. An arm is theirs when they are one of its class teachers or are assigned a
 // subject in it. Live records only: an archived staff record, arm, class or subject gives nothing. The caller decides which branches count (the person's staff branches), so a membership
 // that has been deactivated gives nothing either.
 
@@ -20,6 +21,10 @@ export type TeachingArm = {
 };
 
 const liveArm = { archivedAt: null, classGroup: { archivedAt: null } } as const;
+/// The arms this staff member is a class teacher of (task 0152): the one who signs its report cards (`classTeacherId`), or another one. Every class teacher may do the same things.
+export const classTeacherIs = (staff: Prisma.StaffRecordWhereInput): Prisma.ClassArmWhereInput => ({
+  OR: [{ classTeacher: { is: staff } }, { coTeachers: { some: { staffRecord: staff } } }],
+});
 const armSelect = { id: true, name: true, branchId: true, classGroup: { select: { id: true, name: true, sortOrder: true } } } as const;
 
 export async function teachingArms(userId: string, branches: "all" | readonly string[]): Promise<TeachingArm[]> {
@@ -27,7 +32,7 @@ export async function teachingArms(userId: string, branches: "all" | readonly st
   const inBranches = branches === "all" ? {} : { branchId: { in: [...branches] } };
   const me = { userId, archivedAt: null };
   const [own, assigned] = await Promise.all([
-    prisma.classArm.findMany({ where: { ...inBranches, ...liveArm, classTeacher: me }, select: armSelect }),
+    prisma.classArm.findMany({ where: { ...inBranches, ...liveArm, ...classTeacherIs(me) }, select: armSelect }),
     prisma.staffSubjectAssignment.findMany({
       where: { ...inBranches, staffRecord: me, subject: { archivedAt: null }, classArm: liveArm },
       select: { subject: { select: { id: true, name: true } }, classArm: { select: armSelect } },
@@ -62,10 +67,27 @@ export async function teachingArms(userId: string, branches: "all" | readonly st
     });
 }
 
-/// Is this person the class teacher of this arm (of this branch)?
+const teacherSelect = { id: true, title: true, firstName: true, lastName: true, userId: true, archivedAt: true } as const;
+/// What to read of an arm to know all its class teachers; `classTeachersOf` makes them one list.
+export const classTeacherSelect = {
+  classTeacher: { select: teacherSelect },
+  coTeachers: { orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { staffRecord: { select: teacherSelect } } },
+} satisfies Prisma.ClassArmSelect;
+
+/// An arm's live class teachers, the one who signs its report cards first (`signs`).
+export function classTeachersOf<T extends { id: string; archivedAt: Date | null }>(arm: {
+  classTeacher: T | null;
+  coTeachers: { staffRecord: T }[];
+}): (T & { signs: boolean })[] {
+  const signer = arm.classTeacher ? [{ ...arm.classTeacher, signs: true }] : [];
+  const others = arm.coTeachers.filter((c) => c.staffRecord.id !== arm.classTeacher?.id).map((c) => ({ ...c.staffRecord, signs: false }));
+  return [...signer, ...others].filter((t) => t.archivedAt === null);
+}
+
+/// Is this person a class teacher of this arm (of this branch)?
 export async function isClassTeacherOf(userId: string, branchId: string, classArmId: string): Promise<boolean> {
   const arm = await prisma.classArm.findFirst({
-    where: { id: classArmId, branchId, ...liveArm, classTeacher: { userId, branchId, archivedAt: null } },
+    where: { id: classArmId, branchId, ...liveArm, ...classTeacherIs({ userId, branchId, archivedAt: null }) },
     select: { id: true },
   });
   return arm !== null;

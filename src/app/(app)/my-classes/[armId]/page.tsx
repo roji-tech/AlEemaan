@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -9,9 +10,10 @@ import { checkArmAttendanceAccess } from "@/lib/attendance/access";
 import { classLabel, isHiddenArm } from "@/lib/academics/class-label";
 import { classSubjectChoices } from "@/lib/academics/class-subjects";
 import { gradingInUse, marksOf, statusRows, termNow, todayText } from "@/lib/academics/staff-overview";
+import { optionalCounts } from "@/lib/academics/optional-subjects";
 import { staffPermissionsOf } from "@/lib/academics/staff-permissions";
 import { photosAvailable, withPhotos } from "@/lib/photos/service";
-import { teachingArms } from "@/lib/academics/teaching";
+import { classTeacherSelect, classTeachersOf, teachingArms } from "@/lib/academics/teaching";
 import { CURRENT_PLACE } from "@/lib/students/visibility";
 import { LIVE_STAFF } from "@/lib/drafts/live";
 import { SubjectTeachers } from "@/components/teaching/SubjectTeachers";
@@ -22,6 +24,7 @@ import { Avatar } from "@/components/ui/Avatar";
 import { ArrowLeftIcon } from "@/components/ui/icons";
 import { AddClassSubjects } from "@/components/teaching/AddClassSubjects";
 import { AddPupil } from "@/components/students/AddPupil";
+import { OptionalChooserButton } from "@/components/teaching/OptionalChooserButton";
 import { GradingCards } from "@/components/teaching/GradingCards";
 import { MarksBar, marksStages } from "@/components/teaching/TeachingSections";
 
@@ -52,7 +55,7 @@ export default async function MyClassPage({ params }: { params: Promise<{ armId:
       classGroupId: true,
       branch: { select: { name: true } },
       classGroup: { select: { name: true, arabicText: true, arms: { where: { archivedAt: null }, select: { id: true } } } },
-      classTeacher: { select: { id: true, title: true, firstName: true, lastName: true, archivedAt: true } },
+      ...classTeacherSelect,
     },
   });
   if (!arm) notFound();
@@ -66,7 +69,10 @@ export default async function MyClassPage({ params }: { params: Promise<{ armId:
     prisma.subjectOffering.findMany({
       where: { branchId: arm.branchId, classGroupId: arm.classGroupId, subject: { archivedAt: null } },
       orderBy: [{ sortOrder: { sort: "asc", nulls: "last" } }, { createdAt: "asc" }, { id: "asc" }],
-      select: { subject: { select: { id: true, name: true, arabicText: true, catalog: { select: { arabicText: true } } } } },
+      select: {
+        isOptional: true,
+        subject: { select: { id: true, name: true, arabicText: true, catalog: { select: { arabicText: true } } } },
+      },
     }),
     prisma.staffSubjectAssignment.findMany({
       where: { branchId: arm.branchId, classArmId: arm.id, staffRecord: { archivedAt: null } },
@@ -102,6 +108,9 @@ export default async function MyClassPage({ params }: { params: Promise<{ armId:
   );
   const counted = pupils.filter((p) => !p.isDraft).length;
   const rows = term.term ? await statusRows([term.term.id], [arm.id]) : [];
+  // Optional subjects (task 0148): how many of this arm take each.
+  const takers = await optionalCounts([arm.id]);
+  const optional = offerings.filter((o) => o.isOptional).map((o) => o.subject);
 
   const teaches = new Set(mine?.subjects.map((s) => s.id) ?? []);
   const isClassTeacher = mine?.isClassTeacher ?? false;
@@ -118,11 +127,11 @@ export default async function MyClassPage({ params }: { params: Promise<{ armId:
 
   const label = classLabel(arm.classGroup.name, arm);
   const arabic = [arm.classGroup.arabicText, isHiddenArm(arm) ? null : arm.arabicText].filter(Boolean).join(" ");
-  const teacher = arm.classTeacher && !arm.classTeacher.archivedAt ? arm.classTeacher : null;
+  const teachers = classTeachersOf(arm);
   const person = (p: { title: string | null; firstName: string; lastName: string }) =>
     [p.title, p.firstName, p.lastName].filter(Boolean).join(" ");
   const myPart = [
-    isClassTeacher && "You are the class teacher",
+    isClassTeacher && (teachers.length > 1 ? "You are a class teacher" : "You are the class teacher"),
     teaches.size > 0 && `You teach ${mine!.subjects.map((s) => s.name).join(", ")}`,
   ]
     .filter(Boolean)
@@ -161,21 +170,26 @@ export default async function MyClassPage({ params }: { params: Promise<{ armId:
           description={
             <>
               {arm.branch.name} ·{" "}
-              {!teacher ? (
+              {teachers.length === 0 ? (
                 "No class teacher yet"
               ) : isAdmin ? (
                 <>
-                  Class teacher:{" "}
-                  <Link
-                    href={`/staff/${teacher.id}`}
-                    prefetch={false}
-                    className={`rounded underline underline-offset-2 hover:text-fg ${FOCUS}`}
-                  >
-                    {person(teacher)}
-                  </Link>
+                  {teachers.length === 1 ? "Class teacher: " : "Class teachers: "}
+                  {teachers.map((teacher, i) => (
+                    <Fragment key={teacher.id}>
+                      {i > 0 && ", "}
+                      <Link
+                        href={`/staff/${teacher.id}`}
+                        prefetch={false}
+                        className={`rounded underline underline-offset-2 hover:text-fg ${FOCUS}`}
+                      >
+                        {person(teacher)}
+                      </Link>
+                    </Fragment>
+                  ))}
                 </>
               ) : (
-                `Class teacher: ${person(teacher)}`
+                `${teachers.length === 1 ? "Class teacher" : "Class teachers"}: ${teachers.map(person).join(", ")}`
               )}
               {myPart && <span className="block">{myPart}</span>}
             </>
@@ -232,7 +246,8 @@ export default async function MyClassPage({ params }: { params: Promise<{ armId:
             {offered.map((s) => {
               const teachers = assignments.filter((a) => a.subjectId === s.id).map((a) => person(a.staffRecord));
               const seesMarks = isAdmin || isClassTeacher || teaches.has(s.id);
-              const marks = term.term && seesMarks ? marksOf(rows, arm.id, s.id, counted) : null;
+              const taking = takers.get(`${arm.id}|${s.id}`);
+              const marks = term.term && seesMarks && taking !== 0 ? marksOf(rows, arm.id, s.id, taking ?? counted) : null;
               const arabicName = s.arabicText ?? s.catalog?.arabicText;
               return (
                 <li key={s.id} className="flex flex-col gap-3 py-3 sm:flex-row sm:items-center sm:justify-between">
@@ -240,6 +255,11 @@ export default async function MyClassPage({ params }: { params: Promise<{ armId:
                     <p className="font-semibold wrap-break-word text-fg">
                       {s.name} {arabicName && <ArabicText value={arabicName} />}
                     </p>
+                    {taking !== undefined && (
+                      <p className="text-xs font-semibold text-fg-muted">
+                        Optional · {taking === 0 ? "No pupils chosen" : `${taking} of ${counted} pupils`}
+                      </p>
+                    )}
                     {isAdmin ? (
                       <SubjectTeachers
                         armId={arm.id}
@@ -278,6 +298,37 @@ export default async function MyClassPage({ params }: { params: Promise<{ armId:
           </ul>
         )}
       </CollapsibleSection>
+
+      {/* The choices are read through an API for administrators and teaching staff. */}
+      {optional.length > 0 && (isAdmin || (mayWrite && isClassTeacher)) && (
+        <CollapsibleSection
+          id="class-optional"
+          title="Optional subjects"
+          bodyClassName="mt-3 space-y-3"
+          actions={
+            <OptionalChooserButton
+              armId={arm.id}
+              armLabel={label}
+              label={isAdmin || (mayWrite && permissions.classTeacherChooseSubjects) ? "Choose pupils" : "See who takes them"}
+              className={SECONDARY}
+            />
+          }
+        >
+          <ul className={`divide-y divide-line ${TILE} py-2`}>
+            {optional.map((s) => {
+              const taking = takers.get(`${arm.id}|${s.id}`) ?? 0;
+              return (
+                <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
+                  <p className="font-semibold wrap-break-word text-fg">{s.name}</p>
+                  <p className="text-sm text-fg-muted">
+                    {taking} of {counted} pupils
+                  </p>
+                </li>
+              );
+            })}
+          </ul>
+        </CollapsibleSection>
+      )}
 
       <CollapsibleSection
         id="class-pupils"

@@ -251,7 +251,11 @@ export async function signingRecords(userId: string) {
         userId,
         archivedAt: null,
         branchId: { not: null },
-        OR: [{ category: "TEACHING" }, { teacherOfArms: { some: { archivedAt: null } } }],
+        OR: [
+          { category: "TEACHING" },
+          { teacherOfArms: { some: { archivedAt: null } } },
+          { coTeacherOfArms: { some: { classArm: { archivedAt: null } } } },
+        ],
       },
       select: { id: true, branch: { select: { name: true } } },
       orderBy: { createdAt: "asc" },

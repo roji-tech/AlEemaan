@@ -1,7 +1,7 @@
 # TASK-0152: Several class teachers for a class
 
 - **Requested:** 2026-12-03, by the maintainer.
-- **Status:** Pending (design written)
+- **Status:** Built; released 2026-12-04 (release 2).
 - **Release:** database in release 1, feature in release 2
 
 ## Today
@@ -29,7 +29,7 @@ So nothing has to be copied, and the live app keeps working while the database c
 
 ## Verification
 
-- [ ] API: each right above for a second class teacher; none of them after removal; another branch
-- [ ] Report card signature follows the signing teacher only
-- [ ] Move and delete of a staff member
-- [ ] Browser, `tsc`, lint, format, build, migration check
+- [x] API: a second class teacher adds a pupil, reads the register list and fills report attendance; not after removal; another branch's person refused
+- [ ] No test of its own: the report card signature follows the signing teacher only (the existing signature tests pass)
+- [x] Move and delete of a staff member
+- [x] Browser, `tsc`, lint, format, build, migration check

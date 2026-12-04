@@ -5,6 +5,7 @@ import { Tabs, panelId, tabId } from "@/components/ui/Tabs";
 import { useTabParam } from "@/components/ui/useTabParam";
 import { SETTINGS_TAB_IDS } from "@/lib/search/tab-ids";
 import { ReportSignaturesPanel } from "@/components/signatures/ReportSignaturesPanel";
+import { ReportCardOptionsPanel } from "@/components/settings/ReportCardOptionsPanel";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { Card } from "@/components/ui/Card";
 import { TextField } from "@/components/ui/TextField";
@@ -199,7 +200,12 @@ export function SettingsView({ initialSettings, branches, initialSessions, hasMf
         )}
 
         {/* Signatures and the stamp on report cards (task 0146) */}
-        {activeTab === "signatures" && <ReportSignaturesPanel branches={branches} />}
+        {activeTab === "signatures" && (
+          <>
+            <ReportSignaturesPanel branches={branches} />
+            <ReportCardOptionsPanel branches={branches} />
+          </>
+        )}
 
         {/* What staff and class teachers may do, per branch (task 0139) */}
         {activeTab === "staff" && <StaffPermissionsPanel branches={branches} />}

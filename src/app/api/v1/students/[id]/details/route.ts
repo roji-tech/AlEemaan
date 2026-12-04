@@ -1,9 +1,11 @@
+import { after } from "next/server";
 import { Role } from "@prisma/client";
 import { fail, ok } from "@/lib/api/envelope";
 import { readJsonBody } from "@/lib/api/validate";
 import { branchIdsFor } from "@/lib/auth/branch-access";
 import { withAuth, type AuthContext } from "@/lib/auth/with-auth";
 import { withBranch } from "@/lib/auth/with-branch";
+import { noticePupilChange } from "@/lib/notifications/staff-notices";
 import { detailsEditor, detailsInput } from "@/lib/students/details";
 import { studentBranchId, studentNotFound } from "@/lib/students/scope";
 import { getStudent, updateStudent } from "@/lib/students/service";
@@ -39,7 +41,14 @@ export const PATCH = withAuth<Context>(
           );
 
         const result = await updateStudent(auth.userId, id, parsed.data, editor === "CLASS_TEACHER" ? { via: "CLASS_TEACHER" } : {});
-        if (result.ok) return ok({ saved: true });
+        if (result.ok) {
+          // A class teacher's change is told to the branch's administrators (task 0153): written now, e-mailed after the answer.
+          if (editor === "CLASS_TEACHER" && result.data.changed?.length)
+            after(
+              await noticePupilChange({ actorUserId: auth.userId, studentId: id, kind: "PUPIL_CHANGED", changed: result.data.changed }),
+            );
+          return ok({ saved: true });
+        }
         return fail(result.error, result.code === "POSSIBLE_DUPLICATE" ? 409 : result.code === "NOT_FOUND" ? 404 : 400, result.code);
       } catch (error) {
         console.error("[STUDENT_DETAILS_ERROR]", error);

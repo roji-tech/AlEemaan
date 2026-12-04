@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { placedIn } from "@/lib/students/visibility";
 import { canAdminister } from "@/lib/auth/branch-access";
 import { LIVE_STAFF } from "@/lib/drafts/live";
+import { classTeacherIs, classTeacherSelect, classTeachersOf } from "@/lib/academics/teaching";
 
 export type AttendanceArmGrantType = "ADMIN" | "CLASS_TEACHER" | "EXPLICIT_GRANT";
 
@@ -58,8 +59,11 @@ export async function checkArmAttendanceAccess(branchId: string, userId: string,
     return { allowed: false, reason: "NOT_STAFF" };
   }
 
-  // 4. Designated Form/Class Teacher of the arm
-  if (arm.classTeacherId === staff.id) {
+  // 4. Designated Form/Class Teacher of the arm: the one who signs its cards, or another of its class teachers (task 0152)
+  if (
+    arm.classTeacherId === staff.id ||
+    (await prisma.classArmCoTeacher.count({ where: { branchId, classArmId, staffRecordId: staff.id } })) > 0
+  ) {
     return { allowed: true, grantType: "CLASS_TEACHER", staffRecordId: staff.id };
   }
 
@@ -104,12 +108,23 @@ export type AuthorizedAttendanceArm = {
   classGroupId: string;
   classGroupName: string;
   grantType: AttendanceArmGrantType;
+  /// The class teacher who signs the arm's report cards.
   classTeacher?: {
     id: string;
     firstName: string;
     lastName: string;
   } | null;
+  /// All the arm's class teachers, that one first (task 0152).
+  classTeachers: { id: string; firstName: string; lastName: string }[];
 };
+
+type Person = { id: string; firstName: string; lastName: string; archivedAt: Date | null };
+const named = ({ id, firstName, lastName }: Person) => ({ id, firstName, lastName });
+/// The two answers about an arm's class teachers: the one who signs its report cards, and all of them.
+const teachersOf = (arm: { classTeacher: Person | null; coTeachers: { staffRecord: Person }[] }) => ({
+  classTeacher: arm.classTeacher && named(arm.classTeacher),
+  classTeachers: classTeachersOf(arm).map(named),
+});
 
 /**
  * Lists all arms in a branch that the caller is authorized to view/mark attendance for.
@@ -122,7 +137,7 @@ export async function listAvailableAttendanceArms(branchId: string, userId: stri
       where: { branchId, archivedAt: null },
       include: {
         classGroup: { select: { id: true, name: true } },
-        classTeacher: { select: { id: true, firstName: true, lastName: true } },
+        ...classTeacherSelect,
       },
       orderBy: [{ classGroup: { name: "asc" } }, { name: "asc" }],
     });
@@ -135,7 +150,7 @@ export async function listAvailableAttendanceArms(branchId: string, userId: stri
       classGroupId: arm.classGroupId,
       classGroupName: arm.classGroup.name,
       grantType: "ADMIN" as const,
-      classTeacher: arm.classTeacher,
+      ...teachersOf(arm),
     }));
   }
 
@@ -148,12 +163,12 @@ export async function listAvailableAttendanceArms(branchId: string, userId: stri
     return [];
   }
 
-  // Arms where staff is form teacher
+  // Arms where staff is a form teacher
   const classTeacherArms = await prisma.classArm.findMany({
-    where: { branchId, classTeacherId: staff.id, archivedAt: null },
+    where: { branchId, archivedAt: null, ...classTeacherIs({ id: staff.id }) },
     include: {
       classGroup: { select: { id: true, name: true } },
-      classTeacher: { select: { id: true, firstName: true, lastName: true } },
+      ...classTeacherSelect,
     },
     orderBy: [{ classGroup: { name: "asc" } }, { name: "asc" }],
   });
@@ -165,7 +180,7 @@ export async function listAvailableAttendanceArms(branchId: string, userId: stri
       classArm: {
         include: {
           classGroup: { select: { id: true, name: true } },
-          classTeacher: { select: { id: true, firstName: true, lastName: true } },
+          ...classTeacherSelect,
         },
       },
     },
@@ -182,7 +197,7 @@ export async function listAvailableAttendanceArms(branchId: string, userId: stri
       classGroupId: arm.classGroupId,
       classGroupName: arm.classGroup.name,
       grantType: "CLASS_TEACHER",
-      classTeacher: arm.classTeacher,
+      ...teachersOf(arm),
     });
   }
 
@@ -197,7 +212,7 @@ export async function listAvailableAttendanceArms(branchId: string, userId: stri
         classGroupId: arm.classGroupId,
         classGroupName: arm.classGroup.name,
         grantType: "EXPLICIT_GRANT",
-        classTeacher: arm.classTeacher,
+        ...teachersOf(arm),
       });
     }
   }
@@ -352,6 +367,8 @@ export async function assignClassTeacher({
     }
   }
 
+  // The new signing class teacher is no longer listed among the others (task 0152). The other class teachers stay.
+  if (staffRecordId) await prisma.classArmCoTeacher.deleteMany({ where: { branchId, classArmId, staffRecordId } });
   return prisma.classArm.update({
     where: { id: classArmId },
     data: { classTeacherId: staffRecordId },
