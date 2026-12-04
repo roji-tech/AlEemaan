@@ -894,3 +894,7 @@
 ## TASK-0153: Notify administrators of class teachers' pupil changes (requested 2026-12-03)
 
 [Task file](0153-notify-administrators.md). A bell for superadmins and branch administrators, and at most one e-mail an hour per teacher. Migration in release 1, feature in release 2.
+
+## TASK-0154: Class subjects could not be saved; subjects window search; delete a subject (requested 2026-12-04)
+
+[Task file](0154-subjects-window-and-delete.md). A subject archived after a class took it made every save refuse. Also a search box, a title and Close that stay put, closing on an outside click while untouched, and deleting a subject no class studies. No migration.
