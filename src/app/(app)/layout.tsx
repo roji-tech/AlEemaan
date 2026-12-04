@@ -5,6 +5,8 @@ import { BulkJobsProvider } from "@/components/bulk/BulkJobs";
 import { BranchMemoryProvider } from "@/components/ui/BranchMemory";
 import { AppShell } from "@/components/shell/AppShell";
 import { SECTIONS } from "@/components/shell/nav";
+import { TermEndingNotice } from "@/components/shell/TermEndingNotice";
+import { termsEndingSoon } from "@/lib/academics/term-ending";
 import { requirePageSession } from "@/lib/auth/page-session";
 import { ownPhoto } from "@/lib/photos/service";
 import { staffKindsOf } from "@/lib/shell-pages";
@@ -23,6 +25,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   const remembered =
     (await prisma.user.findUnique({ where: { id: session.userId }, select: { lastBranchId: true } }))?.lastBranchId ?? null;
   const photo = await ownPhoto(session.userId);
+  const ending = await termsEndingSoon(session.userId);
 
   return (
     <BulkJobsProvider>
@@ -44,6 +47,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
             jar.get(SIDEBAR_SECTIONS_COOKIE)?.value,
             SECTIONS.map((section) => section.id),
           )}
+          banner={ending.terms.length > 0 ? <TermEndingNotice terms={ending.terms} nameBranches={ending.nameBranches} /> : null}
         >
           {children}
         </AppShell>

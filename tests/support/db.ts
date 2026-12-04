@@ -28,7 +28,16 @@ export async function resetDatabase(): Promise<void> {
     WHERE schemaname = 'public' AND tablename <> '_prisma_migrations'`;
   if (tables.length === 0) return;
   const list = tables.map((t) => `"${t.tablename.replace(/"/g, '""')}"`).join(", ");
-  await db.$executeRawUnsafe(`TRUNCATE ${list} RESTART IDENTITY CASCADE`);
+  // A request the last test's page left in flight (the notifications bell reads on its own) can hold a lock the TRUNCATE needs, and Postgres ends one side as a deadlock (40P01).
+  for (let attempt = 1; ; attempt++) {
+    try {
+      await db.$executeRawUnsafe(`TRUNCATE ${list} RESTART IDENTITY CASCADE`);
+      return;
+    } catch (error) {
+      if (attempt >= 5 || !String(error).includes("40P01")) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 200 * attempt));
+    }
+  }
 }
 
 export const sha256Hex = (value: string) => crypto.createHash("sha256").update(value).digest("hex");
