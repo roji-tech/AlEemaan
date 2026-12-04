@@ -144,7 +144,7 @@ test("two class teachers are chosen; a class teacher's new pupil rings the admin
   const bell = page.getByRole("button", { name: "Notifications, 1 unread" });
   await expect(bell).toBeVisible();
   await bell.click();
-  const panel = page.getByRole("region", { name: "Notifications" });
+  const panel = page.getByRole("region", { name: "Your notifications" });
   await expect(panel).toContainText(`Tola Ade added Zeenah Yusuf to ${label}`);
   await expectAccessible(page, "the notifications panel");
   expect(await noSideScroll(page)).toBe(true);

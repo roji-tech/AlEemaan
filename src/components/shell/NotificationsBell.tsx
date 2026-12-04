@@ -129,7 +129,8 @@ export function NotificationsBell() {
         <div
           id={panelId}
           role="region"
-          aria-label="Notifications"
+          // not "Notifications": the pop-up messages (Toaster) are a region of that name, and two cannot be told apart
+          aria-label="Your notifications"
           className="fixed inset-x-3 top-16 z-30 max-h-[70vh] overflow-y-auto rounded-2xl border border-line bg-surface shadow-menu sm:absolute sm:inset-x-auto sm:top-full sm:right-0 sm:mt-1.5 sm:w-88"
         >
           <div className="sticky top-0 flex items-center justify-between gap-3 border-b border-line bg-surface px-4 py-2">
