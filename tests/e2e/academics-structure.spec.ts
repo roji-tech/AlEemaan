@@ -95,6 +95,93 @@ for (const theme of ["dark", "light"] as const) {
   });
 }
 
+test("the subjects window: search, Close stays in reach, outside closes only while untouched; a subject no class studies can be deleted", async ({
+  page,
+}) => {
+  const branch = await seedInstance();
+  const names = Array.from({ length: 20 }, (_, i) => `${tag} S${String(i + 1).padStart(2, "0")}`);
+  const made = [];
+  for (const name of names) made.push(await db.subject.create({ data: { branchId: branch.id, name } }));
+  const group = await db.classGroup.create({ data: { branchId: branch.id, name: `${tag} Basic 1` } });
+  await db.subjectOffering.create({ data: { branchId: branch.id, classGroupId: group.id, subjectId: made[0].id } });
+  const arm = await db.classArm.create({ data: { branchId: branch.id, classGroupId: group.id, name: "A" } });
+  await openAcademics(page, Role.ADMIN, false);
+
+  const open = () => clickAction(page, `Subjects of ${tag} Basic 1`);
+  const box = page.getByRole("dialog", { name: `Subjects of ${tag} Basic 1` });
+  await open();
+  await expectAccessible(page, "the subjects window with its search");
+  // the header stays while the list scrolls
+  await box.evaluate((el) => el.scrollTo(0, el.scrollHeight));
+  await expect(box.getByRole("button", { name: "Close" })).toBeInViewport();
+  await expect(box.getByRole("heading")).toBeInViewport();
+  const find = box.getByRole("searchbox", { name: "Find a subject" });
+  await expect(find).toBeInViewport();
+  await find.fill("s07");
+  await expect(box.getByRole("checkbox")).toHaveCount(1);
+  await find.fill("nothing like it");
+  await expect(box).toContainText("No subject matches");
+  await find.fill("");
+  await expect(box.getByRole("checkbox", { name: names[0] })).toBeChecked();
+  // untouched: a press outside closes it
+  await page.mouse.click(3, 3);
+  await expect(box).toBeHidden();
+  // changed: it stays, and Close still closes
+  await open();
+  await box.getByRole("checkbox", { name: names[1] }).check();
+  await page.mouse.click(3, 3);
+  await expect(box).toBeVisible();
+  await box.getByRole("button", { name: "Close" }).click();
+  await expect(box).toBeHidden();
+
+  // delete: not offered for the one a class studies; asked first for one on no class, live or archived
+  await page.getByRole("tab", { name: "Subjects", exact: true }).click();
+  // pressing a subject shows its classes; "Subject teachers" on the same row still opens its own window
+  const classesOf = (name: string) => page.getByRole("dialog", { name: `Classes studying ${name}` });
+  await page.getByRole("button", { name: `Classes studying ${names[0]}` }).click();
+  await expect(classesOf(names[0])).toContainText(`${tag} Basic 1`);
+  await expect(classesOf(names[0]).getByRole("link", { name: /class page of/ })).toHaveAttribute("href", `/my-classes/${arm.id}`);
+  await expectAccessible(page, "the classes of a subject");
+  await page.mouse.click(3, 3);
+  await expect(classesOf(names[0])).toBeHidden();
+  await page.getByRole("button", { name: `Classes studying ${names[3]}` }).click();
+  await expect(classesOf(names[3])).toContainText("No class studies it.");
+  await classesOf(names[3]).getByRole("button", { name: "Close" }).click();
+  await page.getByRole("button", { name: `Subject teachers of ${names[0]}` }).click();
+  await expect(page.getByRole("dialog", { name: "Subject teachers" })).toContainText(names[0]);
+  await expect(classesOf(names[0])).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: `Actions for ${names[0]}` }).click();
+  await expect(page.getByRole("button", { name: `Archive ${names[0]}` })).toBeVisible();
+  await expect(page.getByRole("button", { name: `Delete ${names[0]}` })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await clickAction(page, `Delete ${names[1]}`);
+  const ask = page.getByRole("dialog", { name: `Delete ${names[1]}?` });
+  await expectAccessible(page, "asking before a subject is deleted");
+  await ask.getByRole("button", { name: `Delete ${names[1]} for good` }).click();
+  await expect(page.getByText(`${names[1]} deleted.`)).toBeVisible();
+  await clickAction(page, `Archive ${names[2]}`);
+  await expect(page.getByText(`${names[2]} archived.`)).toBeVisible();
+  await page.getByRole("button", { name: /^Archived \(/ }).click();
+  await page.getByRole("button", { name: `Delete ${names[2]}` }).click();
+  await page.getByRole("button", { name: `Delete ${names[2]} for good` }).click();
+  await expect(page.getByText(`${names[2]} deleted.`)).toBeVisible();
+  expect(await db.subject.count({ where: { id: { in: [made[1].id, made[2].id] } } })).toBe(0);
+
+  // an archived subject a class still holds: the list says which, and offers no Delete
+  await clickAction(page, `Archive ${names[0]}`);
+  await expect(page.getByText(`${names[0]} archived.`)).toBeVisible();
+  const archived = page.getByRole("list", { name: "Archived subjects" });
+  if (!(await archived.isVisible())) await page.getByRole("button", { name: /^Archived \(/ }).click();
+  await expect(archived).toContainText(`On 1 class: ${tag} Basic 1`);
+  await expect(archived.getByRole("button", { name: `Restore ${names[0]}` })).toBeVisible();
+  await expect(archived.getByRole("button", { name: `Delete ${names[0]}` })).toHaveCount(0);
+  await expectAccessible(page, "the archived subjects naming their classes");
+  await archived.getByRole("button", { name: `Classes studying ${names[0]}` }).click();
+  await expect(classesOf(names[0])).toContainText(`${tag} Basic 1`);
+  await expect(classesOf(names[0])).toContainText("The subject is archived");
+});
+
 test("a teacher sees the structure but none of the controls", async ({ page }) => {
   const branch = await seedInstance();
   await db.classGroup.create({ data: { branchId: branch.id, name: `${tag} Primary 4` } });

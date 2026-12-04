@@ -120,7 +120,13 @@ export async function listClassGroups(branchId: string, includeArchived = false)
         },
       },
       // In the class's own order (task 0126): placed by hand first, then the order they were added in.
-      offerings: { select: { subjectId: true }, orderBy: [{ sortOrder: { sort: "asc", nulls: "last" } }, { createdAt: "asc" }] },
+      // Live subjects only. The screen sends this list back when the class's subjects are saved, and a subject archived since the class took it has no tick box to remove it, so it
+      // made every save refuse ("do not exist in this branch (or are archived)").
+      offerings: {
+        where: { subject: { archivedAt: null } },
+        select: { subjectId: true },
+        orderBy: [{ sortOrder: { sort: "asc", nulls: "last" } }, { createdAt: "asc" }],
+      },
     },
   });
   return rows.map((g) => ({
@@ -507,11 +513,20 @@ export async function listSubjects(branchId: string, includeArchived = false, ta
         department: { select: { id: true, name: true, archivedAt: true } },
         // The catalogue entry it is linked to (task 0119): its tags are shown on the branch's subject (labels only).
         catalog: { select: { tags: true, arabicText: true } },
+        // The classes an ARCHIVED subject is still on: it is listed on no class's own screen, so the archived list names them. Live subjects: none read.
+        offerings: {
+          where: { subject: { archivedAt: { not: null } } },
+          orderBy: [{ classGroup: { sortOrder: "asc" } }, { classGroup: { name: "asc" } }],
+          select: { classGroup: { select: { id: true, name: true, archivedAt: true } } },
+        },
       },
     })
     .then((rows) =>
-      rows.map(({ department, catalog, ...row }) => ({
+      rows.map(({ department, catalog, offerings, ...row }) => ({
         ...row,
+        ...(row.archivedAt
+          ? { classes: offerings.map(({ classGroup: g }) => ({ id: g.id, name: g.name, archived: g.archivedAt !== null })) }
+          : {}),
         tags: catalog?.tags ?? [],
         // A subject with no Arabic name of its own shows its catalogue entry's (task 0138).
         catalogArabicText: catalog?.arabicText ?? null,
@@ -567,7 +582,73 @@ export async function updateSubject(actorUserId: string, id: string, patch: z.in
   }
 }
 
+/// Deletes a subject that no class studies and nothing is recorded under, archived or not. Refused (409, naming what) while a class studies it, or it has marks, "Not offered" lines,
+/// teachers, timetable slots, assignments, materials, quizzes or a marks structure of its own: archive it to keep one that has history. Optional-subject ticks left from a class that
+/// no longer studies it go with it (no screen can reach them). Hard delete, audited SUBJECT_DELETED. Returns null for an unknown subject.
+export async function deleteSubject(actorUserId: string, id: string) {
+  try {
+    return await prisma.$transaction(async (tx) => {
+      const subject = await tx.subject.findUnique({ where: { id } });
+      if (!subject) return null;
+      const { branchId, name } = subject;
+      const mine = { branchId, subjectId: id };
+      const archived = subject.archivedAt !== null;
+      const offered = await tx.subjectOffering.findMany({
+        where: mine,
+        orderBy: [{ classGroup: { sortOrder: "asc" } }, { classGroup: { name: "asc" } }],
+        select: { classGroup: { select: { name: true, archivedAt: true } } },
+      });
+      if (offered.length > 0) {
+        const classes = offered.map((o) => `${o.classGroup.name}${o.classGroup.archivedAt ? " (archived class)" : ""}`).join(", ");
+        throw new ConflictError(
+          `${name} is still on ${classes}, so it cannot be deleted. ${archived ? "Restore it, then take" : "Take"} it off under each class's Subjects first.`,
+        );
+      }
+      const teachers = await tx.staffSubjectAssignment.findMany({
+        where: mine,
+        select: { staffRecord: { select: { firstName: true, lastName: true } } },
+      });
+      const connected: [string, number][] = await Promise.all([
+        tx.result.count({ where: mine }).then((n): [string, number] => ["marks", n]),
+        tx.reportNotOffered.count({ where: mine }).then((n): [string, number] => ["report cards", n]),
+        tx.timetableSlot.count({ where: mine }).then((n): [string, number] => ["timetable slots", n]),
+        tx.assignment.count({ where: mine }).then((n): [string, number] => ["assignments", n]),
+        tx.learningMaterial.count({ where: mine }).then((n): [string, number] => ["learning materials", n]),
+        tx.quiz.count({ where: mine }).then((n): [string, number] => ["quizzes", n]),
+        tx.assessmentSchemeScope.count({ where: { subjectId: id } }).then((n): [string, number] => ["a marks structure of its own", n]),
+        tx.assessmentSchemeDraft.count({ where: { subjectId: id } }).then((n): [string, number] => ["a marks structure of its own", n]),
+      ]);
+      const used = [...new Set(connected.filter(([, n]) => n > 0).map(([what]) => what))];
+      if (teachers.length > 0) {
+        const names = [...new Set(teachers.map((t) => `${t.staffRecord.firstName} ${t.staffRecord.lastName}`))].join(", ");
+        used.push(`teachers assigned to it (${names}: remove it from them on the Staff page)`);
+      }
+      if (used.length > 0)
+        throw new ConflictError(
+          `${name} is connected to ${used.join(", ")}, so it cannot be deleted. ${archived ? "Leave it archived." : "Archive it to take it out of use."}`,
+        );
+      await tx.enrollmentOptionalSubject.deleteMany({ where: mine });
+      await tx.subject.delete({ where: { id } });
+      await tx.auditLog.create({
+        data: {
+          actorUserId,
+          action: "SUBJECT_DELETED",
+          targetType: "Subject",
+          targetId: id,
+          afterValue: { branchId, name, code: subject.code, archived },
+        },
+      });
+      return { id, name };
+    });
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2003")
+      throw new ConflictError("This subject is still used by other records, so it cannot be deleted. Archive it to take it out of use.");
+    throw error;
+  }
+}
+
 /// Replaces the set of subjects a class studies; the order of `subjectIds` is the order the report card prints them in (task 0126). Only live subjects of the SAME branch may be named; anything else is a refusal naming nothing.
+/// A subject that was archived after the class took it is not listed, so leaving it out does not remove it: restoring the subject brings it back to the class.
 export async function setOfferings(actorUserId: string, classGroupId: string, subjectIds: string[]) {
   const group = await prisma.classGroup.findUnique({ where: { id: classGroupId } });
   if (!group) return null;
@@ -577,9 +658,12 @@ export async function setOfferings(actorUserId: string, classGroupId: string, su
     select: { id: true },
   });
   if (found.length !== wanted.length) throw new ConflictError("Some of those subjects do not exist in this branch (or are archived).");
-  const before = await prisma.subjectOffering.findMany({ where: { classGroupId }, select: { subjectId: true } });
+  const before = await prisma.subjectOffering.findMany({
+    where: { classGroupId, subject: { archivedAt: null } },
+    select: { subjectId: true },
+  });
   await prisma.$transaction([
-    prisma.subjectOffering.deleteMany({ where: { classGroupId, subjectId: { notIn: wanted } } }),
+    prisma.subjectOffering.deleteMany({ where: { classGroupId, subjectId: { notIn: wanted }, subject: { archivedAt: null } } }),
     prisma.subjectOffering.createMany({
       data: wanted.map((subjectId, sortOrder) => ({ branchId: group.branchId, classGroupId, subjectId, sortOrder })),
       skipDuplicates: true,
