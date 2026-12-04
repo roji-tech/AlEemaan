@@ -100,6 +100,7 @@ test.describe("deleting a staff record", () => {
   const none = {
     assignments: 0,
     teacherOfArms: 0,
+    coTeacherOfArms: 0,
     attendanceGrants: 0,
     timetableSlots: 0,
     programPlaces: 0,
@@ -113,9 +114,9 @@ test.describe("deleting a staff record", () => {
   });
   test("each kind of history is named, with its count", () => {
     expect(deleteBlockers({ ...none, assignments: 1 })).toEqual(["teaches 1 subject in a class"]);
-    expect(deleteBlockers({ ...none, assignments: 3, teacherOfArms: 2 })).toEqual([
+    expect(deleteBlockers({ ...none, assignments: 3, teacherOfArms: 1, coTeacherOfArms: 1 })).toEqual([
       "teaches 3 subjects in classes",
-      "is the class teacher of 2 class arms (current or archived)",
+      "is a class teacher of 2 class arms (current or archived)",
     ]);
     expect(deleteBlockers({ ...none, attendanceGrants: 1, timetableSlots: 4, programPlaces: 1 })).toEqual([
       "holds 1 attendance permission",

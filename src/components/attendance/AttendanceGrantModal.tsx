@@ -38,6 +38,7 @@ type ArmOption = {
   name: string;
   classGroupName: string;
   classTeacher?: { id: string; firstName: string; lastName: string } | null;
+  classTeachers: { id: string; firstName: string; lastName: string }[];
 };
 
 type StaffOption = {
@@ -195,7 +196,10 @@ export function AttendanceGrantModal({ open, onClose, branchId }: { open: boolea
         {/* Form Teacher Assignment Section */}
         <section className="rounded-xl border border-line bg-surface-1 p-4">
           <h3 className="text-sm font-semibold text-fg">Assign Form / Class Teacher</h3>
-          <p className="text-xs text-fg-muted mt-1">The assigned form teacher holds default attendance permission for this arm.</p>
+          <p className="text-xs text-fg-muted mt-1">
+            Class teachers may take this arm&apos;s register. This replaces the one who signs its report cards; add others, or keep that
+            person as one, on Academics, Classes.
+          </p>
           <form onSubmit={handleAssignClassTeacher} className="mt-3 grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
             <div>
               <label htmlFor="ct-arm-select" className="block text-xs font-medium text-fg mb-1">
@@ -216,7 +220,9 @@ export function AttendanceGrantModal({ open, onClose, branchId }: { open: boolea
                 {arms.map((a) => (
                   <option key={a.id} value={a.id}>
                     {classLabel(a.classGroupName, a)}{" "}
-                    {a.classTeacher ? `(Current: ${a.classTeacher.firstName} ${a.classTeacher.lastName})` : "(Unassigned)"}
+                    {a.classTeachers.length > 0
+                      ? `(Current: ${a.classTeachers.map((t) => `${t.firstName} ${t.lastName}`).join(", ")})`
+                      : "(Unassigned)"}
                   </option>
                 ))}
               </select>

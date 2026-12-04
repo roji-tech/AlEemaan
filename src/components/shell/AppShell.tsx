@@ -6,6 +6,7 @@ import { BrandMark } from "./BrandMark";
 import { Breadcrumb } from "./Breadcrumb";
 import { GlobalSearchButton, GlobalSearchField } from "./GlobalSearch";
 import { MobileNav } from "./MobileNav";
+import { NotificationsBell } from "./NotificationsBell";
 import { ProfileMenu } from "./ProfileMenu";
 import { SidebarFrame, SidebarProvider } from "./SidebarFrame";
 import { SidebarNav } from "./SidebarNav";
@@ -79,9 +80,9 @@ export function AppShell({
 
       <div className="transition-[padding] duration-200 motion-reduce:transition-none lg:pl-62 lg:group-data-[sidebar=collapsed]/shell:pl-16 print:pl-0">
         <header className="sticky top-0 z-20 flex h-15 print:hidden items-center justify-between gap-4 border-b border-line bg-canvas px-4 sm:px-6">
-          <div className="flex items-center gap-2.5 lg:hidden">
+          <div className="flex min-w-0 items-center gap-2.5 lg:hidden">
             <BrandMark size="sm" />
-            <span className="text-base font-bold tracking-tight text-fg">{brand.name}</span>
+            <span className="truncate text-base font-bold tracking-tight text-fg">{brand.name}</span>
           </div>
           <div className="hidden lg:block">
             <Breadcrumb section={section} />
@@ -91,9 +92,10 @@ export function AppShell({
             <GlobalSearchField viewer={viewer} />
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             <GlobalSearchButton viewer={viewer} />
             <ThemeToggle />
+            {user.isAdmin && <NotificationsBell />}
             <ProfileMenu
               name={user.name}
               email={user.email}

@@ -114,8 +114,9 @@ test("an arm's class teacher is set on the Classes tab and shown there", async (
   await db.classArm.create({ data: { branchId: branch.id, classGroupId: group.id, name: "A" } });
   await page.goto(`/academics?tab=classes&branch=${branch.id}`);
   await page.getByRole("button", { name: "Class teacher of JSS 1 A: none yet. Change" }).click();
-  const dialog = page.getByRole("dialog", { name: "Class teacher of JSS 1 A" });
-  await dialog.getByLabel("Class teacher").selectOption({ label: "Mrs Amina Yusuf" });
+  const dialog = page.getByRole("dialog", { name: "Class teachers of JSS 1 A" });
+  await dialog.getByRole("checkbox", { name: "Mrs Amina Yusuf" }).check();
+  await expect(dialog.getByLabel("Signs the report cards").locator("option:checked")).toHaveText("Mrs Amina Yusuf");
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(page.getByText("Amina Yusuf is the class teacher of JSS 1 A.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Class teacher of JSS 1 A: Mrs Amina Yusuf. Change" })).toBeVisible();
@@ -129,10 +130,10 @@ test("a class used without arms has its class teacher set from the class row (ta
   const row = page.getByRole("listitem").filter({ hasText: "Reception" }).first();
   await expect(row.getByRole("list", { name: "Arms of Reception" })).toHaveCount(0); // still no arm chip
   await row.getByRole("button", { name: "Class teacher of Reception: none yet. Change" }).click();
-  const dialog = page.getByRole("dialog", { name: "Class teacher of Reception" });
-  await expect(dialog).toContainText("take the register for this class");
+  const dialog = page.getByRole("dialog", { name: "Class teachers of Reception" });
+  await expect(dialog).toContainText("take the register");
   await expectAccessible(page, "the class teacher dialog of a class without arms");
-  await dialog.getByLabel("Class teacher").selectOption({ label: "Mrs Amina Yusuf" });
+  await dialog.getByRole("checkbox", { name: "Mrs Amina Yusuf" }).check();
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(page.getByText("Amina Yusuf is the class teacher of Reception.")).toBeVisible();
   await expect(row.getByRole("button", { name: "Class teacher of Reception: Mrs Amina Yusuf. Change" })).toBeVisible();

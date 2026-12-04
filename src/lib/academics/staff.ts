@@ -85,11 +85,15 @@ const INCLUDE = {
   _count: { select: { assignments: true } },
   /// The newest invitation sent from this record that is neither accepted nor revoked (task 0114): "Invited" on the card until it is accepted or runs out.
   invitations: { where: { acceptedAt: null, revokedAt: null }, orderBy: { createdAt: "desc" }, take: 1, select: { expiresAt: true } },
-  /// The arms this person is class teacher of (task 0114: shown on the card and in Manage).
+  /// The arms this person is class teacher of (task 0114: shown on the card and in Manage): the ones whose report cards they sign, and the others (task 0152).
   teacherOfArms: {
     where: { archivedAt: null },
     orderBy: [{ classGroup: { sortOrder: "asc" } }, { name: "asc" }],
-    select: { id: true, name: true, classGroup: { select: { name: true } } },
+    select: { id: true, name: true, classGroup: { select: { name: true, sortOrder: true } } },
+  },
+  coTeacherOfArms: {
+    where: { classArm: { archivedAt: null } },
+    select: { classArm: { select: { id: true, name: true, classGroup: { select: { name: true, sortOrder: true } } } } },
   },
   /// The live departments this person is in, head or member (task 0101 D7): fetched with the list in the same request, so the card needs no call per person.
   departments: {
@@ -152,7 +156,9 @@ function toStaff(row: Row, alsoIn: { branchId: string; branchName: string }[] = 
     inviteDraft: !row.userId && !!invitation && invitation.expiresAt === null,
     assignmentCount: row._count.assignments,
     /// "JSS 1 A": the arms this person is class teacher of.
-    classTeacherOf: row.teacherOfArms.map((a) => ({ armId: a.id, label: classLabel(a.classGroup.name, a) })),
+    classTeacherOf: [...row.teacherOfArms, ...row.coTeacherOfArms.map((c) => c.classArm)]
+      .sort((a, b) => a.classGroup.sortOrder - b.classGroup.sortOrder || a.name.localeCompare(b.name))
+      .map((a) => ({ armId: a.id, label: classLabel(a.classGroup.name, a) })),
     personId: row.personId,
     alsoIn,
     /// The departments the person is in, with whether they are its head (task 0101 D7). Always sent; the screen shows them only while the branch uses departments.
@@ -392,7 +398,8 @@ export async function updateStaff(actorUserId: string, id: string, patch: z.infe
   // A draft holds nothing (task 0101 D1): no sign-in, no subjects, no class-teacher role, no attendance grants. A record that has any of those is finished work, not a draft.
   if (changed.includes("isDraft")) {
     const grants = await prisma.attendanceGrant.count({ where: { staffRecordId: id } });
-    if (before.userId || before.invitations.length > 0 || before._count.assignments > 0 || before.teacherOfArms.length > 0 || grants > 0)
+    const classes = before.teacherOfArms.length + before.coTeacherOfArms.length;
+    if (before.userId || before.invitations.length > 0 || before._count.assignments > 0 || classes > 0 || grants > 0)
       throw new ConflictError(
         "This person has a sign-in (or an invitation waiting), subjects, a class or attendance access. Remove those first; a draft is a record that is not in use yet.",
       );

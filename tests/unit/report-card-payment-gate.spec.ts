@@ -68,6 +68,25 @@ test.describe("generateReportCardHtml", () => {
     preview: false,
   };
 
+  test("an optional subject not offered is named with no figures, escaped, and nothing is added without one (task 0148)", () => {
+    const plain = generateReportCardHtml(mockCard, "https://x.test");
+    expect(plain).not.toContain("Not offered");
+    const html = generateReportCardHtml(
+      { ...mockCard, notOffered: [{ subjectId: "sub-9", name: "French <b>", arabicText: null }] },
+      "https://x.test",
+    );
+    expect(html).toContain("French &lt;b&gt;");
+    expect(html).toContain('<td colspan="5"');
+    expect(html).toContain("Not offered");
+    expect(html).not.toContain("French <b>");
+    // with no marked subject at all the line stands instead of the "no results" sentence
+    const only = generateReportCardHtml(
+      { ...mockCard, subjects: [], notOffered: [{ subjectId: "sub-9", name: "French", arabicText: null }] },
+      "https://x.test",
+    );
+    expect(only).not.toContain("No published results for this term.");
+  });
+
   test("produces standalone HTML document with A4 page rules and escaped entities", () => {
     const html = generateReportCardHtml(mockCard, "https://school.aleemaan.edu.ng");
     expect(html).toContain("<!DOCTYPE html>");

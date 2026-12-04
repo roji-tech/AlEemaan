@@ -53,11 +53,16 @@ const COPY = {
 export async function transferPreview(scope: AdminScope, staffId: string) {
   const record = await prisma.staffRecord.findUnique({
     where: { id: staffId },
-    select: { branchId: true, archivedAt: true, _count: { select: { assignments: true, teacherOfArms: true, attendanceGrants: true } } },
+    select: {
+      branchId: true,
+      archivedAt: true,
+      _count: { select: { assignments: true, teacherOfArms: true, coTeacherOfArms: true, attendanceGrants: true } },
+    },
   });
   // A record not placed in a branch (task 0101 D3) has nothing to move: no branch administers it, so it is "not found" here like a record of another branch.
   if (!record || record.branchId === null || !mayAdminister(scope, record.branchId)) return null;
-  return { assignments: record._count.assignments, classTeacher: record._count.teacherOfArms, grants: record._count.attendanceGrants };
+  const classTeacher = record._count.teacherOfArms + record._count.coTeacherOfArms;
+  return { assignments: record._count.assignments, classTeacher, grants: record._count.attendanceGrants };
 }
 
 export async function transferStaff(
@@ -131,7 +136,9 @@ export async function transferStaff(
       const ended = { assignments: 0, classTeacher: 0, grants: 0 };
       if (input.mode === "move") {
         ended.assignments = (await tx.staffSubjectAssignment.deleteMany({ where: { staffRecordId: record.id } })).count;
-        ended.classTeacher = (await tx.classArm.updateMany({ where: { classTeacherId: record.id }, data: { classTeacherId: null } })).count;
+        ended.classTeacher =
+          (await tx.classArm.updateMany({ where: { classTeacherId: record.id }, data: { classTeacherId: null } })).count +
+          (await tx.classArmCoTeacher.deleteMany({ where: { staffRecordId: record.id } })).count;
         ended.grants = (await tx.attendanceGrant.deleteMany({ where: { staffRecordId: record.id } })).count;
         await tx.staffRecord.update({ where: { id: record.id }, data: { archivedAt: new Date() } });
         if (userId)

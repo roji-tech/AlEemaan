@@ -1,7 +1,7 @@
 # TASK-0148: Optional subjects (who takes which subject)
 
 - **Requested:** 2026-12-03, by the maintainer.
-- **Status:** Approved 2026-12-03 ("go with your assumptions"). Database in release 1, feature in release 2.
+- **Status:** Built. Approved 2026-12-03 ("go with your assumptions"). Database released in release 1, feature in release 2 (2026-12-04). The portal part (release 3) is not built.
 - **Priority:** High
 - **Assignee:** Agent
 - **Target branch:** `claude/optional-subjects`
@@ -150,8 +150,11 @@ Pupils and guardians can change nothing.
 ### 4.6 API
 
 - `GET`/`PUT /api/v1/academics/arms/[id]/optional-subjects`: the arm's optional subjects and pupils; add and remove choices.
-- `PUT /api/v1/academics/class-groups/[id]/subjects/[subjectId]` `{ optional, startWith }`.
-- `staff-permissions` also takes `classTeacherChooseSubjects`; a new settings route for the report card option.
+- `GET`/`PUT /api/v1/academics/class-groups/[id]/optional-subjects` (PUT `{ subjectId, optional, startWith }`), administrators.
+- `GET`/`PUT /api/v1/settings/report-card-options` `{ branchId, showNotOffered }`.
+- `staff-permissions` also takes `classTeacherChooseSubjects`.
+
+As built, differences from the screens above: Required or Optional is set from a class's **Optional subjects** action on Academics, Classes (its own window, so the subject list's Save is untouched).
 
 ## 5. Review: gaps found and how the design closes them
 
@@ -202,16 +205,16 @@ The maintainer: "go with your assumptions".
 ## 8. Work breakdown
 
 **Release 1: database only** (one migration, shared with TASK-0152 and TASK-0153)
-- [ ] Migration and schema; `isOptional` marked `@ignore` so the app does not read it yet
-- [ ] Readable names for the new tables in the branch safeguard
-- [ ] dev → master → prod; **production migration only on the maintainer's word**
+- [x] Migration and schema; `isOptional` marked `@ignore` so the app does not read it yet
+- [x] Readable names for the new tables in the branch safeguard
+- [x] dev → master → prod; **production migration only on the maintainer's word** (#407, #408; run 47231752170)
 
 **Release 2: the feature**
-- [ ] The rule, the choices API, the permission and its switch
-- [ ] Required/Optional on class subjects, the chooser, pupil page, mark sheet
-- [ ] Progress counts
-- [ ] Rows at publish and unlock; card designs and download; report card setting
-- [ ] Tests and docs
+- [x] The rule, the choices API, the permission and its switch
+- [x] Required/Optional on class subjects, the chooser, pupil page, mark sheet
+- [x] Progress counts (built; no test of its own)
+- [x] Rows at publish and unlock; card designs and download; report card setting
+- [x] Tests and docs
 
 **Release 3: portal (if wanted)**
 - [ ] Assignments, quizzes and materials filtered; submit and attempt refused
@@ -219,9 +222,11 @@ The maintainer: "go with your assumptions".
 ## 9. Verification
 
 - [ ] Unit tests for the rule
-- [ ] API: each role, another school, another arm, switch off; refused marks; blocked removal; counts
-- [ ] History: publish, change choices and the switch, the card is unchanged; unlock and publish again
-- [ ] A school with no optional subject behaves exactly as before
-- [ ] Preview card, all card designs, download and A4 print
-- [ ] Browser, computer and phone
-- [ ] `tsc`, lint, format, build, migration check
+- [x] API: administrator, class teacher, subject teacher, another school's administrator, switch off; refused marks; blocked removal
+- [ ] Not tested: another arm's class teacher, progress counts
+- [x] History: publish, change choices, the card is unchanged; unlock and publish again
+- [x] A school with no optional subject behaves exactly as before (the existing unit and affected API tests pass)
+- [x] Preview card (browser) and the download (unit)
+- [ ] Not looked at: every card design one by one, A4 print
+- [x] Browser, computer and phone
+- [x] `tsc`, lint, format, build, migration check

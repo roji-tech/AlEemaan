@@ -11,6 +11,7 @@ import { materialise, schemeKey, sheetSubjectScheme } from "@/lib/academics/subj
 import { LIVE_PUPIL } from "@/lib/drafts/live";
 import { staffPermissionsOf } from "@/lib/academics/staff-permissions";
 import { isClassTeacherOf, teachingArms } from "@/lib/academics/teaching";
+import { takersOf } from "@/lib/academics/optional-subjects";
 import { viewableArmIds } from "@/lib/students/visibility";
 
 // Results, Slice P2a: ENTERING them. One row per student x subject x period; the arm, scheme and scale are snapshotted onto it, the first result locks the scheme
@@ -80,7 +81,10 @@ async function loadContext(branchId: string, periodId: string, classArmId: strin
     throw new ConflictError("Results can be entered only in a term of the active session.");
   if (arm.archivedAt || arm.classGroup.archivedAt) throw new ConflictError("That class arm is archived.");
   if (subject.archivedAt) throw new ConflictError("That subject is archived.");
-  const offered = await prisma.subjectOffering.findFirst({ where: { classGroupId: arm.classGroupId, subjectId }, select: { id: true } });
+  const offered = await prisma.subjectOffering.findFirst({
+    where: { classGroupId: arm.classGroupId, subjectId },
+    select: { id: true, isOptional: true },
+  });
   if (!offered) throw new ConflictError("That class does not study this subject.");
   // The marks structure (task 0116, docs/tasks/0116 D7): see `marksSetupFor` for the class's. A teacher's own scheme for the subject beats it (`sheetSubjectScheme`, task 0139).
   const [{ scheme: usual, scale }, own] = await Promise.all([
@@ -101,7 +105,9 @@ async function loadContext(branchId: string, periodId: string, classArmId: strin
       'Set up an assessment scheme for this branch first (Academics, Assessment and grading). The school-wide scheme is not used automatically: use "Use the school-wide scheme" there to copy it into this branch.',
     );
   if (!scale) throw new ConflictError("Set up a default grade scale for this branch first (Academics, Assessment and grading).");
-  return { period, arm, subject, scheme, scale, own };
+  // An optional subject (task 0148): the pupils of the arm who chose it; `null` when the subject is required, so everyone takes it.
+  const takers = offered.isOptional ? (await takersOf(branchId, period.session.id, classArmId, [subjectId])).get(subjectId)! : null;
+  return { period, arm, subject, scheme, scale, own, takers };
 }
 
 export const rosterOf = (branchId: string, sessionId: string, classArmId: string) =>
@@ -145,7 +151,11 @@ export async function getSheet(branchId: string, q: z.infer<typeof sheetQuery>, 
     ...new Set(results.flatMap((r) => (r.status === "DRAFT" && r.enteredByUserId !== viewer.userId ? [r.enteredByUserId] : []))),
   ];
   const names = await enteredByNames(branchId, others);
+  // An optional subject lists the pupils who chose it, and anyone who has a mark in it, so no mark is ever hidden.
+  const listed = ctx.takers ? roster.filter(({ student }) => ctx.takers!.has(student.id) || byStudent.has(student.id)) : roster;
   return {
+    /// `null` for a required subject.
+    optional: ctx.takers ? { notTaking: roster.length - listed.length, armSize: roster.length } : null,
     period: { id: ctx.period.id, label: ctx.period.label, session: ctx.period.session.label },
     classArm: { id: ctx.arm.id, name: ctx.arm.name, classGroupName: ctx.arm.classGroup.name },
     subject: { id: ctx.subject.id, name: ctx.subject.name },
@@ -165,7 +175,7 @@ export async function getSheet(branchId: string, q: z.infer<typeof sheetQuery>, 
       id: ctx.scale.id,
       bands: ctx.scale.bands.map((b) => ({ min: num(b.minScore), max: num(b.maxScore), letter: b.letter, remark: b.remark })),
     },
-    students: roster.map(({ student }) => {
+    students: listed.map(({ student }) => {
       const r = byStudent.get(student.id);
       return {
         id: student.id,
@@ -254,6 +264,14 @@ export async function saveSheet(actorUserId: string, branchId: string, input: Sh
         })
       ).map((r) => [r.studentId, r]),
     );
+    // A new mark in an optional subject is only for a pupil who takes it (task 0148); a mark already there may still be corrected.
+    if (ctx.takers) {
+      const stray = input.entries.find((e) => !ctx.takers!.has(e.studentId) && !existing.has(e.studentId));
+      if (stray)
+        throw new ConflictError(
+          `${names.get(stray.studentId)} does not take ${ctx.subject.name}. Choose them for it first (their class teacher or an administrator can).`,
+        );
+    }
     for (const studentId of removals) {
       const row = existing.get(studentId);
       if (!row) continue;
@@ -361,6 +379,7 @@ export async function entryOptions(userId: string, role: Role, branchId: string)
   let pairs: Pair[] = [];
   let classTeacherOf: string[] = [];
   let classTeacherEnterMarks = false;
+  let chooserArmIds: string[] = [];
   if (role === Role.ADMIN) {
     pairs = (await offeringsOf()).flatMap((o) =>
       o.classGroup.arms.map((a) => ({
@@ -377,7 +396,9 @@ export async function entryOptions(userId: string, role: Role, branchId: string)
     );
     const own = mine.filter((arm) => arm.isClassTeacher);
     classTeacherOf = own.map((arm) => arm.label);
-    classTeacherEnterMarks = (await staffPermissionsOf(branchId)).classTeacherEnterMarks;
+    const permissions = await staffPermissionsOf(branchId);
+    classTeacherEnterMarks = permissions.classTeacherEnterMarks;
+    chooserArmIds = permissions.classTeacherChooseSubjects ? own.map((arm) => arm.armId) : [];
     if (classTeacherEnterMarks && own.length > 0) {
       const offerings = await offeringsOf(own.map((arm) => arm.classGroupId));
       const known = new Set(pairs.map((p) => `${p.classArmId}|${p.subjectId}`));
@@ -393,6 +414,8 @@ export async function entryOptions(userId: string, role: Role, branchId: string)
     pairs,
     classTeacherOf,
     classTeacherEnterMarks,
+    /// The arms whose optional subjects a class teacher may choose pupils for (task 0148); an administrator may for any.
+    chooserArmIds,
     /// `null`: every arm of the branch.
     viewableArmIds: await viewableArmIds(userId, branchId, role),
   };

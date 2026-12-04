@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { after } from "next/server";
 import { Role } from "@prisma/client";
 import { fail, ok } from "@/lib/api/envelope";
 import { validate, type Parsed } from "@/lib/api/validate";
@@ -10,6 +11,7 @@ import { staffPermissionsOf } from "@/lib/academics/staff-permissions";
 import { armBranchId } from "@/lib/academics/structure";
 import { notFound } from "@/lib/academics/structure-http";
 import { isClassTeacherOf } from "@/lib/academics/teaching";
+import { noticePupilChange } from "@/lib/notifications/staff-notices";
 import { createStudent, studentInputSchema } from "@/lib/students/service";
 import { prisma } from "@/lib/db";
 
@@ -74,6 +76,8 @@ export const POST = withAuth<Context>(
             return fail(result.error, result.code === "NO_ACTIVE_SESSION" ? 409 : 400, result.code);
           }
           const student = result.data.student as { id: string; admissionNo: string };
+          // Told to the branch's administrators (task 0153) when a class teacher did it: written now, e-mailed after the answer.
+          if (asClassTeacher) after(await noticePupilChange({ actorUserId: auth.userId, studentId: student.id, kind: "PUPIL_ADDED" }));
           return ok({ id: student.id, admissionNo: student.admissionNo }, {}, 201);
         } catch (error) {
           console.error("[CLASS_PUPIL_ADD_ERROR]", error);

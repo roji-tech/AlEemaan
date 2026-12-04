@@ -1,10 +1,11 @@
 import { Role } from "@prisma/client";
 import { adminScope, branchIdsFor, resolveBranchRole } from "@/lib/auth/branch-access";
+import { prisma } from "@/lib/db";
 import { classLabel } from "@/lib/academics/class-label";
 import { getStudentAttendanceHistory } from "@/lib/attendance/service";
 import { studentGuardians } from "@/lib/guardians/service";
 import { getStudent } from "@/lib/students/service";
-import { pupilRestriction } from "@/lib/students/visibility";
+import { CURRENT_PLACE, pupilRestriction } from "@/lib/students/visibility";
 import { relationshipLabel } from "@/components/guardians/model";
 
 // What a pupil's file shows, for the screen (task 0141) and the A4 printout (task 0145) alike, so the two can never reveal different things. Who may open it is who may read the pupil
@@ -28,7 +29,8 @@ export async function pupilFile(userId: string, id: string) {
   const isAdmin = role === Role.ADMIN;
 
   const current = student.enrollments.find((e) => e.status === "ACTIVE");
-  const [attendance, linked] = await Promise.all([
+  const [subjects, attendance, linked] = await Promise.all([
+    subjectsTaken(student.branchId, student.id),
     getStudentAttendanceHistory(student.id, userId),
     isAdmin
       ? studentGuardians(await adminScope(userId), student.id).then((list): PupilContact[] =>
@@ -67,9 +69,30 @@ export async function pupilFile(userId: string, id: string) {
     name: [student.firstName, student.middleName, student.lastName].filter(Boolean).join(" "),
     className: current ? classLabel(current.className, current.arm) : null,
     armId: current?.classArmId ?? null,
+    /// What the pupil takes this session (task 0148): required subjects, and the optional ones chosen for them.
+    ...subjects,
     contacts: linked.length > 0 ? linked : saved,
     guardiansLinked: linked.length > 0,
     attendance,
+  };
+}
+
+async function subjectsTaken(branchId: string, studentId: string) {
+  const none = { subjects: [] as { id: string; name: string; optional: boolean }[], hasOptional: false };
+  const place = await prisma.studentEnrollment.findFirst({
+    where: { branchId, studentId, ...CURRENT_PLACE },
+    select: { classArm: { select: { classGroupId: true } }, optionalSubjects: { select: { subjectId: true } } },
+  });
+  if (!place?.classArm) return none;
+  const offerings = await prisma.subjectOffering.findMany({
+    where: { branchId, classGroupId: place.classArm.classGroupId, subject: { archivedAt: null } },
+    orderBy: [{ sortOrder: { sort: "asc", nulls: "last" } }, { createdAt: "asc" }, { id: "asc" }],
+    select: { isOptional: true, subject: { select: { id: true, name: true } } },
+  });
+  const chosen = new Set(place.optionalSubjects.map((c) => c.subjectId));
+  return {
+    subjects: offerings.filter((o) => !o.isOptional || chosen.has(o.subject.id)).map((o) => ({ ...o.subject, optional: o.isOptional })),
+    hasOptional: offerings.some((o) => o.isOptional),
   };
 }
 

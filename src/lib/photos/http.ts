@@ -1,8 +1,9 @@
-import type { NextRequest } from "next/server";
+import { after, type NextRequest } from "next/server";
 import { fail, ok } from "@/lib/api/envelope";
 import { readBoundedForm } from "@/lib/api/read-body";
 import { reserveAttempt } from "@/lib/auth/rate-limit";
 import type { AuthContext } from "@/lib/auth/with-auth";
+import { noticePupilChange } from "@/lib/notifications/staff-notices";
 import { PHOTO_MAX_INPUT_BYTES } from "@/lib/photos/image";
 import { removePhoto, setPhoto, type PhotoKind } from "@/lib/photos/service";
 
@@ -29,13 +30,19 @@ export const uploadHandler = (kind: PhotoKind) => async (req: NextRequest, auth:
   if (fields.length !== 1 || fields[0] !== "file" || file === null || typeof file === "string")
     return fail('Send exactly one picture in the field "file".', 400, "VALIDATION");
   const result = await setPhoto({ userId: auth.userId, kind, id, bytes: new Uint8Array(await file.arrayBuffer()) });
-  return result.ok ? ok({ photoUrl: result.photoUrl }, {}, 201) : fail(result.message, result.status, result.code);
+  if (!result.ok) return fail(result.message, result.status, result.code);
+  // A class teacher's change of a pupil's photograph is told to the administrators like any other change (task 0153).
+  if (kind === "student") after(await noticePupilChange({ actorUserId: auth.userId, studentId: id, kind: "PUPIL_PHOTO" }));
+  return ok({ photoUrl: result.photoUrl }, {}, 201);
 };
 
 export const removeHandler = (kind: PhotoKind) => async (_req: NextRequest, auth: AuthContext, context: Context) => {
   const { id } = await context.params;
   const result = await removePhoto({ userId: auth.userId, kind, id });
-  return result.ok ? ok({ removed: true }) : fail(result.message, result.status, result.code);
+  if (!result.ok) return fail(result.message, result.status, result.code);
+  if (kind === "student" && result.removed)
+    after(await noticePupilChange({ actorUserId: auth.userId, studentId: id, kind: "PUPIL_PHOTO" }));
+  return ok({ removed: true });
 };
 
 /// The picture's bytes: private to this browser for five minutes, never sniffed, never run as a page.
