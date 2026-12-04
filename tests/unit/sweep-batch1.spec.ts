@@ -184,6 +184,7 @@ test.describe("search and staff", () => {
           "reject",
           "resend",
           "send",
+          "optional",
         ].map((id) => [id, name(id)]),
       ),
     ).toEqual({
@@ -201,6 +202,7 @@ test.describe("search and staff", () => {
       reject: "XIcon",
       resend: "MailIcon",
       send: "MailIcon",
+      optional: "ListChecksIcon",
     });
     // The ones that already had one are unchanged.
     expect(name("expel")).toBe("LogOutIcon");
