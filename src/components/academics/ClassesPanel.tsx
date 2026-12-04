@@ -3,6 +3,7 @@
 import { useSearchQuery } from "@/components/ui/useSearchQuery";
 import { ArabicText } from "@/components/ui/ArabicText";
 import { ArabicTextField } from "@/components/ui/ArabicTextField";
+import { OptionalSubjectsDialog } from "@/components/academics/OptionalSubjectsDialog";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { useNotice } from "@/components/ui/Toaster";
@@ -48,7 +49,9 @@ type Arm = {
   arabicText?: string | null;
   archivedAt: string | null;
   enrolments: number;
+  /// The one who signs the arm's report cards, and all its class teachers (task 0152).
   classTeacher: { id: string; name: string } | null;
+  classTeachers: { id: string; name: string; signs: boolean }[];
 };
 type ClassGroup = {
   id: string;
@@ -126,6 +129,8 @@ export function ClassesPanel({
   const [armDeletePending, setArmDeletePending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useNotice();
+  // The class whose optional subjects are being set (task 0148).
+  const [optionalOf, setOptionalOf] = useState<ClassGroup | null>(null);
   const [editing, setEditing] = useState<Editing>(autoNew && view === "classes" && branch.canEdit ? { kind: "class", item: null } : null);
   useEffect(() => {
     if (autoNew) onAutoNewDone?.();
@@ -395,6 +400,17 @@ export function ClassesPanel({
                             ariaLabel: `Subjects of ${g.name}`,
                             onClick: () => setEditing({ kind: "offerings", classGroup: g }),
                           },
+                          // Which of them only some pupils take (task 0148).
+                          ...(g.subjectIds.length > 0
+                            ? [
+                                {
+                                  id: "optional",
+                                  label: "Optional subjects",
+                                  ariaLabel: `Optional subjects for ${g.name}`,
+                                  onClick: () => setOptionalOf(g),
+                                },
+                              ]
+                            : []),
                           // The class's own page (task 0139): its pupils, subject teachers and marks. One entry per arm.
                           ...liveArms.map((a, i) => ({
                             id: `open-arm-${i}`,
@@ -918,6 +934,7 @@ export function ClassesPanel({
         onClose={() => setEditing(null)}
         onDone={(text) => done(text)}
       />
+      <OptionalSubjectsDialog classGroup={optionalOf} onClose={() => setOptionalOf(null)} />
       <OfferingsDialog
         key={editing?.kind === "offerings" ? editing.classGroup.id : "none"}
         classGroup={editing?.kind === "offerings" ? editing.classGroup : null}
@@ -1234,27 +1251,29 @@ function ClassTeacherLine({
   arm: Arm;
   onChange: () => void;
 }) {
+  const names = arm.classTeachers.map((t) => t.name).join(", ");
   if (!canEdit)
-    return arm.classTeacher ? (
+    return names ? (
       <p className="mt-1 flex items-center gap-1.5 px-2 text-xs text-fg-muted">
-        <UserIcon aria-hidden="true" className="h-3.5 w-3.5" />
-        {arm.classTeacher.name}
+        <UserIcon aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
+        {names}
       </p>
     ) : null;
   return (
     <button
       type="button"
       onClick={onChange}
-      aria-label={`Class teacher of ${classLabel(classGroup.name, arm)}: ${arm.classTeacher ? arm.classTeacher.name : "none yet"}. Change`}
-      className="relative z-10 mt-1 flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-xs text-fg-muted hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      aria-label={`Class teacher${arm.classTeachers.length > 1 ? "s" : ""} of ${classLabel(classGroup.name, arm)}: ${names || "none yet"}. Change`}
+      className="relative z-10 mt-1 flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-left text-xs text-fg-muted hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
     >
-      <UserIcon aria-hidden="true" className="h-3.5 w-3.5" />
-      {arm.classTeacher ? arm.classTeacher.name : "Set class teacher"}
+      <UserIcon aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
+      {names || "Set class teacher"}
     </button>
   );
 }
 
-/// Choose an arm's class teacher (task 0114): a live member of staff of the branch, teaching staff first, or nobody. The API checks again (an administrator of the branch, a live record of it).
+/// Choose an arm's class teachers (task 0114; several since task 0152): live members of staff of the branch, teaching staff first, and which of them signs the report cards. The API checks
+/// again (an administrator of the branch, live records of it).
 function ClassTeacherDialog({
   branchId,
   target,
@@ -1267,7 +1286,9 @@ function ClassTeacherDialog({
   onDone: (text: string) => Promise<void>;
 }) {
   const [staff, setStaff] = useState<StaffChoice[] | null>(null);
-  const [chosen, setChosen] = useState(target?.arm.classTeacher?.id ?? "");
+  const [chosen, setChosen] = useState<string[]>(() => target?.arm.classTeachers.map((t) => t.id) ?? []);
+  const [signer, setSigner] = useState(target?.arm.classTeacher?.id ?? "");
+  const [find, setFind] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
@@ -1286,48 +1307,81 @@ function ClassTeacherDialog({
   }, [branchId, target]);
   if (!target) return null;
   const where = classLabel(target.classGroup.name, target.arm);
+  const nameOf = (p: StaffChoice) => `${p.title ? `${p.title} ` : ""}${p.firstName} ${p.lastName}`;
+  // Only people who can still be chosen are sent: someone who has since been archived drops off when this is saved.
+  const picked = (staff ?? []).filter((p) => chosen.includes(p.id));
+  const signing = picked.some((p) => p.id === signer) ? signer : "";
+  const shown = (staff ?? []).filter((p) => nameOf(p).toLowerCase().includes(find.trim().toLowerCase()));
+
+  function toggle(id: string, on: boolean) {
+    setChosen((all) => (on ? [...all, id] : all.filter((x) => x !== id)));
+    // The first class teacher chosen signs the report cards until someone else is picked for it.
+    if (on && picked.length === 0) setSigner(id);
+  }
+
   async function save() {
     setBusy(true);
     setError(null);
-    const reply = await sendJson(`/api/v1/academics/arms/${target!.arm.id}/class-teacher`, "PATCH", {
+    const reply = await sendJson(`/api/v1/academics/arms/${target!.arm.id}/class-teachers`, "PUT", {
       branchId,
-      staffRecordId: chosen || null,
+      staffRecordIds: picked.map((p) => p.id),
+      signerStaffRecordId: signing || null,
     });
     setBusy(false);
     if (!reply.ok) return setError(say(reply, "That didn't work."));
-    const person = staff?.find((p) => p.id === chosen);
     await onDone(
-      person ? `${person.firstName} ${person.lastName} is the class teacher of ${where}.` : `${where} has no class teacher now.`,
+      picked.length === 0
+        ? `${where} has no class teacher now.`
+        : picked.length === 1
+          ? `${picked[0].firstName} ${picked[0].lastName} is the class teacher of ${where}.`
+          : `${where} has ${picked.length} class teachers.`,
     );
   }
-  const nameOf = (p: StaffChoice) => `${p.title ? `${p.title} ` : ""}${p.firstName} ${p.lastName}`;
+
   return (
     <Dialog
       open
       onClose={onClose}
-      title={`Class teacher of ${where}`}
-      description={
-        target.arm.isDefault
-          ? "The class teacher can take the register for this class. One per class; choosing another replaces them."
-          : "The class teacher can take the register for this arm. One per arm; choosing another replaces them."
-      }
+      title={`Class teachers of ${where}`}
+      description={`Every class teacher can take the register, see the pupils and do what class teachers may for this ${target.arm.isDefault ? "class" : "arm"}.`}
     >
       <div className="mt-4 space-y-4">
         {staff === null && !error ? (
           <p className="text-sm text-fg-muted">Loading the staff…</p>
         ) : (
-          <SelectField
-            label="Class teacher"
-            value={chosen}
-            onChange={(e) => setChosen(e.target.value)}
-            options={[
-              { value: "", label: "No class teacher" },
-              ...(staff ?? []).map((p) => ({
-                value: p.id,
-                label: `${nameOf(p)}${p.category === "NON_TEACHING" ? " (non-teaching)" : ""}`,
-              })),
-            ]}
-          />
+          <>
+            {(staff?.length ?? 0) > 8 && (
+              <TextField
+                label="Find a member of staff"
+                type="search"
+                value={find}
+                onChange={(e) => setFind(e.target.value)}
+                autoComplete="off"
+              />
+            )}
+            <fieldset className="min-w-0">
+              <legend className="mb-1.5 text-sm font-semibold text-fg">Class teachers</legend>
+              <div className="max-h-64 overflow-y-auto rounded-xl border border-line px-3">
+                {shown.length === 0 && <p className="py-3 text-sm text-fg-muted">Nobody matches.</p>}
+                {shown.map((p) => (
+                  <CheckboxField
+                    key={p.id}
+                    label={`${nameOf(p)}${p.category === "NON_TEACHING" ? " (non-teaching)" : ""}`}
+                    checked={chosen.includes(p.id)}
+                    disabled={busy}
+                    onChange={(e) => toggle(p.id, e.target.checked)}
+                  />
+                ))}
+              </div>
+            </fieldset>
+            <SelectField
+              label="Signs the report cards"
+              value={signing}
+              onChange={(e) => setSigner(e.target.value)}
+              disabled={busy || picked.length === 0}
+              options={[{ value: "", label: "Nobody" }, ...picked.map((p) => ({ value: p.id, label: nameOf(p) }))]}
+            />
+          </>
         )}
         {error && <Alert variant="error">{error}</Alert>}
         <div className="flex flex-wrap justify-end gap-3">

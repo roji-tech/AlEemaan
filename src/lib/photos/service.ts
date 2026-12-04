@@ -153,7 +153,12 @@ export async function setPhoto(input: {
   return { ok: true, photoUrl: photoUrl(photoId) };
 }
 
-export async function removePhoto(input: { userId: string; kind: PhotoKind; id: string }): Promise<{ ok: true } | PhotoFail> {
+/// `removed`: whether there was one to remove.
+export async function removePhoto(input: {
+  userId: string;
+  kind: PhotoKind;
+  id: string;
+}): Promise<{ ok: true; removed: boolean } | PhotoFail> {
   const { userId, kind, id } = input;
   const access = await photoAccess(userId, kind, id);
   if (!access) return NOT_FOUND;
@@ -172,7 +177,7 @@ export async function removePhoto(input: { userId: string; kind: PhotoKind; id: 
     return old;
   });
   if (gone) await dropFiles([gone]);
-  return { ok: true };
+  return { ok: true, removed: gone !== null };
 }
 
 type Served = { ok: true; bytes: Uint8Array } | PhotoFail;

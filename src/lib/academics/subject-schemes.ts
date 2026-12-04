@@ -1,3 +1,4 @@
+import { classTeacherSelect, classTeachersOf } from "@/lib/academics/teaching";
 import { Prisma, SchemeScopeLevel, SettingStatus } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { ConflictError } from "@/lib/academics/structure";
@@ -118,11 +119,8 @@ async function markersOf(branchId: string, classArmId: string, subjectId: string
   });
   if (assigned.length > 0) return [...new Set(assigned.flatMap((a) => (a.staffRecord.userId ? [a.staffRecord.userId] : [])))];
   if (!(await staffPermissionsOf(branchId)).classTeacherEnterMarks) return [];
-  const arm = await prisma.classArm.findFirst({
-    where: { id: classArmId, branchId },
-    select: { classTeacher: { select: { userId: true, archivedAt: true } } },
-  });
-  return arm?.classTeacher?.userId && !arm.classTeacher.archivedAt ? [arm.classTeacher.userId] : [];
+  const arm = await prisma.classArm.findFirst({ where: { id: classArmId, branchId }, select: classTeacherSelect });
+  return arm ? classTeachersOf(arm).flatMap((t) => (t.userId ? [t.userId] : [])) : [];
 }
 
 /// Among schemes a sheet's marks were entered under, the teacher's own one that may still be used.

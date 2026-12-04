@@ -342,7 +342,7 @@ export async function updateStudent(
   rawInput: StudentUpdateInput,
   /// `CLASS_TEACHER` (task 0142): the edit comes from the pupil's class teacher. A namesake's admission number is not told to them, and the audit says who and which fields.
   by: { via?: "CLASS_TEACHER" } = {},
-): Promise<StudentResult<{ student: unknown }>> {
+): Promise<StudentResult<{ student: unknown; changed?: string[] }>> {
   const input = studentUpdateSchema.parse(rawInput);
 
   return prisma.$transaction(async (tx) => {
@@ -493,7 +493,7 @@ export async function updateStudent(
       }
     }
 
-    return { ok: true, data: { student: withoutSecrets(saved), enrolled } };
+    return { ok: true, data: { student: withoutSecrets(saved), enrolled, changed: changedDetails(student, updated) } };
   });
 }
 

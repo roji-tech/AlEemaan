@@ -1,3 +1,4 @@
+import { classTeacherSelect, classTeachersOf } from "@/lib/academics/teaching";
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
@@ -101,6 +102,8 @@ export async function audit(
 }
 
 // ---- classes and arms ----
+const titled = (p: { title: string | null; firstName: string; lastName: string }) =>
+  `${p.title ? `${p.title} ` : ""}${p.firstName} ${p.lastName}`;
 export async function listClassGroups(branchId: string, includeArchived = false) {
   const rows = await prisma.classGroup.findMany({
     where: { branchId, ...(includeArchived ? {} : { archivedAt: null }) },
@@ -112,8 +115,8 @@ export async function listClassGroups(branchId: string, includeArchived = false)
         include: {
           // Draft pupils (task 0101 D1) are not counted in a class: they are kept unfinished until completed.
           _count: { select: { enrollments: { where: { student: NOT_DRAFT } } } },
-          // The arm's class teacher (task 0114: shown and chosen on the Classes tab; it was only in Attendance > Manage Permissions).
-          classTeacher: { select: { id: true, title: true, firstName: true, lastName: true } },
+          // The arm's class teachers (task 0114: shown and chosen on the Classes tab; several since task 0152).
+          ...classTeacherSelect,
         },
       },
       // In the class's own order (task 0126): placed by hand first, then the order they were added in.
@@ -137,12 +140,10 @@ export async function listClassGroups(branchId: string, includeArchived = false)
       isDefault: a.isDefault,
       archivedAt: a.archivedAt,
       enrolments: a._count.enrollments,
-      classTeacher: a.classTeacher
-        ? {
-            id: a.classTeacher.id,
-            name: `${a.classTeacher.title ? `${a.classTeacher.title} ` : ""}${a.classTeacher.firstName} ${a.classTeacher.lastName}`,
-          }
-        : null,
+      /// The one who signs the arm's report cards.
+      classTeacher: a.classTeacher ? { id: a.classTeacher.id, name: titled(a.classTeacher) } : null,
+      /// All of them, that one first.
+      classTeachers: classTeachersOf(a).map((t) => ({ id: t.id, name: titled(t), signs: t.signs })),
     })),
   }));
 }
@@ -433,7 +434,10 @@ export async function updateArm(actorUserId: string, id: string, patch: z.infer<
 export async function deleteArm(actorUserId: string, id: string) {
   try {
     return await prisma.$transaction(async (tx) => {
-      const arm = await tx.classArm.findUnique({ where: { id }, include: { classGroup: { select: { name: true } } } });
+      const arm = await tx.classArm.findUnique({
+        where: { id },
+        include: { classGroup: { select: { name: true } }, coTeachers: { select: { id: true } } },
+      });
       if (!arm) return null;
       const branchId = arm.branchId;
       const inArm = { branchId, classArmId: id };
@@ -473,7 +477,7 @@ export async function deleteArm(actorUserId: string, id: string) {
             classGroupId: arm.classGroupId,
             class: arm.classGroup.name,
             isDefault: arm.isDefault,
-            hadClassTeacher: arm.classTeacherId !== null,
+            hadClassTeacher: arm.classTeacherId !== null || arm.coTeachers.length > 0,
           },
         },
       });

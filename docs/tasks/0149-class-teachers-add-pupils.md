@@ -1,7 +1,7 @@
 # TASK-0149: Class teachers add pupils to their own class
 
 - **Requested:** 2026-12-03, by the maintainer.
-- **Status:** In progress
+- **Status:** Live 2026-12-04 (#406; released by #407 and #408).
 - **Release:** 1 (no database change)
 
 ## What was asked
@@ -30,6 +30,6 @@
 
 ## Verification
 
-- [ ] API: allowed; switch off; another arm; another branch; subject teacher; refused fields; namesake; no active session
-- [ ] Browser: a class teacher adds a pupil, who appears in the class
-- [ ] `tsc`, lint, format, build
+- [x] API: allowed; switch off; another arm; another branch; subject teacher; refused fields; namesake; no active session
+- [x] Browser: a class teacher adds a pupil, who appears in the class
+- [x] `tsc`, lint, format, build

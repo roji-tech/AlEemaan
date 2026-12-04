@@ -10,6 +10,7 @@ import { TextField } from "@/components/ui/TextField";
 import { getJson, sendJson } from "@/components/auth/postJson";
 import { say, type BranchChoice } from "@/components/academics/common";
 import { TeacherSchemePanel } from "@/components/results/TeacherSchemePanel";
+import { OptionalChooser } from "@/components/teaching/OptionalChooser";
 import { classLabel } from "@/lib/academics/class-label";
 import { MARK_FILTERS, markGroup, showsPupil, type MarkFilter } from "@/lib/academics/mark-filter";
 
@@ -22,6 +23,8 @@ type Option = {
   /// The arms this person is class teacher of, and whether that lets them enter marks (task 0139): to say why there is nothing to enter.
   classTeacherOf?: string[];
   classTeacherEnterMarks?: boolean;
+  /// The arms whose optional subjects this class teacher may choose pupils for (task 0148).
+  chooserArmIds?: string[];
 };
 
 /// Why a teacher has nothing to enter, in their terms.
@@ -36,6 +39,8 @@ function nothingFor(options: Option): string {
 }
 type Band = { min: number; max: number; letter: string; remark: string };
 type Sheet = {
+  /// An optional subject (task 0148): how many of the arm's pupils are not listed because they do not take it.
+  optional: { notTaking: number; armSize: number } | null;
   period: { id: string; label: string; session: string };
   classArm: { id: string; name: string; classGroupName: string };
   subject: { id: string; name: string };
@@ -117,6 +122,8 @@ export function EntryPanel({
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useNotice();
   const [pending, setPending] = useState(false);
+  // Who takes an optional subject, chosen from the sheet (task 0148).
+  const [choosing, setChoosing] = useState(false);
   // The confirmation asked before marks are sent for review (task 0150).
   const [confirming, setConfirming] = useState(false);
   // Which pupils are shown (task 0147). View only: every row is still saved and submitted.
@@ -255,6 +262,10 @@ export function EntryPanel({
     await load();
   }
 
+  // The arms this person may choose optional subjects for: any for an administrator, their own while the branch lets class teachers.
+  const mayChoose =
+    sheet !== null &&
+    (Boolean(branches.find((b) => b.id === branchId)?.canEdit) || (options?.chooserArmIds ?? []).includes(sheet.classArm.id));
   const drafts = sheet?.students.flatMap((s) => (s.result?.status === "DRAFT" ? [s.result] : [])) ?? [];
   const submitCount = drafts.filter((r) => r.submittable).length;
   // Drafts that stay behind (someone else's, which a teacher cannot submit) and, for an administrator, other people's that go along.
@@ -340,9 +351,36 @@ export function EntryPanel({
               marks, so it stays as it is.
             </p>
           )}
+          {sheet.optional && (
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-surface-2 px-4 py-2">
+              <p className="text-sm text-fg-2">
+                Optional subject:{" "}
+                {sheet.optional.notTaking === 0
+                  ? "every pupil of the class takes it."
+                  : `${sheet.optional.notTaking} of ${sheet.optional.armSize} pupils do not take it and are not listed.`}
+              </p>
+              {mayChoose ? (
+                <Button variant="secondary" onClick={() => setChoosing(true)} aria-haspopup="dialog">
+                  Choose pupils
+                </Button>
+              ) : (
+                <p className="text-xs text-fg-muted">Someone missing? Ask the class teacher or an administrator.</p>
+              )}
+              <OptionalChooser
+                armId={sheet.classArm.id}
+                armLabel={classLabel(sheet.classArm.classGroupName, sheet.classArm.name)}
+                subjectId={sheet.subject.id}
+                open={choosing}
+                onClose={() => setChoosing(false)}
+                onSaved={() => void load()}
+              />
+            </div>
+          )}
           {sheet.students.length === 0 ? (
             <p className="mt-3 rounded-2xl border border-dashed border-line-strong p-6 text-center text-sm text-fg-muted">
-              No students are enrolled in this class for this term.
+              {sheet.optional && sheet.optional.armSize > 0
+                ? "Nobody has been chosen for this subject yet."
+                : "No students are enrolled in this class for this term."}
             </p>
           ) : (
             <>

@@ -12,12 +12,16 @@ export const STAFF_PERMISSIONS = {
   classTeacherEditPupils: { key: "classTeacher.editPupils", fallback: true },
   /// A class teacher adds new pupils to their own class (task 0149); the route says which fields.
   classTeacherAddPupils: { key: "classTeacher.addPupils", fallback: true },
+  /// A class teacher chooses which pupils of their class take each optional subject (task 0148).
+  classTeacherChooseSubjects: { key: "classTeacher.chooseSubjects", fallback: true },
   /// A class teacher enters marks for every subject their class studies, not only the ones they are assigned to teach.
   classTeacherEnterMarks: { key: "classTeacher.enterMarks", fallback: false },
   /// A class teacher adds the branch's subjects to their class.
   classTeacherAddSubjects: { key: "classTeacher.addSubjects", fallback: true },
   /// ... and may also take one from the school's subject catalogue, which gives the branch the subject. Only while the one above is on.
   classTeacherAddFromCatalogue: { key: "classTeacher.addFromCatalogue", fallback: true },
+  /// Not a permission: administrators are also e-mailed (at most hourly per teacher) when a class teacher adds or changes a pupil (task 0153). The bell shows it either way.
+  emailAdminsOfPupilChanges: { key: "notify.pupilChangesByEmail", fallback: true },
 } as const;
 
 export type StaffPermission = keyof typeof STAFF_PERMISSIONS;

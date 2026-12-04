@@ -12,6 +12,7 @@ import { ConflictError } from "@/lib/academics/structure";
 type Counts = {
   assignments: number;
   teacherOfArms: number;
+  coTeacherOfArms: number;
   attendanceGrants: number;
   timetableSlots: number;
   programPlaces: number;
@@ -26,7 +27,8 @@ export function deleteBlockers(c: Counts): string[] {
   const one = (n: number, singular: string, plural: string) => (n === 1 ? `1 ${singular}` : `${n} ${plural}`);
   const found: string[] = [];
   if (c.assignments > 0) found.push(`teaches ${one(c.assignments, "subject in a class", "subjects in classes")}`);
-  if (c.teacherOfArms > 0) found.push(`is the class teacher of ${one(c.teacherOfArms, "class arm", "class arms")} (current or archived)`);
+  const classes = c.teacherOfArms + c.coTeacherOfArms;
+  if (classes > 0) found.push(`is a class teacher of ${one(classes, "class arm", "class arms")} (current or archived)`);
   if (c.attendanceGrants > 0) found.push(`holds ${one(c.attendanceGrants, "attendance permission", "attendance permissions")}`);
   if (c.timetableSlots > 0) found.push(`is on ${one(c.timetableSlots, "timetable slot", "timetable slots")}`);
   if (c.programPlaces > 0) found.push(`takes part in ${one(c.programPlaces, "program", "programs")}`);
@@ -58,6 +60,7 @@ export async function deleteStaffRecord(actorUserId: string, id: string): Promis
             select: {
               assignments: true,
               teacherOfArms: true,
+              coTeacherOfArms: true,
               attendanceGrants: true,
               timetableSlots: true,
               programPlaces: true,
