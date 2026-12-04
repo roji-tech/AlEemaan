@@ -150,6 +150,85 @@ test.describe("classes, arms and subjects", () => {
     ).toEqual(["Mathematics"]);
   });
 
+  test("a subject archived after a class took it does not stop the class's subjects being saved, and comes back when restored", async () => {
+    const { cookie } = await asRole(Role.ADMIN);
+    const jss = await group(cookie);
+    const make = async (name: string) =>
+      (await api("/api/v1/academics/subjects", { method: "POST", cookie, body: { branchId: home.id, name } })).json.data.subject
+        .id as string;
+    const [a, b, c] = [await make("Arabic"), await make("Biology"), await make("Chemistry")];
+    const put = (subjectIds: string[]) => api(`${GROUPS}/${jss.id}/subjects`, { method: "PUT", cookie, body: { subjectIds } });
+    const listed = async () => (await api(`${GROUPS}?branchId=${home.id}`, { cookie })).json.data.classGroups[0].subjectIds as string[];
+    const archive = (id: string, archived: boolean) =>
+      api(`/api/v1/academics/subjects/${id}`, { method: "PATCH", cookie, body: { archived } });
+    expect((await put([a, b])).status).toBe(200);
+    expect((await archive(a, true)).status).toBe(200);
+    // The screen starts from this list: it must not hold the archived one, which has no tick box.
+    expect(await listed()).toEqual([b]);
+    const saved = await put([...(await listed()), c]);
+    expect(saved.status, saved.text).toBe(200);
+    expect(await listed()).toEqual([b, c]);
+    expect(await db.subjectOffering.count({ where: { classGroupId: jss.id } })).toBe(3); // the archived one is still the class's
+    // the archived list names the classes it is still on; a live subject carries no such list
+    const rows = async () =>
+      (await api(`/api/v1/academics/subjects?branchId=${home.id}&includeArchived=true`, { cookie })).json.data.subjects as {
+        id: string;
+        classes?: { id: string; name: string; archived: boolean }[];
+      }[];
+    expect((await rows()).map((s) => [s.id, s.classes]).filter(([, classes]) => classes)).toEqual([
+      [a, [{ id: jss.id, name: "JSS 1", archived: false }]],
+    ]);
+    expect((await archive(a, false)).status).toBe(200);
+    expect((await listed()).sort()).toEqual([a, b, c].sort());
+    expect((await rows()).some((s) => s.classes)).toBe(false);
+  });
+
+  test("a subject no class studies can be deleted, archived or not; one a class studies or that has history is refused, naming what", async () => {
+    const { cookie } = await asRole(Role.ADMIN);
+    const otherAdmin = await asRole(Role.ADMIN, other.id);
+    const teacher = await asRole(Role.TEACHING_STAFF);
+    const jss = await group(cookie);
+    const make = async (name: string) =>
+      (await api("/api/v1/academics/subjects", { method: "POST", cookie, body: { branchId: home.id, name } })).json.data.subject
+        .id as string;
+    const [arabic, biology, chemistry] = [await make("Arabic"), await make("Biology"), await make("Chemistry")];
+    const remove = (id: string, as = cookie) => api(`/api/v1/academics/subjects/${id}`, { method: "DELETE", cookie: as });
+    const put = (subjectIds: string[]) => api(`${GROUPS}/${jss.id}/subjects`, { method: "PUT", cookie, body: { subjectIds } });
+
+    expect((await remove(chemistry, "")).status).toBe(401);
+    expect((await remove(chemistry, teacher.cookie)).status).toBe(403);
+    expect((await remove(chemistry, otherAdmin.cookie)).status).toBe(404);
+    expect((await remove("nope")).status).toBe(404);
+
+    expect((await put([arabic])).status).toBe(200);
+    const onClass = await remove(arabic);
+    expect(onClass.status).toBe(409);
+    expect(onClass.json.error.message).toContain("Arabic is still on JSS 1");
+    // archived while still on the class: refused too, and told to restore it first
+    await api(`/api/v1/academics/subjects/${arabic}`, { method: "PATCH", cookie, body: { archived: true } });
+    expect((await remove(arabic)).json.error.message).toContain("Restore it, then take it off");
+
+    const record = await db.staffRecord.create({
+      data: { branchId: home.id, category: "TEACHING", firstName: "Tola", lastName: "Ade" },
+    });
+    const arm = await db.classArm.create({ data: { branchId: home.id, classGroupId: jss.id, name: "A" } });
+    const assigned = await db.staffSubjectAssignment.create({
+      data: { branchId: home.id, staffRecordId: record.id, subjectId: biology, classArmId: arm.id },
+    });
+    const taught = await remove(biology);
+    expect(taught.status).toBe(409);
+    expect(taught.json.error.message).toContain("Tola Ade");
+    await db.staffSubjectAssignment.delete({ where: { id: assigned.id } });
+    expect((await remove(biology)).status).toBe(200);
+
+    // archived and on no class: gone
+    await api(`/api/v1/academics/subjects/${chemistry}`, { method: "PATCH", cookie, body: { archived: true } });
+    expect((await remove(chemistry)).status).toBe(200);
+    expect((await db.subject.findMany({ where: { branchId: home.id }, select: { id: true } })).map((s) => s.id)).toEqual([arabic]);
+    expect(await db.auditLog.count({ where: { action: "SUBJECT_DELETED", targetId: { in: [biology, chemistry] } } })).toBe(2);
+    await db.staffRecord.delete({ where: { id: record.id } });
+  });
+
   test("the order a class's subjects are saved in is kept, and a reorder moves them (task 0126)", async () => {
     const { cookie } = await asRole(Role.ADMIN);
     const jss = await group(cookie);
