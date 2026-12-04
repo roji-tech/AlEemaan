@@ -1203,6 +1203,16 @@ function OfferingsDialog({
   const shown = wanted
     ? subjects.filter((s) => [s.name, s.code, s.arabicText ?? s.catalogArabicText].some((v) => v?.toLowerCase().includes(wanted)))
     : subjects;
+  // The class's own subjects come first, so they are easy to untick; the rest follow. Fixed for as long as the window is open (it is keyed by class), so nothing moves under a finger.
+  const [onClass] = useState(() => new Set(classGroup?.subjectIds ?? []));
+  const sections = (
+    onClass.size === 0
+      ? [{ legend: "This class studies", items: shown }]
+      : [
+          { legend: "This class studies", items: shown.filter((s) => onClass.has(s.id)) },
+          { legend: "Other subjects", items: shown.filter((s) => !onClass.has(s.id)) },
+        ]
+  ).filter((section) => section.items.length > 0);
   // A click outside closes the window only while nothing has been changed, so a stray tap never throws ticks away.
   const untouched = JSON.stringify(chosen) === JSON.stringify(classGroup?.subjectIds ?? []);
   // The order of this list is the order the report card prints the class's subjects in (task 0126).
@@ -1248,23 +1258,27 @@ function OfferingsDialog({
           {subjects.length === 0 ? (
             <p className="text-sm text-fg-muted">Add subjects first, then choose which this class studies.</p>
           ) : (
-            <fieldset className="space-y-1">
-              <legend className="text-xs font-semibold tracking-wide text-fg-2 uppercase">This class studies</legend>
+            <>
               {shown.length === 0 && (
                 <p role="status" className="py-2 text-sm text-fg-muted">
                   No subject matches “{query.trim()}”.
                 </p>
               )}
-              {shown.map((s) => (
-                <CheckboxField
-                  key={s.id}
-                  label={s.name}
-                  checked={chosen.includes(s.id)}
-                  onChange={(e) => setChosen((all) => (e.target.checked ? [...all, s.id] : all.filter((x) => x !== s.id)))}
-                  disabled={pending}
-                />
+              {sections.map((section) => (
+                <fieldset key={section.legend} className="space-y-1">
+                  <legend className="text-xs font-semibold tracking-wide text-fg-2 uppercase">{section.legend}</legend>
+                  {section.items.map((s) => (
+                    <CheckboxField
+                      key={s.id}
+                      label={s.name}
+                      checked={chosen.includes(s.id)}
+                      onChange={(e) => setChosen((all) => (e.target.checked ? [...all, s.id] : all.filter((x) => x !== s.id)))}
+                      disabled={pending}
+                    />
+                  ))}
+                </fieldset>
               ))}
-            </fieldset>
+            </>
           )}
           {chosen.length > 1 && (
             <div className="space-y-1">

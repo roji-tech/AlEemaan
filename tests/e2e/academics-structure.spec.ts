@@ -104,6 +104,7 @@ test("the subjects window: search, Close stays in reach, outside closes only whi
   for (const name of names) made.push(await db.subject.create({ data: { branchId: branch.id, name } }));
   const group = await db.classGroup.create({ data: { branchId: branch.id, name: `${tag} Basic 1` } });
   await db.subjectOffering.create({ data: { branchId: branch.id, classGroupId: group.id, subjectId: made[0].id } });
+  await db.subjectOffering.create({ data: { branchId: branch.id, classGroupId: group.id, subjectId: made[5].id } });
   const arm = await db.classArm.create({ data: { branchId: branch.id, classGroupId: group.id, name: "A" } });
   await openAcademics(page, Role.ADMIN, false);
 
@@ -111,6 +112,12 @@ test("the subjects window: search, Close stays in reach, outside closes only whi
   const box = page.getByRole("dialog", { name: `Subjects of ${tag} Basic 1` });
   await open();
   await expectAccessible(page, "the subjects window with its search");
+  // the class's own come first, so they are easy to untick; the rest follow
+  const own = box.getByRole("group", { name: "This class studies" }).getByRole("checkbox");
+  await expect(own).toHaveCount(2);
+  await expect(own.first()).toHaveAccessibleName(names[0]);
+  await expect(own.nth(1)).toHaveAccessibleName(names[5]);
+  await expect(box.getByRole("group", { name: "Other subjects" }).getByRole("checkbox")).toHaveCount(18);
   // the header stays while the list scrolls
   await box.evaluate((el) => el.scrollTo(0, el.scrollHeight));
   await expect(box.getByRole("button", { name: "Close" })).toBeInViewport();
