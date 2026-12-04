@@ -24,17 +24,25 @@ export interface EmailTransport {
   send(message: EmailMessage): Promise<void>;
 }
 
+/// The service refuses requests that come too fast (429). It did not take the message, so sending it again after a pause cannot deliver it twice. Several e-mails at once (inviting from a
+/// file, resending many invitations: task 0156) can reach that, and a lost invitation leaves a person with no working link. The pause is uneven so senders do not collide again.
+const RETRY_AFTER_MS = [1000, 3000];
+
 const resend: EmailTransport = {
   async send(message) {
     const key = process.env.RESEND_API_KEY;
     const from = process.env.EMAIL_FROM;
     if (!key || !from) throw new Error("EMAIL_TRANSPORT=resend needs RESEND_API_KEY and EMAIL_FROM");
-    const res = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ from, to: [message.to], subject: message.subject, text: message.text, html: message.html }),
-    });
-    if (!res.ok) throw new Error(`Resend responded ${res.status}`);
+    for (let attempt = 0; ; attempt++) {
+      const res = await fetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ from, to: [message.to], subject: message.subject, text: message.text, html: message.html }),
+      });
+      if (res.ok) return;
+      if (res.status !== 429 || attempt >= RETRY_AFTER_MS.length) throw new Error(`Resend responded ${res.status}`);
+      await new Promise((done) => setTimeout(done, RETRY_AFTER_MS[attempt] * (1 + Math.random() / 2)));
+    }
   },
 };
 

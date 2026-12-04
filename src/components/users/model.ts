@@ -43,6 +43,24 @@ export type Invitation = {
   status: "pending" | "expired" | "draft";
 };
 
+/// One answer of POST /api/v1/invitations/resend, for one invitation.
+export type ResendAnswer = "sent" | "gone" | "recent" | "rate-limited";
+
+/// What the page says after resending several (task 0156). `waiting` counts those not reached because of the administrator's own limit.
+export function resentText({ sent, gone, recent, waiting }: { sent: number; gone: number; recent: number; waiting: number }): string {
+  const parts = [
+    sent === 0
+      ? "No invitation was resent."
+      : sent === 1
+        ? "1 invitation sent again. Its earlier link no longer works."
+        : `${sent} invitations sent again. Their earlier links no longer work.`,
+  ];
+  if (gone > 0) parts.push(`${gone} ${gone === 1 ? "was" : "were"} no longer open.`);
+  if (recent > 0) parts.push(`${recent} ${recent === 1 ? "was" : "were"} resent several times just now: wait a few minutes.`);
+  if (waiting > 0) parts.push(`${waiting} ${waiting === 1 ? "is" : "are"} still ticked: too many in a few minutes, try again shortly.`);
+  return parts.join(" ");
+}
+
 export type PageMeta = { page: number; limit: number; total: number; pages: number; hasNext: boolean };
 
 export const ROLE_OPTIONS: SelectOption[] = (Object.keys(ROLE_LABELS) as RoleName[]).map((role) => ({
