@@ -1,9 +1,10 @@
 import { test, expect } from "../support/fixtures";
+import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { Permission } from "@prisma/client";
 import { BRANCH_NAMES, Role, createUser, db, resetDatabase, seedInstance, uniqueEmail, type TestUser } from "../support/db";
 import { api, cookieHeader, loginAs } from "../support/http";
-import { waitForMail, tokenFrom } from "../support/outbox";
+import { waitForMail, tokenFrom, mailAfterGrace } from "../support/outbox";
 import { signInThroughUi, rowAction, hasRowAction, openInvitationsTab, clickAction, openMenu } from "./helpers";
 
 // The Users page in a real browser, desktop and phone (domain-implementation-plan.md, "Build design — Users pages and invitations"): the
@@ -304,6 +305,52 @@ test.describe("inviting", () => {
     expect((await api("/api/v1/invitations/preview", { body: { token: second } })).status).toBe(400);
   });
 
+  test("several are ticked and resent together; a draft has no tick box", async ({ page }) => {
+    const emails = [uniqueEmail("one"), uniqueEmail("two"), uniqueEmail("three")];
+    const draft = uniqueEmail("unsent");
+    const inThreeDays = new Date(Date.now() + 3 * 86_400_000);
+    for (const [i, email] of emails.entries()) {
+      await db.invitation.create({
+        data: {
+          email,
+          role: Role.PARENT,
+          branchId: branches[0].id,
+          sentAt: new Date(),
+          tokenHash: String(i + 1).repeat(64),
+          expiresAt: inThreeDays,
+        },
+      });
+    }
+    await db.invitation.create({ data: { email: draft, role: Role.PARENT, branchId: branches[0].id } });
+    await signedInAdmin(page);
+    await openInvitationsTab(page);
+
+    const box = (email: string) => page.getByRole("checkbox", { name: new RegExp(`Select the invitation to ${email}`) });
+    const bar = page.getByRole("region", { name: "Selected invitations" });
+    await expect(row(page, draft)).toBeVisible();
+    await expect(box(draft)).toHaveCount(0);
+    await expect(bar).toHaveCount(0);
+
+    await page.getByRole("button", { name: "Select all (3)" }).click();
+    await expect(bar).toContainText("3 selected");
+    await bar.getByRole("button", { name: "Clear" }).click();
+    await expect(bar).toHaveCount(0);
+
+    await box(emails[0]).check();
+    await box(emails[1]).check();
+    await expect(bar).toContainText("2 selected");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1)).toBe(true);
+    const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze();
+    expect(axe.violations).toEqual([]);
+    await bar.getByRole("button", { name: "Resend 2 invitations" }).click();
+
+    await expect(notice(page)).toContainText("2 invitations sent again");
+    await expect(bar).toHaveCount(0);
+    await expect(box(emails[0])).not.toBeChecked();
+    for (const email of emails.slice(0, 2)) await waitForMail(email);
+    expect(await mailAfterGrace(emails[2])).toEqual([]);
+  });
+
   test("an expired invitation says so and offers 'Send again'", async ({ page }) => {
     const to = uniqueEmail("late");
     await db.invitation.create({
@@ -467,14 +514,18 @@ test.describe("superadmins and branch administrators", () => {
 
   test("Branches and Settings are superadmin pages: a branch administrator has no nav entry and gets the access-denied view", async ({
     page,
+    isMobile,
   }) => {
     const branchAdmin = await createUser({ name: "Bola Branchadmin", role: Role.ADMIN, superAdmin: false });
     await signInThroughUi(page, branchAdmin);
     const nav = page.getByRole("navigation", { name: "Main" });
     await expect(nav.getByRole("link", { name: "Users" })).toBeVisible();
-    await expect(nav.getByRole("link", { name: "Branches" })).toHaveCount(0);
-    await expect(nav.getByRole("link", { name: "Settings", exact: true })).toHaveCount(0);
-    await expect(nav.getByRole("link", { name: "Branch settings" })).toBeVisible(); // theirs, since task 0151
+    // On a phone the rarely used pages are in the More sheet, not in the bottom bar.
+    if (isMobile) await nav.getByRole("button", { name: "More" }).click();
+    const menu = isMobile ? page.getByRole("dialog") : nav;
+    await expect(menu.getByRole("link", { name: "Branch settings" })).toBeVisible(); // theirs, since task 0151
+    await expect(menu.getByRole("link", { name: "Branches" })).toHaveCount(0);
+    await expect(menu.getByRole("link", { name: "Settings", exact: true })).toHaveCount(0);
     for (const path of ["/branches", "/settings"]) {
       await page.goto(path);
       await expect(page.getByText("You don't have access to this page")).toBeVisible();

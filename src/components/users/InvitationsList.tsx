@@ -1,8 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
+import { CheckboxField } from "@/components/ui/CheckboxField";
 import { Collection, Item, ItemTile, type ItemFact } from "@/components/ui/Collection";
 import { Dialog } from "@/components/ui/Dialog";
 import { MailIcon } from "@/components/ui/icons";
@@ -21,12 +23,15 @@ import { InvitationHistory } from "./InvitationHistory";
 /// they are on. `invitations` is null until the first answer; the kit draws "Loading invitations…" and the empty text. All of them (up to 100) are held in the browser, so the pages
 /// are cut here.
 ///
+/// Task 0156: a sent invitation has a tick box; with some ticked, a bar that stays at the top resends them together. A draft has none: it is sent, not resent.
+///
 /// Task 0101 D2: a DRAFT (saved, not sent: no link, nothing e-mailed) is listed here with a Draft badge, and has Send, Edit (its address or role) and Delete instead of Resend and Revoke;
 /// "Send all drafts" sends every one of them. Drafts are listed first.
 export function InvitationsList({
   invitations,
   busyId,
   onResend,
+  onResendMany,
   onRevoke,
   onSendDraft,
   onSendAllDrafts,
@@ -36,6 +41,8 @@ export function InvitationsList({
   invitations: Invitation[] | null;
   busyId: string | null;
   onResend: (invitation: Invitation) => void;
+  /// Resends several; resolves to the ids to leave ticked.
+  onResendMany: (invitations: Invitation[]) => Promise<string[]>;
   onRevoke: (invitation: Invitation) => void;
   onSendDraft: (invitation: Invitation) => void;
   onSendAllDrafts: () => void;
@@ -53,6 +60,25 @@ export function InvitationsList({
   const drafts = all.filter((i) => i.status === "draft").length;
   // The page is kept inside what exists: after the last invitation of the last page is revoked the reader lands on the new last page, not on a page that is gone.
   const shown = paginate(all, page, layout.size);
+  // Task 0156: ticked across pages. Only a sent invitation (waiting or run out) can be resent; an id that has since gone is simply not counted.
+  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
+  const countRef = useRef<HTMLParagraphElement>(null);
+  const resendable = all.filter((i) => i.status !== "draft");
+  const chosen = resendable.filter((i) => selected.has(i.id));
+  const selectAll = () => setSelected(new Set(resendable.map((i) => i.id)));
+  const tick = (id: string, on: boolean) =>
+    setSelected((before) => {
+      const next = new Set(before);
+      if (on) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  async function resendChosen() {
+    const left = await onResendMany(chosen);
+    flushSync(() => setSelected(new Set(left)));
+    // The bar may be gone: focus must not fall to the page.
+    if (!document.activeElement || document.activeElement === document.body) countRef.current?.focus();
+  }
 
   const toggle = (
     <Button variant="ghost" onClick={() => setHistory((v) => !v)} aria-pressed={history}>
@@ -84,12 +110,48 @@ export function InvitationsList({
         {toggle}
       </div>
       {all.length > 0 && (
-        <div className="flex items-center justify-between gap-3">
-          <p className="text-sm text-fg-muted" aria-live="polite">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p ref={countRef} tabIndex={-1} className="text-sm text-fg-muted focus:outline-none" aria-live="polite">
             {all.length} {all.length === 1 ? "invitation" : "invitations"} waiting
             {drafts > 0 ? `, ${drafts} ${drafts === 1 ? "draft" : "drafts"} not sent yet` : ""}
           </p>
-          <ViewToggle view={layout.view} onChange={layout.setView} />
+          <div className="flex flex-wrap items-center gap-2">
+            {resendable.length > 1 && chosen.length === 0 && (
+              <Button variant="ghost" onClick={selectAll} disabled={busyId !== null}>
+                Select all ({resendable.length})
+              </Button>
+            )}
+            <ViewToggle view={layout.view} onChange={layout.setView} />
+          </div>
+        </div>
+      )}
+      {chosen.length > 0 && (
+        <div
+          role="region"
+          aria-label="Selected invitations"
+          // On a phone the bar stays on the screen while the list scrolls, so it is kept to two lines: the count with Select all and Clear, then Resend.
+          className="sticky top-17 z-30 flex flex-wrap items-center justify-end gap-x-2 gap-y-1 rounded-2xl border border-brand bg-surface px-4 py-2 shadow-menu"
+        >
+          <p className="mr-auto text-sm font-semibold text-fg" aria-live="polite">
+            {chosen.length} selected
+          </p>
+          {chosen.length < resendable.length && (
+            <Button variant="ghost" onClick={selectAll} disabled={busyId !== null}>
+              Select all ({resendable.length})
+            </Button>
+          )}
+          <Button variant="ghost" onClick={() => setSelected(new Set())} disabled={busyId !== null}>
+            Clear
+          </Button>
+          <Button
+            className="w-full sm:w-auto"
+            onClick={() => void resendChosen()}
+            loading={busyId === "resend-many"}
+            disabled={busyId !== null && busyId !== "resend-many"}
+          >
+            <MailIcon className="h-4 w-4" aria-hidden="true" />
+            Resend {chosen.length} {chosen.length === 1 ? "invitation" : "invitations"}
+          </Button>
         </div>
       )}
       <Collection
@@ -109,9 +171,28 @@ export function InvitationsList({
             <Item
               key={invitation.id}
               leading={
-                <ItemTile>
-                  <MailIcon className="h-5 w-5" />
-                </ItemTile>
+                <div className="flex shrink-0 items-center gap-3">
+                  {resendable.length === 0 ? null : draft ? (
+                    // Keeps a draft's picture in line with the rows that have a tick box.
+                    <span aria-hidden="true" className="w-5 shrink-0" />
+                  ) : (
+                    <CheckboxField
+                      // The box has its own gap before a visible label; there is none here.
+                      className="-mr-3 shrink-0"
+                      label={
+                        <span className="sr-only">
+                          Select the invitation to {invitation.email} at {invitation.branchName}
+                        </span>
+                      }
+                      checked={selected.has(invitation.id)}
+                      disabled={busyId !== null}
+                      onChange={(e) => tick(invitation.id, e.target.checked)}
+                    />
+                  )}
+                  <ItemTile>
+                    <MailIcon className="h-5 w-5" />
+                  </ItemTile>
+                </div>
               }
               title={<span className="break-all">{invitation.email}</span>}
               subtitle={invitation.invitedByName ? `${draft ? "saved" : "invited"} by ${invitation.invitedByName}` : undefined}

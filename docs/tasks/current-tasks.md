@@ -902,3 +902,8 @@
 ## TASK-0155: Term-ending notice (requested 2026-12-04)
 
 [Task file](0155-term-ending-notice.md). A bar under the top bar from 10 days before the current term ends, for staff of that branch. No migration.
+
+## TASK-0156: Resend several invitations at once (requested 2026-12-04)
+
+[Task file](0156-resend-many-invitations.md). Tick invitations on Users > Pending invitations and resend them together; an e-mail refused as too fast is tried again. No migration.
+

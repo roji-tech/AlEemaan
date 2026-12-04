@@ -18,6 +18,7 @@ import { ViewToggle } from "@/components/ui/ViewToggle";
 import { PlusIcon } from "@/components/ui/icons";
 import { NETWORK_ERROR, RATE_LIMITED, SESSION_ENDED, getJson, sendJson } from "@/components/auth/postJson";
 import { ROLE_LABELS } from "@/lib/roles";
+import { RESEND_BATCH } from "@/lib/invitations/rules";
 import { DeactivateDialog } from "./DeactivateDialog";
 import { StandingDialog, type StandingAsk } from "@/components/standing/StandingDialog";
 import { StandingHistoryDialog } from "@/components/standing/StandingHistoryDialog";
@@ -30,7 +31,17 @@ import { InviteDialog } from "./InviteDialog";
 import { StaffPanel } from "@/components/academics/StaffPanel";
 import { GuardiansPanel } from "@/components/guardians/GuardiansPanel";
 import { SuperAdminDialog } from "./SuperAdminDialog";
-import { ROLE_OPTIONS, displayName, roleOptionsFor, type BranchOption, type Invitation, type Member, type PageMeta } from "./model";
+import {
+  ROLE_OPTIONS,
+  displayName,
+  resentText,
+  roleOptionsFor,
+  type BranchOption,
+  type Invitation,
+  type Member,
+  type PageMeta,
+  type ResendAnswer,
+} from "./model";
 
 // The kit's Item keeps its actions at z-10, in a card at the left of the footer. An Actions list opened there would sit under the next item's own actions and, from `md`, run off the
 // card's left edge (it opens leftwards from the button). Until Item handles it, the item that holds an open list is raised and a card's footer is right-aligned (reported to the kit's owner).
@@ -200,6 +211,39 @@ export function UsersPanel({
     } else {
       setNotice({ variant: "error", text: failureText(reply.status, reply.message) });
     }
+  }
+
+  /// Resends several (task 0156), a batch at a time. Answers with the ids to leave ticked: those a limit or a failure left unsent.
+  async function resendMany(chosen: Invitation[]): Promise<string[]> {
+    setBusyInvitation("resend-many");
+    setNotice(null);
+    const ids = chosen.map((i) => i.id);
+    const left = new Set(ids);
+    const count = { sent: 0, gone: 0, recent: 0, waiting: 0 };
+    let limited = false;
+    let problem: string | null = null;
+    for (let from = 0; from < ids.length && !limited; from += RESEND_BATCH) {
+      const reply = await sendJson(`/api/v1/invitations/resend`, "POST", { ids: ids.slice(from, from + RESEND_BATCH) });
+      if (!reply.ok) {
+        if (reply.status === 429) limited = true;
+        else problem = failureText(reply.status, reply.message);
+        break;
+      }
+      for (const { id, result } of (reply.data as { outcomes: { id: string; result: ResendAnswer }[] }).outcomes) {
+        if (result === "rate-limited") limited = true;
+        else if (result === "recent") count.recent++;
+        else {
+          count[result]++;
+          left.delete(id);
+        }
+      }
+    }
+    if (limited) count.waiting = left.size - count.recent;
+    setBusyInvitation(null);
+    await refresh();
+    if (problem) setNotice({ variant: "error", text: count.sent > 0 ? `${resentText(count)} ${problem}` : problem });
+    else setNotice({ variant: count.sent > 0 ? "success" : "error", text: resentText(count) });
+    return [...left];
   }
 
   /// Sends one draft now (task 0101 D2).
@@ -464,6 +508,7 @@ export function UsersPanel({
             invitations={invitations}
             busyId={busyInvitation}
             onResend={resend}
+            onResendMany={resendMany}
             onRevoke={revoke}
             onSendDraft={sendDraft}
             onSendAllDrafts={sendAllDrafts}

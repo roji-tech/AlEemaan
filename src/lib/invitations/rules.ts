@@ -20,6 +20,19 @@ export const MAX_INVITATION_BRANCHES = 10;
 /// A branch id as the API takes it (the same bounds as `branchIdField` in `lib/members/http`).
 export const inviteBranchId = z.string().min(1).max(64);
 
+/// How often one invitation may be resent in five minutes, by the single Resend and by resending several (task 0156).
+export const RESENDS_PER_INVITATION = 3;
+/// The most invitations one resend request takes; the screen sends a longer selection in batches of this size.
+export const RESEND_BATCH = 20;
+
+/// The body of `POST /api/v1/invitations/resend`.
+export const resendBody = z.strictObject({
+  ids: z
+    .array(z.string().min(1).max(64), { error: "Choose the invitations." })
+    .min(1, "Choose at least one invitation.")
+    .max(RESEND_BATCH, `Resend at most ${RESEND_BATCH} invitations at a time.`),
+});
+
 /// The body of `POST /api/v1/invitations`: `{ email, role, branchId }` (one branch, the original contract) OR `{ email, role, branchIds }` (one to ten distinct branches, task 0092), never both and
 /// never neither. Strict: a key that is not named is refused. Here, with no database and no server in it, so the rules are one unit test away.
 export const invitationBody = z
