@@ -14,6 +14,7 @@ import { getJson, sendJson } from "@/components/auth/postJson";
 import { say, type BranchChoice } from "@/components/academics/common";
 import { setClassTemplate } from "@/components/results/template-calls";
 import { GradeScalesSection } from "@/components/results/GradeScalesSection";
+import { PreviewLink } from "@/components/results/PreviewLink";
 import { TemplateClassesDialog } from "@/components/results/TemplateClassesDialog";
 import { TemplateFormDialog, type TemplateFormMode } from "@/components/results/TemplateFormDialog";
 import { lookText, moveLines, type TemplateView, type TemplatesData } from "@/components/results/template-types";
@@ -172,7 +173,10 @@ export function TemplatesPanel({ branches, initialBranchId }: { branches: Branch
               placed uses the default template. Marks already entered keep the structure they were entered under.
             </p>
           </div>
-          <Button onClick={() => setForm({ kind: "new" })}>New template</Button>
+          <div className="flex flex-wrap gap-2">
+            <PreviewLink query={{ branch: branchId }}>Preview all</PreviewLink>
+            <Button onClick={() => setForm({ kind: "new" })}>New template</Button>
+          </div>
         </div>
         <CheckboxField label="Show archived templates" checked={archived} onChange={(e) => setArchived(e.target.checked)} />
         {data === null ? (
@@ -254,10 +258,13 @@ export function TemplatesPanel({ branches, initialBranchId }: { branches: Branch
                     <p className="text-sm text-fg-muted">{t.isDefault ? "Every class nobody has placed." : "No classes placed yet."}</p>
                   )}
                   {!t.archived && (
-                    <div className="mt-auto">
+                    <div className="mt-auto flex flex-wrap gap-2">
                       <Button variant="secondary" onClick={() => setClassesOf(t)} aria-label={`Add classes to ${t.name}`}>
                         Add classes
                       </Button>
+                      <PreviewLink query={{ branch: branchId, template: t.id }} label={`Preview ${t.name}`}>
+                        Preview
+                      </PreviewLink>
                     </div>
                   )}
                 </li>

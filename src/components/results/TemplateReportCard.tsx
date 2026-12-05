@@ -63,6 +63,7 @@ export function TemplateReportCard({ card, origin }: { card: Card; origin: strin
   const primary = code === "PRESCHOOL" || code === "BASIC";
   const secondary = !primary;
   const s = card.summary;
+  const mark = (n: number) => (card.blank ? "" : fmt(n));
   const terms = card.subjects[0]?.termScores ?? [];
   const earlier = terms.slice(1); // the current term is the first
   const sumOf = (pick: (x: Card["subjects"][number]) => number) => card.subjects.reduce((n, x) => n + pick(x), 0);
@@ -102,7 +103,7 @@ export function TemplateReportCard({ card, origin }: { card: Card; origin: strin
       <dl className="mt-2 grid grid-cols-2 gap-x-4 sm:grid-cols-3 print:grid-cols-3">
         <Field label="Name">{card.student.name}</Field>
         <Field label="Date of birth">{longDate(card.student.dateOfBirth)}</Field>
-        <Field label="Sex">{card.student.gender === "FEMALE" ? "Female" : "Male"}</Field>
+        <Field label="Sex">{card.blank ? "—" : card.student.gender === "FEMALE" ? "Female" : "Male"}</Field>
         <Field label="Class">{card.class ? classText(card.class, card.layout?.options?.classArm === true) : "—"}</Field>
         <Field label="No in class">{dash(s.classSize)}</Field>
         <Field label="Position in class">{s.position === null ? "—" : ordinal(s.position)}</Field>
@@ -217,9 +218,9 @@ export function TemplateReportCard({ card, origin }: { card: Card; origin: strin
                     {x.name}
                   </th>
                   <td className={CELL}>{fmt(x.max)}</td>
-                  <td className={CELL}>{fmt(x.caTotal)}</td>
-                  <td className={CELL}>{fmt(x.exam)}</td>
-                  <td className={`${CELL} font-bold`}>{fmt(x.total)}</td>
+                  <td className={CELL}>{mark(x.caTotal)}</td>
+                  <td className={CELL}>{mark(x.exam)}</td>
+                  <td className={`${CELL} font-bold`}>{mark(x.total)}</td>
                   {earlier.map((t) => {
                     const v = x.termScores?.find((y) => y.ordinal === t.ordinal)?.total;
                     return (
@@ -256,9 +257,9 @@ export function TemplateReportCard({ card, origin }: { card: Card; origin: strin
                   TOTAL
                 </th>
                 <td className={CELL}>{fmt(sumOf((x) => x.max))}</td>
-                <td className={CELL}>{fmt(sumOf((x) => x.caTotal))}</td>
-                <td className={CELL}>{fmt(sumOf((x) => x.exam))}</td>
-                <td className={CELL}>{fmt(s.totalScore)}</td>
+                <td className={CELL}>{mark(sumOf((x) => x.caTotal))}</td>
+                <td className={CELL}>{mark(sumOf((x) => x.exam))}</td>
+                <td className={CELL}>{mark(s.totalScore)}</td>
                 <td className={CELL} colSpan={afterTotal} />
               </tr>
             </tbody>

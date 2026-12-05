@@ -110,6 +110,8 @@ Requested by the maintainer on 2026-12-03; design notes in `docs/tasks/0148…01
 
 **Release 3** (the portal hides that coursework) is [0159](tasks/0159-portal-optional-coursework.md). With it, [0158](tasks/0158-archived-schemes-in-use.md) stops a scheme or grade scale that is in use from being archived. Neither has a database change.
 
+[0160](tasks/0160-template-preview.md): **Preview** and **Preview all** on Results > Templates and School templates show each report card with a made-up pupil and empty scores (`/results/preview`). No database change.
+
 ---
 
 ## 6. Current work (2026-10-28) - START HERE

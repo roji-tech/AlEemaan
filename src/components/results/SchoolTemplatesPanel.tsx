@@ -11,6 +11,7 @@ import { getJson, sendJson } from "@/components/auth/postJson";
 import { say } from "@/components/academics/common";
 import { SchoolTemplateBranchesDialog, type BranchesMode } from "@/components/results/SchoolTemplateBranchesDialog";
 import { SchoolTemplateFormDialog } from "@/components/results/SchoolTemplateFormDialog";
+import { PreviewLink } from "@/components/results/PreviewLink";
 import { layoutName, type SchoolTemplateView, type SchoolTemplatesData } from "@/components/results/school-template-types";
 import { STATE_LABEL, type RowState } from "@/lib/results/school-templates-rules";
 
@@ -85,7 +86,10 @@ export function SchoolTemplatesPanel() {
           One report card for the whole school. A branch follows it with its own copy, so classes, marks and results stay in the branch.
           Change it here, then update the branches that should have the change.
         </p>
-        <Button onClick={() => setForm({ template: null })}>New school template</Button>
+        <div className="flex flex-wrap gap-2">
+          <PreviewLink query={{ school: "1" }}>Preview all</PreviewLink>
+          <Button onClick={() => setForm({ template: null })}>New school template</Button>
+        </div>
       </div>
       <CheckboxField label="Show archived school templates" checked={archived} onChange={(e) => setArchived(e.target.checked)} />
       <div aria-live="polite" className="empty:hidden">
@@ -152,6 +156,13 @@ export function SchoolTemplatesPanel() {
                 )}
                 {!t.archived && t.missingBranches.length > 0 && (
                   <p className="text-xs text-fg-muted">Not in: {t.missingBranches.map((b) => b.name).join(", ")}.</p>
+                )}
+                {!t.archived && (
+                  <div className="mt-auto">
+                    <PreviewLink query={{ school: "1", template: t.id }} label={`Preview ${t.name}`}>
+                      Preview
+                    </PreviewLink>
+                  </div>
                 )}
               </li>
             );
