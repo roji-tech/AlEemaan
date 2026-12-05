@@ -39,6 +39,9 @@ export const FOLDS_WITH_BRANCH: ReadonlySet<string> = new Set([
   // Which other staff are class teachers of an arm (task 0152), and notices written for the school's own staff (task 0153).
   "ClassArmCoTeacher",
   "StaffNotification",
+  // The branch's class categories and which of a class's subjects are for them (task 0162).
+  "ClassCategory",
+  "SubjectOfferingCategory",
 ]);
 
 const NOUNS: Record<string, string> = {
@@ -87,6 +90,8 @@ const NOUNS: Record<string, string> = {
   ReportNotOffered: 'report card "not offered" lines',
   ClassArmCoTeacher: "class teacher places",
   StaffNotification: "notifications to staff",
+  ClassCategory: "class categories",
+  SubjectOfferingCategory: "category subjects",
 };
 export const holdingLabel = (table: string, deactivatedMembers = false): string => {
   if (table === "Membership" && deactivatedMembers) return "deactivated memberships";
