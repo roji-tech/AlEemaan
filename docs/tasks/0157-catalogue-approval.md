@@ -1,7 +1,7 @@
 # TASK-0157: New branch subjects are approved into the catalogue
 
 - **Requested:** 2026-12-04, by the maintainer: "automatically add newly added subject in any branch to the catalogue", "then an approval will be required from the superadmin", "upon approval, the superadmins adds the subject code and the code is linked to the subject on the branch it was added automatically".
-- **Status:** Built and tested; not yet live
+- **Status:** Live 2026-12-05 (#425 into master, #426 into prod)
 - **Release:** no database change
 
 ## What happens
