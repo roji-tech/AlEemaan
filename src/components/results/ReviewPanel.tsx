@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { useNotice } from "@/components/ui/Toaster";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
@@ -275,11 +275,23 @@ export function ReviewPanel({
 }
 
 function WhoLines({ group }: { group: Group }) {
-  const lines = [
-    ...(group.submitted ?? []).map((w) => ({ key: `s${w.name}${w.at}`, text: `Submitted by ${w.name} · ${formatTimestamp(w.at)}` })),
+  const lines: { key: string; text: ReactNode }[] = [
+    ...(group.submitted ?? []).map((w) => ({
+      key: `s${w.name}${w.at}`,
+      text: (
+        <>
+          Submitted by <strong className="text-fg">{w.name}</strong> · <strong className="text-fg">{formatTimestamp(w.at)}</strong>
+        </>
+      ),
+    })),
     ...(group.entered ?? []).map((w) => ({
       key: `e${w.name}${w.at}`,
-      text: `Marks entered by ${w.name} · last changed ${formatTimestamp(w.at)}`,
+      text: (
+        <>
+          Marks entered by <strong className="text-fg">{w.name}</strong> · last changed{" "}
+          <strong className="text-fg">{formatTimestamp(w.at)}</strong>
+        </>
+      ),
     })),
   ];
   if (lines.length === 0) return null;
