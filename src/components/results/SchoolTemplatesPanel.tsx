@@ -5,7 +5,7 @@ import { Alert } from "@/components/ui/Alert";
 import { ActionsMenu, type MenuAction } from "@/components/ui/ActionsMenu";
 import { Button } from "@/components/ui/Button";
 import { CheckboxField } from "@/components/ui/CheckboxField";
-import { TONE } from "@/components/ui/tone";
+import { ARCHIVED_EDGE, TONE } from "@/components/ui/tone";
 import { useNotice } from "@/components/ui/Toaster";
 import { getJson, sendJson } from "@/components/auth/postJson";
 import { say } from "@/components/academics/common";
@@ -104,7 +104,10 @@ export function SchoolTemplatesPanel() {
             const groups = t.definition.groups;
             const traits = groups.reduce((n, g) => n + g.traits.length, 0);
             return (
-              <li key={t.id} className="flex flex-col gap-3 rounded-2xl border border-line bg-surface p-4 shadow-card">
+              <li
+                key={t.id}
+                className={`flex flex-col gap-3 rounded-2xl border border-line bg-surface p-4 shadow-card ${t.archived ? ARCHIVED_EDGE : ""}`}
+              >
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <h3 className="break-words text-base font-semibold text-fg">{t.name}</h3>

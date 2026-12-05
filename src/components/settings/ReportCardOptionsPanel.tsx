@@ -5,17 +5,32 @@ import { getJson, sendJson } from "@/components/auth/postJson";
 import { Alert } from "@/components/ui/Alert";
 import { SwitchField } from "@/components/ui/SwitchField";
 
-// What a branch's report cards print (task 0148): whether an optional subject a pupil does not take is named as "Not offered", or left off (the default). Beside the signatures on
-// Settings, Branch settings and Results > Templates. A switch applies when flipped; the API decides who may and audits it.
+// Whether an optional subject a pupil does not take is named as "Not offered" or left out (the default): on report cards (task 0148) and on the student and parent portal (task
+// 0159), a switch each. Beside the signatures on Settings, Branch settings and Results > Templates. A switch applies when flipped; the API decides who may and audits it.
 
-function BranchOption({ branch, showName }: { branch: { id: string; name: string }; showName: boolean }) {
+const OPTIONS = [
+  { path: "/api/v1/settings/report-card-options", label: 'Print "Not offered" for optional subjects a pupil does not take' },
+  { path: "/api/v1/settings/portal-optional-subjects", label: 'Name them as "Not offered" on the student and parent portal' },
+] as const;
+
+function BranchOption({
+  branch,
+  showName,
+  path,
+  label,
+}: {
+  branch: { id: string; name: string };
+  showName: boolean;
+  path: string;
+  label: string;
+}) {
   const [on, setOn] = useState<boolean | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     let live = true;
-    void getJson(`/api/v1/settings/report-card-options?branchId=${encodeURIComponent(branch.id)}`).then((reply) => {
+    void getJson(`${path}?branchId=${encodeURIComponent(branch.id)}`).then((reply) => {
       if (!live) return;
       if (reply.ok) setOn(Boolean(reply.data!.showNotOffered));
       else setError(reply.message ?? "Couldn't load this setting.");
@@ -23,13 +38,13 @@ function BranchOption({ branch, showName }: { branch: { id: string; name: string
     return () => {
       live = false;
     };
-  }, [branch.id]);
+  }, [branch.id, path]);
 
   async function set(value: boolean) {
     if (busy) return;
     setBusy(true);
     setError(null);
-    const reply = await sendJson("/api/v1/settings/report-card-options", "PUT", { branchId: branch.id, showNotOffered: value });
+    const reply = await sendJson(path, "PUT", { branchId: branch.id, showNotOffered: value });
     setBusy(false);
     if (!reply.ok) return setError(reply.message ?? "That didn't work.");
     setOn(Boolean(reply.data!.showNotOffered));
@@ -41,7 +56,7 @@ function BranchOption({ branch, showName }: { branch: { id: string; name: string
       <SwitchField
         label={
           <span>
-            Print &quot;Not offered&quot; for optional subjects a pupil does not take
+            {label}
             {showName ? <span className="text-fg-muted"> ({branch.name})</span> : null}
           </span>
         }
@@ -59,16 +74,14 @@ export function ReportCardOptionsPanel({ branches }: { branches: { id: string; n
     <section aria-labelledby="report-card-options-heading" className="space-y-2 rounded-2xl border border-line bg-surface p-5 shadow-card">
       <div>
         <h2 id="report-card-options-heading" className="text-base font-semibold text-fg">
-          Optional subjects on report cards
+          Optional subjects a pupil does not take
         </h2>
         <p className="text-sm text-fg-muted">
-          Off: they are left off the card. On: they are named as &quot;Not offered&quot; and count in nothing. Cards already published
-          follow this too.
+          Off: they are left out. On: they are named as &quot;Not offered&quot; and count in nothing; cards already published follow this
+          too. The portal never shows their assignments, quizzes or materials.
         </p>
       </div>
-      {branches.map((b) => (
-        <BranchOption key={b.id} branch={b} showName={branches.length > 1} />
-      ))}
+      {branches.map((b) => OPTIONS.map((o) => <BranchOption key={`${b.id}${o.path}`} branch={b} showName={branches.length > 1} {...o} />))}
     </section>
   );
 }

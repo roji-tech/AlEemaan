@@ -61,13 +61,23 @@ test("a restore that cannot happen says why on screen and changes nothing", asyn
     data: { branchId: branch.id, name: "Old default", totalMax: 100, examMax: 60, archivedAt: new Date() },
   });
   await db.assessmentScheme.create({ data: { branchId: branch.id, name: "New default", totalMax: 100, examMax: 60 } });
+  await db.assessmentScheme.create({
+    data: { branchId: branch.id, name: "New default", totalMax: 100, examMax: 60, hosted: true, archivedAt: new Date(), version: 7 },
+  });
   await signInThroughUi(page, sup);
   await page.goto(`/academics?tab=grading&branch=${branch.id}`);
   await expect(page.getByRole("button", { name: "New scheme" })).toBeVisible(); // the page's scripts are running: a switch flipped earlier can be lost
   await page.getByLabel("Show archived schemes and grade scales").check();
+  await page.getByRole("button", { name: "Restore New default" }).click();
+  await expect(page.getByText(/already called "New default"/)).toBeVisible();
+  expect(await db.assessmentScheme.count({ where: { name: "New default", archivedAt: null } })).toBe(1);
+  // A taken default place no longer stops a restore: the scheme comes back beside the default (task 0158).
   await page.getByRole("button", { name: "Restore Old default" }).click();
-  await expect(page.getByText(/already has a default scheme/)).toBeVisible();
-  expect((await db.assessmentScheme.findFirstOrThrow({ where: { name: "Old default" } })).archivedAt).not.toBeNull();
+  await expect(page.getByText("Old default restored. It is not the default: New default stays the branch default.")).toBeVisible();
+  expect(await db.assessmentScheme.findFirstOrThrow({ where: { name: "Old default" } })).toMatchObject({
+    archivedAt: null,
+    hosted: true,
+  });
 });
 
 test("the school-wide default is edited, and a branch with no scheme of its own copies it", async ({ page }) => {
@@ -123,7 +133,7 @@ test("the school-wide default is edited, and a branch with no scheme of its own 
   expect(Number(copy.examMax)).toBe(60);
 });
 
-test("a scheme connected to nothing is deleted after a confirmation; one in use has no Delete, and one a template holds is refused in words", async ({
+test("a scheme connected to nothing is deleted after a confirmation; one that marks or a result template use has no Delete", async ({
   page,
 }) => {
   const { branch, sup } = await setUp();
@@ -163,12 +173,13 @@ test("a scheme connected to nothing is deleted after a confirmation; one in use 
   await dialog(page).getByRole("button", { name: "Cancel" }).click();
   expect(await db.assessmentScheme.count({ where: { id: unused.id } })).toBe(1);
 
-  // the server's reason is shown in the dialog and nothing is removed
-  await page.getByRole("button", { name: "Delete Held scheme" }).click();
-  await dialog(page).getByRole("button", { name: "Delete Held scheme for good" }).click();
-  await expect(dialog(page).getByText(/report-card template uses this scheme/)).toBeVisible();
-  await dialog(page).getByRole("button", { name: "Cancel" }).click();
-  expect(await db.assessmentScheme.count({ where: { id: held.id } })).toBe(1);
+  // a scheme a result template uses is not offered for deleting, says who uses it, and archiving is refused with the reason (task 0158)
+  const heldCard = page.getByRole("listitem").filter({ hasText: "Held scheme" }).filter({ hasText: "version 1" }); // not the class's row under Scheme levels
+  await expect(heldCard).toContainText('Used by the result template "Card holding it".');
+  await expect(page.getByRole("button", { name: "Delete Held scheme" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Archive Held scheme" }).click();
+  await expect(page.getByText(/used by the result template "Card holding it"\. Choose another/)).toBeVisible();
+  expect((await db.assessmentScheme.findUniqueOrThrow({ where: { id: held.id } })).archivedAt).toBeNull();
 
   // confirmed: gone for good, with its parts
   await page.getByRole("button", { name: "Delete Unused scheme" }).click();

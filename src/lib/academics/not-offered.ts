@@ -5,33 +5,35 @@ import { NOT_DRAFT } from "@/lib/drafts/live";
 
 // "Not offered" on report cards (task 0148). When an optional subject's results are first published for an arm and term, a line is recorded for each pupil of the arm who does not take
 // it, in the same transaction, so a card keeps saying what was true then whatever is chosen later. The lines go when nothing of the subject stays published for that arm and term (which
-// is how a wrong line is corrected). They are printed only while the branch asks for it (off unless turned on), and never beside a mark.
+// is how a wrong line is corrected). They are printed only while the branch asks for it (off unless turned on), and never beside a mark. The portal has its own switch of the same kind
+// (task 0159): whether it names the subjects a pupil does not take, whose coursework it never shows.
 
 const KEY = "report.showNotOffered";
+const PORTAL_KEY = "portal.showNotOffered";
 const PUBLISHED = ["PUBLISHED", "LOCKED"] as const;
 type Tx = Prisma.TransactionClient;
 
-export async function showsNotOffered(branchId: string): Promise<boolean> {
+async function isOn(branchId: string, key: string): Promise<boolean> {
   const row = await prisma.settingValue.findUnique({
-    where: { scope_branchId_key: { scope: SettingScope.BRANCH, branchId, key: KEY } },
+    where: { scope_branchId_key: { scope: SettingScope.BRANCH, branchId, key } },
     select: { value: true },
   });
   return row?.value === true;
 }
 
-export async function setShowsNotOffered(branchId: string, value: boolean, actorUserId: string): Promise<boolean> {
+async function turn(branchId: string, key: string, value: boolean, actorUserId: string): Promise<boolean> {
   return prisma.$transaction(async (tx) => {
-    const where = { scope_branchId_key: { scope: SettingScope.BRANCH, branchId, key: KEY } };
+    const where = { scope_branchId_key: { scope: SettingScope.BRANCH, branchId, key } };
     const before = (await tx.settingValue.findUnique({ where, select: { value: true } }))?.value === true;
     if (before === value) return value;
     await tx.settingValue.upsert({
       where,
-      create: { scope: SettingScope.BRANCH, branchId, key: KEY, value, status: SettingStatus.APPROVED },
+      create: { scope: SettingScope.BRANCH, branchId, key, value, status: SettingStatus.APPROVED },
       update: { value, status: SettingStatus.APPROVED },
     });
     await tx.settingAudit.create({
       data: {
-        settingKey: KEY,
+        settingKey: key,
         scope: SettingScope.BRANCH,
         branchId,
         actorUserId,
@@ -43,6 +45,12 @@ export async function setShowsNotOffered(branchId: string, value: boolean, actor
     return value;
   });
 }
+
+export const showsNotOffered = (branchId: string) => isOn(branchId, KEY);
+export const setShowsNotOffered = (branchId: string, value: boolean, actorUserId: string) => turn(branchId, KEY, value, actorUserId);
+export const portalShowsNotOffered = (branchId: string) => isOn(branchId, PORTAL_KEY);
+export const setPortalShowsNotOffered = (branchId: string, value: boolean, actorUserId: string) =>
+  turn(branchId, PORTAL_KEY, value, actorUserId);
 
 type Group = { classArmId: string; periodId: string; subjectId: string };
 const groupsOf = (results: readonly Group[]) => [

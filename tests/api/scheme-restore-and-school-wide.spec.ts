@@ -65,16 +65,16 @@ test.describe("restoring an archived scheme", () => {
     expect(await db.auditLog.count({ where: { action: "ASSESSMENT_SCHEME_RESTORED", targetId: s.id } })).toBe(1);
   });
 
-  test("refused, in words, when another live scheme now holds its place or its name", async () => {
+  test("comes back as not the default when its place was taken; refused, in words, when its name was", async () => {
     const admin = await asRole(Role.ADMIN);
     const old = await make(admin.cookie, parts({ name: "Default A" }));
     await archive(admin.cookie, old.id);
-    // Another default takes the branch's place: the old one cannot come back beside it.
+    // Another default takes the branch's place: the old one comes back beside it, not as the default (task 0158).
     const newer = await make(admin.cookie, parts({ name: "Default B" }));
-    const blocked = await restore(admin.cookie, old.id);
-    expect(blocked.status).toBe(409);
-    expect(blocked.json.error.message).toMatch(/already has a default scheme/);
-    expect(await live(old.id)).toBe(false);
+    const beside = await restore(admin.cookie, old.id);
+    expect(beside.status, beside.text).toBe(200);
+    expect(beside.json.data.scheme).toMatchObject({ archived: false, hosted: true });
+    expect((await db.assessmentScheme.findUniqueOrThrow({ where: { id: newer.id } })).hosted).toBe(false);
     // Same name, different place (a class scheme): the name rule says so.
     const group = await db.classGroup.create({ data: { branchId: home.id, name: "JSS 1", sortOrder: 1 } });
     const classScheme = await make(admin.cookie, parts({ name: "Shared name", classGroupId: group.id }));

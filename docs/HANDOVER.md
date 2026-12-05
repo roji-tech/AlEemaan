@@ -108,7 +108,7 @@ Requested by the maintainer on 2026-12-03; design notes in `docs/tasks/0148…01
 
 **How a schema change ships:** the migration in one release (`dev` → `master`, where staging migrates by itself, → `prod` → *Migrate production*, the maintainer's word), the code that reads it in the next.
 
-**Left for later:** the portal still shows an optional subject's coursework to pupils who do not take it (0148, release 3).
+**Release 3** (the portal hides that coursework) is [0159](tasks/0159-portal-optional-coursework.md). With it, [0158](tasks/0158-archived-schemes-in-use.md) stops a scheme or grade scale that is in use from being archived. Neither has a database change.
 
 ---
 

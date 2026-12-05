@@ -3,6 +3,9 @@
 
 export type Tone = "ok" | "info" | "warn" | "danger" | "brand" | "neutral";
 
+/// The coloured left edge of an archived card (task 0158), beside the word "Archived": add it to a card that already has a border.
+export const ARCHIVED_EDGE = "border-l-4 border-l-warn-icon";
+
 export const TONE: Record<
   Tone,
   {
