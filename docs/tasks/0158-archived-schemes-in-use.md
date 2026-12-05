@@ -1,7 +1,7 @@
 # TASK-0158: An archived scheme that a result template still uses
 
 - **Requested:** 2026-12-05, by the maintainer, with four screenshots: "something is wrong here".
-- **Status:** Built and tested; not yet live
+- **Status:** Live 2026-12-05 (#425 into master, #426 into prod)
 - **Release:** no database change
 
 ## What went wrong

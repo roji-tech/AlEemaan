@@ -108,9 +108,13 @@ Requested by the maintainer on 2026-12-03; design notes in `docs/tasks/0148…01
 
 **How a schema change ships:** the migration in one release (`dev` → `master`, where staging migrates by itself, → `prod` → *Migrate production*, the maintainer's word), the code that reads it in the next.
 
+**Tasks 0156 to 0160 are live** (2026-12-05: #425 into `master`, #426 into `prod`; no database change; checked signed out only). 0161 is not part of that release.
+
 **Release 3** (the portal hides that coursework) is [0159](tasks/0159-portal-optional-coursework.md). With it, [0158](tasks/0158-archived-schemes-in-use.md) stops a scheme or grade scale that is in use from being archived. Neither has a database change.
 
 [0160](tasks/0160-template-preview.md): **Preview** and **Preview all** on Results > Templates and School templates show each report card with a made-up pupil and empty scores (`/results/preview`). No database change.
+
+[0161](tasks/0161-review-scores-and-who.md): on Results > Review each sheet has **View scores** and says who entered or submitted it and when; Branch and Term share a row. No database change.
 
 ---
 

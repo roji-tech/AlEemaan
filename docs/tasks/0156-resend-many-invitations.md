@@ -1,7 +1,7 @@
 # TASK-0156: Resend several invitations at once
 
 - **Requested:** 2026-12-04, by the maintainer: "on the user invitation page, I wanna be able to select multiple for resending invite".
-- **Status:** Built and tested; not yet live
+- **Status:** Live 2026-12-05 (#425 into master, #426 into prod)
 - **Release:** no database change
 
 ## On the screen (Users, Pending invitations)

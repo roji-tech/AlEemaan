@@ -124,7 +124,7 @@ const sameParts = (a: StoredPart[], b: StoredPart[]) =>
   a.every((p, i) => p.name === b[i].name && hundredths(p.score) === hundredths(b[i].score) && hundredths(p.max) === hundredths(b[i].max));
 
 /// The names of the people who entered these, as the staff of the branch know them: the staff record linked to the account, else the account's own name.
-async function enteredByNames(branchId: string, userIds: string[]): Promise<Map<string, string>> {
+export async function enteredByNames(branchId: string, userIds: string[]): Promise<Map<string, string>> {
   if (userIds.length === 0) return new Map();
   const [records, users] = await Promise.all([
     prisma.staffRecord.findMany({

@@ -22,7 +22,11 @@ type Group = {
   ids: Record<string, string[]>;
   /// Submitted results still waiting for the head of department's review (task 0126); 0 where the branch does not ask for it.
   awaitingDepartment?: number;
+  /// Task 0161: who entered the drafts (latest change), and who submitted the rest.
+  entered?: Who[];
+  submitted?: Who[];
 };
+type Who = { name: string; at: string };
 type Term = { id: string; label: string; session: string; isCurrent: boolean };
 const ORDER = ["DRAFT", "SUBMITTED", "APPROVED", "PUBLISHED", "LOCKED"] as const;
 const LABEL: Record<string, string> = {
@@ -79,6 +83,7 @@ export function ReviewPanel({
   const [pending, setPending] = useState(false);
   const [unlocking, setUnlocking] = useState<{ group: Group; status: string } | null>(null);
   const [historyGroup, setHistoryGroup] = useState<Group | null>(null);
+  const [scoresGroup, setScoresGroup] = useState<Group | null>(null);
 
   useEffect(() => {
     let live = true;
@@ -132,30 +137,36 @@ export function ReviewPanel({
 
   return (
     <div className="space-y-6">
-      {admin.length > 1 && (
-        <SelectField
-          label="Branch"
-          value={branchId}
-          onChange={(e) => {
-            setNotice(null);
-            setBranchId(e.target.value);
-          }}
-          options={admin.map((b) => ({ value: b.id, label: b.name }))}
-        />
-      )}
+      {/* Side by side while there is room for both, one under the other when there is not (task 0161). */}
+      <div className="flex flex-wrap gap-4">
+        {admin.length > 1 && (
+          <div className="min-w-60 flex-1">
+            <SelectField
+              label="Branch"
+              value={branchId}
+              onChange={(e) => {
+                setNotice(null);
+                setBranchId(e.target.value);
+              }}
+              options={admin.map((b) => ({ value: b.id, label: b.name }))}
+            />
+          </div>
+        )}
+        {terms.length > 0 && (
+          <div className="min-w-60 flex-1">
+            <SelectField
+              label="Term"
+              value={periodId}
+              onChange={(e) => setPeriodId(e.target.value)}
+              options={terms.map((p) => ({ value: p.id, label: `${p.label} · ${p.session}` }))}
+            />
+          </div>
+        )}
+      </div>
       <div aria-live="polite" className="empty:hidden">
         {notice && <Alert variant={notice.variant}>{notice.text}</Alert>}
         {error && <Alert variant="error">{error}</Alert>}
       </div>
-      {terms.length > 0 && (
-        <SelectField
-          label="Term"
-          value={periodId}
-          onChange={(e) => setPeriodId(e.target.value)}
-          options={terms.map((p) => ({ value: p.id, label: `${p.label} · ${p.session}` }))}
-        />
-      )}
-
       <section aria-labelledby="queue-heading">
         <h2 id="queue-heading" className="text-lg font-semibold tracking-tight text-fg">
           Results waiting for you
@@ -176,14 +187,24 @@ export function ReviewPanel({
                   <p className="font-semibold text-fg">
                     {g.armName} · {g.subjectName}
                   </p>
-                  <Button
-                    variant="ghost"
-                    onClick={() => setHistoryGroup(g)}
-                    aria-label={`View audit history for ${g.armName} ${g.subjectName}`}
-                  >
-                    View history
-                  </Button>
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      variant="secondary"
+                      onClick={() => setScoresGroup(g)}
+                      aria-label={`View scores for ${g.armName} ${g.subjectName}`}
+                    >
+                      View scores
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      onClick={() => setHistoryGroup(g)}
+                      aria-label={`View audit history for ${g.armName} ${g.subjectName}`}
+                    >
+                      View history
+                    </Button>
+                  </div>
                 </div>
+                <WhoLines group={g} />
                 <ul className="mt-2 flex flex-wrap gap-2">
                   {ORDER.filter((s) => g.counts[s]).map((s) => (
                     <li key={s} className="rounded-full bg-surface-2 px-3 py-1 text-sm text-fg-2">
@@ -235,6 +256,14 @@ export function ReviewPanel({
         onConfirm={(reason) => unlocking && run(unlocking.group, unlocking.status, "unlock", reason)}
       />
 
+      <ScoresDialog
+        key={scoresGroup ? `scores|${scoresGroup.classArmId}|${scoresGroup.subjectId}` : "scores-none"}
+        group={scoresGroup}
+        branchId={branchId}
+        periodId={periodId}
+        onClose={() => setScoresGroup(null)}
+      />
+
       <HistoryDialog
         key={historyGroup ? `${historyGroup.classArmId}|${historyGroup.subjectId}` : "none"}
         group={historyGroup}
@@ -242,6 +271,162 @@ export function ReviewPanel({
         onClose={() => setHistoryGroup(null)}
       />
     </div>
+  );
+}
+
+function WhoLines({ group }: { group: Group }) {
+  const lines = [
+    ...(group.submitted ?? []).map((w) => ({ key: `s${w.name}${w.at}`, text: `Submitted by ${w.name} · ${formatTimestamp(w.at)}` })),
+    ...(group.entered ?? []).map((w) => ({
+      key: `e${w.name}${w.at}`,
+      text: `Marks entered by ${w.name} · last changed ${formatTimestamp(w.at)}`,
+    })),
+  ];
+  if (lines.length === 0) return null;
+  return (
+    <ul className="mt-1 space-y-0.5 text-sm text-fg-muted">
+      {lines.map((l) => (
+        <li key={l.key}>{l.text}</li>
+      ))}
+    </ul>
+  );
+}
+
+type ScoreRow = {
+  resultId: string;
+  name: string;
+  admissionNo: string;
+  status: string;
+  parts: { name: string; max: number; score: number }[];
+  exam: number;
+  examMax: number;
+  total: number;
+  maxScore: number;
+  gradeLetter: string;
+  gradeRemark: string;
+};
+
+/// "Exam /60" when every row agrees on the maximum; the name alone when sheets entered under different structures disagree.
+function headed(name: string, maxima: number[]) {
+  return maxima.length > 0 && maxima.every((m) => m === maxima[0]) ? `${name} /${maxima[0]}` : name;
+}
+
+function ScoresDialog({
+  group,
+  branchId,
+  periodId,
+  onClose,
+}: {
+  group: Group | null;
+  branchId: string;
+  periodId: string;
+  onClose: () => void;
+}) {
+  const [rows, setRows] = useState<ScoreRow[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!group || !periodId) return;
+    let live = true;
+    const query = new URLSearchParams({ branchId, periodId, classArmId: group.classArmId, subjectId: group.subjectId });
+    void getJson(`/api/v1/academics/results/queue/scores?${query}`).then((r) => {
+      if (!live) return;
+      if (!r.ok) return setError(say(r, "Couldn't load the scores."));
+      setRows((r.data as unknown as { rows: ScoreRow[] }).rows);
+    });
+    return () => {
+      live = false;
+    };
+  }, [group, branchId, periodId]);
+
+  const partNames = [...new Set((rows ?? []).flatMap((r) => r.parts.map((p) => p.name)))];
+  const cell = "px-3 py-2 text-right tabular-nums";
+  const head = "px-3 py-2 text-right text-xs font-semibold whitespace-nowrap text-fg-2";
+
+  return (
+    <Dialog
+      open={group !== null}
+      onClose={onClose}
+      extraWide
+      title={group ? `Scores: ${group.armName} · ${group.subjectName}` : "Scores"}
+      description="The saved marks, as they would be approved. Pupils with no mark are not listed."
+    >
+      <div className="space-y-4">
+        {group && <WhoLines group={group} />}
+        {error ? (
+          <Alert variant="error">{error}</Alert>
+        ) : rows === null ? (
+          <p className="text-sm text-fg-muted" aria-busy="true">
+            Loading scores…
+          </p>
+        ) : (
+          // Focusable so a keyboard can scroll a table wider than the screen.
+          <div role="region" aria-label="Scores table" tabIndex={0} className="overflow-x-auto rounded-xl border border-line">
+            <table className="w-full text-sm text-fg">
+              <thead className="bg-surface-2">
+                <tr>
+                  <th scope="col" className="px-3 py-2 text-left text-xs font-semibold text-fg-2">
+                    Pupil
+                  </th>
+                  {partNames.map((n) => (
+                    <th key={n} scope="col" className={head}>
+                      {headed(
+                        n,
+                        rows.flatMap((r) => r.parts.filter((p) => p.name === n).map((p) => p.max)),
+                      )}
+                    </th>
+                  ))}
+                  <th scope="col" className={head}>
+                    {headed(
+                      "Exam",
+                      rows.map((r) => r.examMax),
+                    )}
+                  </th>
+                  <th scope="col" className={head}>
+                    {headed(
+                      "Total",
+                      rows.map((r) => r.maxScore),
+                    )}
+                  </th>
+                  <th scope="col" className={head}>
+                    Grade
+                  </th>
+                  <th scope="col" className={head}>
+                    Status
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {rows.map((r) => (
+                  <tr key={r.resultId}>
+                    <th scope="row" className="min-w-44 px-3 py-2 text-left font-medium">
+                      {r.name}
+                      <span className="block text-xs font-normal text-fg-muted">{r.admissionNo}</span>
+                    </th>
+                    {partNames.map((n) => (
+                      <td key={n} className={cell}>
+                        {r.parts.find((p) => p.name === n)?.score ?? "—"}
+                      </td>
+                    ))}
+                    <td className={cell}>{r.exam}</td>
+                    <td className={`${cell} font-semibold`}>{r.total}</td>
+                    <td className={cell} title={r.gradeRemark}>
+                      {r.gradeLetter}
+                    </td>
+                    <td className={`${cell} whitespace-nowrap`}>{LABEL[r.status] ?? r.status}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        <div className="flex justify-end">
+          <Button variant="secondary" onClick={onClose}>
+            Close
+          </Button>
+        </div>
+      </div>
+    </Dialog>
   );
 }
 
