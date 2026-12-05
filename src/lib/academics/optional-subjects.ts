@@ -16,6 +16,18 @@ export async function optionalSubjectIds(branchId: string, classGroupId: string,
   return new Set(rows.map((r) => r.subjectId));
 }
 
+/// The optional subjects of the class that this enrolment has not chosen: the subjects the pupil does NOT take (task 0159, what the portal hides).
+export async function notTakenSubjectIds(branchId: string, classGroupId: string, enrollmentId: string, db: Db = prisma): Promise<string[]> {
+  const optional = await optionalSubjectIds(branchId, classGroupId, db);
+  if (optional.size === 0) return [];
+  const chosen = await db.enrollmentOptionalSubject.findMany({
+    where: { branchId, enrollmentId, subjectId: { in: [...optional] } },
+    select: { subjectId: true },
+  });
+  for (const c of chosen) optional.delete(c.subjectId);
+  return [...optional];
+}
+
 /// The pupils who chose each of these subjects, among those enrolled in the arm for the session.
 export async function takersOf(
   branchId: string,

@@ -7,6 +7,7 @@ import { audit, ConflictError } from "@/lib/academics/structure";
 import { DomainError } from "@/lib/academics/sessions";
 import { checkBands, checkScheme, type SchemeProblem, type ScaleProblem } from "@/lib/academics/scoring";
 import { snapshotScheme } from "@/lib/academics/scoring-snapshot";
+import { quoted, usedBy } from "@/lib/academics/scheme-usage";
 
 // Assessment schemes and grade scales of ONE branch (Slice P1b). The caller's authority was checked by `withBranch` in the route; this module only enforces the
 // rules of the data. Both are VERSIONED: edited in place only while unlocked (the first result that references one locks it - Slice P2 - and the database
@@ -138,14 +139,61 @@ const rec = (v: { name: string; totalMax: number; examMax: number; components: {
 });
 const isUnique = (e: unknown) => e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002";
 
+// ---- who uses what (task 0158) ----
+type Db = Prisma.TransactionClient | typeof prisma;
+
+/// For each scheme of the branch, the live result templates that rely on it.
+async function schemeUsers(db: Db, branchId: string) {
+  const [versions, templates] = await Promise.all([
+    db.assessmentScheme.findMany({ where: { branchId }, select: { id: true, supersedesId: true } }),
+    db.resultTemplate.findMany({ where: { branchId, schemeId: { not: null } }, select: { name: true, schemeId: true, archivedAt: true } }),
+  ]);
+  const live = templates.filter((t) => !t.archivedAt).map((t) => ({ ref: t.schemeId!, name: t.name }));
+  return { live: usedBy(versions, live), named: new Set(templates.map((t) => t.schemeId!)) };
+}
+
+/// For each grade scale of the branch, the live result templates and the classes (their own choice) that rely on it.
+async function scaleUsers(db: Db, branchId: string) {
+  const [versions, templates, classes] = await Promise.all([
+    db.gradeScale.findMany({ where: { branchId }, select: { id: true, supersedesId: true } }),
+    db.resultTemplate.findMany({
+      where: { branchId, archivedAt: null, gradeScaleId: { not: null } },
+      select: { name: true, gradeScaleId: true },
+    }),
+    db.classGradeScale.findMany({
+      where: { branchId, classGroup: { archivedAt: null } },
+      select: { gradeScaleId: true, classGroup: { select: { name: true } } },
+    }),
+  ]);
+  return {
+    templates: usedBy(
+      versions,
+      templates.map((t) => ({ ref: t.gradeScaleId!, name: t.name })),
+    ),
+    classes: usedBy(
+      versions,
+      classes.map((c) => ({ ref: c.gradeScaleId, name: c.classGroup.name })),
+    ),
+  };
+}
+
 // ---- schemes ----
 export async function listSchemes(branchId: string, includeArchived = false) {
-  const rows = await prisma.assessmentScheme.findMany({
-    where: { branchId, ...(includeArchived ? {} : { archivedAt: null }) },
-    include: SCHEME_INCLUDE,
-    orderBy: [{ name: "asc" }, { version: "desc" }],
-  });
-  return rows.map(toScheme);
+  const [rows, users] = await Promise.all([
+    prisma.assessmentScheme.findMany({
+      where: { branchId, ...(includeArchived ? {} : { archivedAt: null }) },
+      include: SCHEME_INCLUDE,
+      orderBy: [{ name: "asc" }, { version: "desc" }],
+    }),
+    schemeUsers(prisma, branchId),
+  ]);
+  return rows.map((r) => ({
+    ...toScheme(r),
+    /// Live result templates that use this scheme: it cannot be archived or deleted while any do.
+    usedByTemplates: users.live(r.id),
+    /// Any result template, archived ones included, still points at this row, so it cannot be deleted.
+    namedByTemplate: users.named.has(r.id),
+  }));
 }
 export async function getScheme(id: string) {
   const row = await prisma.assessmentScheme.findUnique({ where: { id }, include: SCHEME_INCLUDE });
@@ -288,18 +336,38 @@ export async function newSchemeVersion(actorUserId: string, id: string, patch: z
   }
 }
 
+/// Refused (task 0158) while a live result template uses the scheme: mark entry for that template's classes would stop.
 export async function archiveScheme(actorUserId: string, id: string) {
-  const current = await prisma.assessmentScheme.findUnique({ where: { id }, select: { id: true, archivedAt: true } });
-  if (!current) return null;
-  if (!current.archivedAt) {
-    await prisma.assessmentScheme.update({ where: { id }, data: { archivedAt: new Date() } });
-    await audit(actorUserId, "ASSESSMENT_SCHEME_ARCHIVED", "AssessmentScheme", id, { archived: true }, { archived: false });
-  }
-  return toScheme(await prisma.assessmentScheme.findUniqueOrThrow({ where: { id }, include: SCHEME_INCLUDE }));
+  const owner = await prisma.assessmentScheme.findUnique({ where: { id }, select: { branchId: true } });
+  if (!owner) return null;
+  return prisma.$transaction(async (tx) => {
+    await lockKey(tx, "assessment-scheme", owner.branchId);
+    const current = await tx.assessmentScheme.findUnique({ where: { id }, include: SCHEME_INCLUDE });
+    if (!current) return null;
+    if (current.archivedAt) return toScheme(current);
+    const templates = (await schemeUsers(tx, owner.branchId)).live(id);
+    if (templates.length)
+      throw new ConflictError(
+        `This scheme is used by the result template ${quoted(templates)}. Choose another scheme there first (Results > Templates), then archive this one.`,
+      );
+    const updated = await tx.assessmentScheme.update({ where: { id }, data: { archivedAt: new Date() }, include: SCHEME_INCLUDE });
+    await tx.auditLog.create({
+      data: {
+        actorUserId,
+        action: "ASSESSMENT_SCHEME_ARCHIVED",
+        targetType: "AssessmentScheme",
+        targetId: id,
+        beforeValue: { archived: false },
+        afterValue: { archived: true },
+      },
+    });
+    return toScheme(updated);
+  });
 }
 
 /// Brings an archived scheme back (task 0128). Safe to repeat. Refused, in words, when it cannot be live again: a newer version replaced it (the newer one is the live one), another live scheme
-/// has its name, another live scheme already holds its place (the branch default, or that class's scheme), or its class is archived. Checked under the same lock as every scheme write.
+/// has its name, that class already has another live scheme, or its class is archived. When the BRANCH DEFAULT's place has been taken it comes back as a scheme that is not the default (task 0158):
+/// templates can name it again and the current default stays. Checked under the same lock as every scheme write.
 export async function restoreScheme(actorUserId: string, id: string) {
   try {
     return await prisma.$transaction(async (tx) => {
@@ -324,19 +392,15 @@ export async function restoreScheme(actorUserId: string, id: string) {
         })
       )
         throw new ConflictError(`Another live scheme is already called "${current.name}". Archive or rename it first.`);
-      if (
+      const placeTaken =
         !current.hosted &&
         (await tx.assessmentScheme.findFirst({
           where: { branchId: current.branchId, classGroupId: current.classGroupId, archivedAt: null, hosted: false },
           select: { id: true },
-        }))
-      )
-        throw new ConflictError(
-          current.classGroupId
-            ? "That class already has a live scheme. Archive it first to bring this one back."
-            : "This branch already has a default scheme. Archive it first to bring this one back.",
-        );
-      await tx.assessmentScheme.update({ where: { id }, data: { archivedAt: null } });
+        })) !== null;
+      if (placeTaken && current.classGroupId)
+        throw new ConflictError("That class already has a live scheme. Archive it first to bring this one back.");
+      await tx.assessmentScheme.update({ where: { id }, data: { archivedAt: null, ...(placeTaken ? { hosted: true } : {}) } });
       await tx.auditLog.create({
         data: {
           actorUserId,
@@ -344,7 +408,7 @@ export async function restoreScheme(actorUserId: string, id: string) {
           targetType: "AssessmentScheme",
           targetId: id,
           beforeValue: { archived: true },
-          afterValue: { archived: false },
+          afterValue: { archived: false, ...(placeTaken ? { noLongerTheDefault: true } : {}) },
         },
       });
       return toScheme(await tx.assessmentScheme.findUniqueOrThrow({ where: { id }, include: SCHEME_INCLUDE }));
@@ -420,8 +484,19 @@ export async function deleteScheme(actorUserId: string, id: string) {
       });
       if (!current) return null; // deleted by someone else a moment ago: the same answer as an unknown id
       if (current.lockedAt || (await tx.result.count({ where: { schemeId: id } })) > 0) throw new ConflictError(refused);
-      if (await tx.resultTemplate.count({ where: { schemeId: id } }))
-        throw new ConflictError("A report-card template uses this scheme, so it cannot be deleted. Archive it instead.");
+      const holders = await tx.resultTemplate.findMany({
+        where: { schemeId: id },
+        select: { name: true, archivedAt: true },
+        orderBy: { name: "asc" },
+      });
+      if (holders.length) {
+        const live = holders.filter((t) => !t.archivedAt).map((t) => t.name);
+        throw new ConflictError(
+          live.length
+            ? `A report-card template uses this scheme (${quoted(live)}), so it cannot be deleted. Choose another scheme there first (Results > Templates).`
+            : `A report-card template uses this scheme (${quoted(holders.map((t) => t.name))}, archived), so it is kept and cannot be deleted.`,
+        );
+      }
       if (current.supersedesId || (await tx.assessmentScheme.count({ where: { supersedesId: id } })))
         throw new ConflictError("This scheme is part of a version history, so it cannot be deleted. Archive it instead.");
       if (
@@ -501,12 +576,15 @@ export async function lockScheme(tx: Prisma.TransactionClient, id: string): Prom
 
 // ---- grade scales ----
 export async function listScales(branchId: string, includeArchived = false) {
-  const rows = await prisma.gradeScale.findMany({
-    where: { branchId, ...(includeArchived ? {} : { archivedAt: null }) },
-    include: SCALE_INCLUDE,
-    orderBy: [{ isDefault: "desc" }, { name: "asc" }, { version: "desc" }],
-  });
-  return rows.map(toScale);
+  const [rows, users] = await Promise.all([
+    prisma.gradeScale.findMany({
+      where: { branchId, ...(includeArchived ? {} : { archivedAt: null }) },
+      include: SCALE_INCLUDE,
+      orderBy: [{ isDefault: "desc" }, { name: "asc" }, { version: "desc" }],
+    }),
+    scaleUsers(prisma, branchId),
+  ]);
+  return rows.map((r) => ({ ...toScale(r), usedByTemplates: users.templates(r.id), usedByClasses: users.classes(r.id) }));
 }
 
 export async function createScale(actorUserId: string, input: z.infer<typeof scaleInput>) {
@@ -696,14 +774,43 @@ export async function makeDefaultScale(actorUserId: string, id: string) {
   });
 }
 
+/// Refused for the branch's default, and (task 0158) while a live result template or a class's own choice uses the scale.
 export async function archiveScale(actorUserId: string, id: string) {
-  const current = await prisma.gradeScale.findUnique({ where: { id }, select: { id: true, archivedAt: true, isDefault: true } });
-  if (!current) return null;
-  if (current.archivedAt) return toScale(await prisma.gradeScale.findUniqueOrThrow({ where: { id }, include: SCALE_INCLUDE }));
-  if (current.isDefault) throw new ConflictError("This is the branch's default grade scale. Make another one the default first.");
-  await prisma.gradeScale.update({ where: { id }, data: { archivedAt: new Date() } });
-  await audit(actorUserId, "GRADE_SCALE_ARCHIVED", "GradeScale", id, { archived: true }, { archived: false });
-  return toScale(await prisma.gradeScale.findUniqueOrThrow({ where: { id }, include: SCALE_INCLUDE }));
+  const owner = await prisma.gradeScale.findUnique({ where: { id }, select: { branchId: true } });
+  if (!owner) return null;
+  return prisma.$transaction(async (tx) => {
+    await lockKey(tx, "grade-scale", owner.branchId);
+    const current = await tx.gradeScale.findUnique({ where: { id }, include: SCALE_INCLUDE });
+    if (!current) return null;
+    if (current.archivedAt) return toScale(current);
+    if (current.isDefault) throw new ConflictError("This is the branch's default grade scale. Make another one the default first.");
+    const users = await scaleUsers(tx, owner.branchId);
+    const templates = users.templates(id);
+    const classes = users.classes(id);
+    if (templates.length || classes.length) {
+      const who = [
+        templates.length ? `the result template ${quoted(templates)}` : null,
+        classes.length ? `the class ${quoted(classes)}` : null,
+      ]
+        .filter(Boolean)
+        .join(" and ");
+      throw new ConflictError(
+        `This grade scale is used by ${who}. Choose another scale there first (Results > Templates), then archive this one.`,
+      );
+    }
+    const updated = await tx.gradeScale.update({ where: { id }, data: { archivedAt: new Date() }, include: SCALE_INCLUDE });
+    await tx.auditLog.create({
+      data: {
+        actorUserId,
+        action: "GRADE_SCALE_ARCHIVED",
+        targetType: "GradeScale",
+        targetId: id,
+        beforeValue: { archived: false },
+        afterValue: { archived: true },
+      },
+    });
+    return toScale(updated);
+  });
 }
 
 /// Brings an archived grade scale back (task 0128), never as the default (the branch keeps the one it has). Safe to repeat. Refused when a newer version replaced it, or another live scale has its name.

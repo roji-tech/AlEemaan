@@ -141,10 +141,12 @@ export async function templateMarks(branchId: string, classGroupId: string, need
   // A class with a scheme of its own never uses the template's, so an archived template scheme must not stop it.
   if (template.schemeId && needsScheme) {
     scheme = await liveScheme(branchId, template.schemeId);
-    if (!scheme)
+    if (!scheme) {
+      const old = await prisma.assessmentScheme.findFirst({ where: { id: template.schemeId, branchId }, select: { name: true } });
       throw new ConflictError(
-        `The result template "${template.name}" uses an assessment scheme that is archived. Choose another in Results > Templates.`,
+        `The result template "${template.name}" uses an assessment scheme that is archived${old ? ` ("${old.name}")` : ""}. Restore it in Academics > Assessment and grading, or choose another in Results > Templates.`,
       );
+    }
   }
   // The grade scale: the class's OWN scale first, then the template's; the branch default is the caller's last step. A scale that is named but archived with nothing replacing it is a 409
   // that says whose it is: a different scale is never applied silently.
@@ -188,6 +190,17 @@ export async function layoutForClass(branchId: string, classGroupId: string | nu
 // ---- reading ----
 
 const SCHEME_NAME = { select: { id: true, name: true, archivedAt: true } } as const;
+
+/// What a template's card shows for the scheme or scale it names: `archived` only when nothing replaced it, because a newer version is used in its place.
+async function shown(
+  named: { id: string; name: string; archivedAt: Date | null } | null,
+  live: (id: string) => Promise<{ id: string; name: string } | null>,
+) {
+  if (!named) return null;
+  const now = named.archivedAt ? await live(named.id) : named;
+  // The newer version's id when it was replaced: the edit form then shows what is really in use.
+  return { id: now?.id ?? named.id, name: now?.name ?? named.name, archived: now === null };
+}
 
 /// The branch's templates, the classes each holds, the coverage of every class, and the choices a template can name.
 export async function listTemplates(branchId: string, includeArchived = false) {
@@ -273,6 +286,20 @@ export async function listTemplates(branchId: string, includeArchived = false) {
     orderBy: [{ isLegacy: "asc" }, { code: "asc" }],
     select: { code: true, name: true },
   });
+  const marks = new Map(
+    await Promise.all(
+      templates.map(
+        async (t) =>
+          [
+            t.id,
+            {
+              scheme: await shown(t.scheme, (id) => liveScheme(branchId, id)),
+              gradeScale: await shown(t.gradeScale, (id) => liveScale(branchId, id)),
+            },
+          ] as const,
+      ),
+    ),
+  );
   return {
     templates: templates.map((t) => ({
       id: t.id,
@@ -282,8 +309,8 @@ export async function listTemplates(branchId: string, includeArchived = false) {
       archived: t.archivedAt !== null,
       layoutCode: t.layoutCode,
       layoutOptions: (t.layoutOptions as LayoutOptions | null) ?? null,
-      scheme: t.scheme ? { id: t.scheme.id, name: t.scheme.name, archived: t.scheme.archivedAt !== null } : null,
-      gradeScale: t.gradeScale ? { id: t.gradeScale.id, name: t.gradeScale.name, archived: t.gradeScale.archivedAt !== null } : null,
+      scheme: marks.get(t.id)!.scheme,
+      gradeScale: marks.get(t.id)!.gradeScale,
       classGroupIds: assignments.filter((a) => a.templateId === t.id).map((a) => a.classGroupId),
       // Task 0120: the school-wide template this row follows, and where the row stands against it (null for a template of the branch's own).
       school: t.schoolTemplate
@@ -335,7 +362,7 @@ async function usableSchemes(branchId: string) {
     id: r.id,
     name: r.name,
     note: r.hosted
-      ? "made for a template"
+      ? "not the branch default"
       : r.classGroupId
         ? `the scheme of ${r.classGroup?.name ?? "a class"}`
         : "the branch's default scheme",
@@ -564,7 +591,7 @@ export async function updateTemplate(actorUserId: string, id: string, patch: z.i
     const entered = await resultsUnderTemplate(current.branchId, id);
     if (entered > 0)
       throw new ConflictError(
-        `Marks are already entered for ${entered} ${entered === 1 ? "result" : "results"} in this template's classes. They keep the structure they were entered under; new sheets would use the new one. Confirm to change it anyway.`,
+        `Marks are already entered for ${entered} ${entered === 1 ? "result" : "results"} in this template's classes. Saved marks are not changed. A new sheet, or a draft one that is saved again, uses the new structure. Confirm to change it anyway.`,
       );
   }
   try {
