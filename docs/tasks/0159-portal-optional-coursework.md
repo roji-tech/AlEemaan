@@ -1,7 +1,7 @@
 # TASK-0159: The portal and an optional subject a pupil does not take
 
 - **Requested:** 2026-12-05, by the maintainer (release 3 of [0148](0148-optional-subjects.md)). Added the same day: "the fix should be based on admin settings like that on the result".
-- **Status:** Built and tested; not yet live
+- **Status:** Live 2026-12-05 (#425 into master, #426 into prod)
 - **Release:** no database change
 
 ## The rule

@@ -1,7 +1,7 @@
 # TASK-0148: Optional subjects (who takes which subject)
 
 - **Requested:** 2026-12-03, by the maintainer.
-- **Status:** Built. Approved 2026-12-03 ("go with your assumptions"). Database released in release 1, feature in release 2 (2026-12-04). The portal part (release 3) is [0159](0159-portal-optional-coursework.md).
+- **Status:** Built. Approved 2026-12-03 ("go with your assumptions"). Database released in release 1, feature in release 2 (2026-12-04). The portal part (release 3) is [0159](0159-portal-optional-coursework.md), live 2026-12-05.
 - **Priority:** High
 - **Assignee:** Agent
 - **Target branch:** `claude/optional-subjects`

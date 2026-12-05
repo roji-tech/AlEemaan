@@ -169,6 +169,8 @@ model ClassArm {
   classTeacherId String?
   /// The arm a class gets when it is used without arms (task 0132): the pupils, marks and attendance of such a class sit in it, and the Classes tab does not show it as an arm. At most one live one per class.
   isDefault      Boolean   @default(false)
+  /// The arm's category (task 0162), which decides which of the class's subjects it studies; null = none. Of the same branch (the composite key below).
+  categoryId     String?
   archivedAt     DateTime?
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @default(now()) @updatedAt
@@ -176,6 +178,7 @@ model ClassArm {
   branch           Branch                   @relation(fields: [branchId], references: [id], onDelete: Cascade)
   classGroup       ClassGroup               @relation(fields: [branchId, classGroupId], references: [branchId, id], onDelete: NoAction)
   classTeacher     StaffRecord?             @relation("ClassTeacherArms", fields: [branchId, classTeacherId], references: [branchId, id], onDelete: NoAction)
+  category         ClassCategory?           @relation(fields: [branchId, categoryId], references: [branchId, id], onDelete: NoAction)
   enrollments      StudentEnrollment[]
   assignments      StaffSubjectAssignment[]
   results          Result[]
@@ -189,6 +192,7 @@ model ClassArm {
   @@unique([branchId, id])
   @@index([branchId, classGroupId])
   @@index([branchId, classTeacherId])
+  @@index([branchId, categoryId])
 }
 
 /// A subject taught in one branch. `code` is upper-cased and unique among the branch's live subjects when present (partial index).
@@ -289,8 +293,8 @@ model DepartmentMember {
   @@index([staffRecordId])
 }
 
-/// "This class studies this subject." A real DELETE for now because nothing references it; the day a later slice adds a foreign key to it, a test fails and
-/// forces archive-on-reference.
+/// "This class studies this subject." A real DELETE: the only thing that references it is `SubjectOfferingCategory` (task 0162), which is part of the offering and goes with it (CASCADE).
+/// A reference that must outlive the offering would need archive-on-reference instead.
 model SubjectOffering {
   id           String   @id @default(cuid())
   branchId     String
@@ -302,12 +306,59 @@ model SubjectOffering {
   /// Task 0148: false = every pupil of the class takes it; true = only the pupils chosen for it (`EnrollmentOptionalSubject`).
   isOptional   Boolean  @default(false)
 
-  branch     Branch     @relation(fields: [branchId], references: [id], onDelete: Cascade)
-  classGroup ClassGroup @relation(fields: [branchId, classGroupId], references: [branchId, id], onDelete: NoAction)
-  subject    Subject    @relation(fields: [branchId, subjectId], references: [branchId, id], onDelete: NoAction)
+  branch     Branch                    @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  classGroup ClassGroup                @relation(fields: [branchId, classGroupId], references: [branchId, id], onDelete: NoAction)
+  subject    Subject                   @relation(fields: [branchId, subjectId], references: [branchId, id], onDelete: NoAction)
+  /// Task 0162: none = every arm of the class studies it; otherwise only the arms of these categories.
+  categories SubjectOfferingCategory[]
 
   @@unique([classGroupId, subjectId])
+  @@unique([branchId, id])
   @@index([branchId])
+}
+
+// --- Class categories (task 0162) ---
+
+/// A branch's own name for a kind of arm ("Science", "Art", "Commercial"). Nothing is built in and a branch that makes none works as before. Archived, never deleted: arms and class subjects
+/// point at it. Live names are unique per branch, ignoring case (a partial index in the migration SQL, which also bounds the two counts).
+model ClassCategory {
+  id          String    @id @default(cuid())
+  branchId    String
+  name        String
+  arabicText  String?
+  /// A key of the interface palette (components/ui/tone.ts), checked by the application.
+  colour      String    @default("brand")
+  sortOrder   Int       @default(0)
+  /// The fewest and most subjects a pupil in an arm of this category takes; null = no limit. A warning on screen, never a refusal.
+  minSubjects Int?
+  maxSubjects Int?
+  archivedAt  DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @default(now()) @updatedAt
+
+  branch    Branch                    @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  arms      ClassArm[]
+  offerings SubjectOfferingCategory[]
+
+  @@unique([branchId, id])
+  @@index([branchId])
+}
+
+/// "This class subject is for arms of this category, required or optional for them." It goes with its offering when the subject is taken off the class.
+model SubjectOfferingCategory {
+  id         String   @id @default(cuid())
+  branchId   String
+  offeringId String
+  categoryId String
+  isOptional Boolean  @default(false)
+  createdAt  DateTime @default(now())
+
+  branch   Branch          @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  offering SubjectOffering @relation(fields: [branchId, offeringId], references: [branchId, id], onDelete: Cascade)
+  category ClassCategory   @relation(fields: [branchId, categoryId], references: [branchId, id], onDelete: NoAction)
+
+  @@unique([offeringId, categoryId])
+  @@index([branchId, categoryId])
 }
 
 // --- Assessment schemes and grade scales (Slice P1b; plan "Build design - Slice P1", decisions 6 and 7) ---

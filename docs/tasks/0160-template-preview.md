@@ -1,7 +1,7 @@
 # TASK-0160: Preview a report card template with empty scores
 
 - **Requested:** 2026-12-05, by the maintainer: "can I be able to view a preview of all the templates with empty scores?", "under templates tab and School templates tab".
-- **Status:** Built and tested; not yet live
+- **Status:** Live 2026-12-05 (#425 into master, #426 into prod)
 - **Release:** no database change
 
 ## What it does
