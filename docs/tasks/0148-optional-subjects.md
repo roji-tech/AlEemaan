@@ -1,7 +1,7 @@
 # TASK-0148: Optional subjects (who takes which subject)
 
 - **Requested:** 2026-12-03, by the maintainer.
-- **Status:** Built. Approved 2026-12-03 ("go with your assumptions"). Database released in release 1, feature in release 2 (2026-12-04). The portal part (release 3) is not built.
+- **Status:** Built. Approved 2026-12-03 ("go with your assumptions"). Database released in release 1, feature in release 2 (2026-12-04). The portal part (release 3) is [0159](0159-portal-optional-coursework.md).
 - **Priority:** High
 - **Assignee:** Agent
 - **Target branch:** `claude/optional-subjects`
@@ -216,8 +216,8 @@ The maintainer: "go with your assumptions".
 - [x] Rows at publish and unlock; card designs and download; report card setting
 - [x] Tests and docs
 
-**Release 3: portal (if wanted)**
-- [ ] Assignments, quizzes and materials filtered; submit and attempt refused
+**Release 3: portal** ([0159](0159-portal-optional-coursework.md))
+- [x] Assignments, quizzes and materials filtered; submit and attempt refused
 
 ## 9. Verification
 

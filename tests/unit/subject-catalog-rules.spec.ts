@@ -8,6 +8,8 @@ import {
   fromCatalogInput,
   listQuery,
   normalizeTag,
+  approvePendingInput,
+  pendingFrom,
   planAdd,
   renameClashMessage,
   renameClashes,
@@ -146,4 +148,37 @@ test("a branch's subjects export carries the tags as a last column", () => {
   const table = exportTable("subjects", [{ name: "English", code: "ENG", tags: "core; basic" }]);
   expect(table.headers).toEqual(["Subject", "Code", "Arabic name", "Tags"]);
   expect(table.rows).toEqual([["English", "ENG", "", "core; basic"]]);
+});
+
+test("waiting for approval: one item for each name the catalogue does not have, with the branches, the first code and Arabic name", () => {
+  const row = (subjectId: string, branchName: string, name: string, code: string | null = null, arabicText: string | null = null) => ({
+    subjectId,
+    branchId: branchName,
+    branchName,
+    name,
+    code,
+    arabicText,
+  });
+  const pending = pendingFrom(
+    [
+      row("s1", "Secondary", "Robotics"),
+      row("s2", "Primary", "ROBOTICS ", "ROB", "روبوت"),
+      row("s3", "Primary", "english language"),
+      row("s4", "Primary", "Handwriting"),
+      row("s5", "Primary", "Old Craft"),
+    ],
+    ["English Language", "old craft "], // a live entry, and one that was rejected or archived
+  );
+  expect(pending.map((p) => p.name)).toEqual(["Handwriting", "Robotics"]);
+  expect(pending[1]).toMatchObject({ name: "Robotics", code: "ROB", arabicText: "روبوت" });
+  expect(pending[1]!.branches.map((b) => [b.branchName, b.subjectId, b.code])).toEqual([
+    ["Primary", "s2", "ROB"],
+    ["Secondary", "s1", null],
+  ]);
+});
+
+test("approving needs a name and a proper code", () => {
+  expect(approvePendingInput.parse({ name: " Robotics ", code: " rob " })).toEqual({ name: "Robotics", code: "ROB" });
+  for (const bad of [{ name: "Robotics" }, { name: "Robotics", code: "" }, { name: "Robotics", code: "A B" }, { name: "", code: "X" }])
+    expect(approvePendingInput.safeParse(bad).success, JSON.stringify(bad)).toBe(false);
 });

@@ -257,7 +257,8 @@ export async function resolveEffectiveScheme(query: SchemeResolutionQuery): Prom
   }
 
   const directBranchDefault = await prisma.assessmentScheme.findFirst({
-    where: { branchId, classGroupId: null, archivedAt: null },
+    // `hosted: false`: a scheme that is only there for a template is not the branch's default.
+    where: { branchId, classGroupId: null, archivedAt: null, hosted: false },
     include: { components: { orderBy: [{ sortOrder: "asc" }, { name: "asc" }] } },
   });
 

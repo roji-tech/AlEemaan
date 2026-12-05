@@ -71,6 +71,37 @@ test("a superadmin sees every subject with the branches offering it, chooses tho
   await expect(page.getByRole("list", { name: "Branches offering Mathematics" })).toContainText(second!.name);
 });
 
+test("a superadmin sees new branch subjects waiting, approves one with its code and rejects another", async ({ page }) => {
+  const { home } = await setUp();
+  await db.subject.create({ data: { branchId: home.id, name: "Robotics" } });
+  await db.subject.create({ data: { branchId: home.id, name: "Origami" } });
+  const boss = await createUser({ role: Role.ADMIN, superAdmin: true });
+  await signInThroughUi(page, boss);
+
+  // the Overview says there is something to approve, and leads there
+  await expect(page.getByText("2 new subjects waiting for approval")).toBeVisible();
+  await page.getByRole("link", { name: "Review" }).click();
+  await expect(page.getByRole("heading", { name: "Waiting for approval (2)" })).toBeVisible();
+  await expectAccessible(page, "subjects waiting for approval");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1)).toBe(true);
+
+  await page.getByRole("button", { name: "Approve Robotics" }).click();
+  const box = page.getByRole("dialog", { name: "Approve Robotics" });
+  await box.getByRole("button", { name: "Approve" }).click();
+  await expect(box.getByText("Give the subject code.")).toBeVisible();
+  await box.getByLabel("Subject code").fill("rob");
+  await expectAccessible(page, "approving a subject");
+  await box.getByRole("button", { name: "Approve" }).click();
+  await expect(page.getByText(/Robotics is in the catalogue with the code ROB, linked to 1 branch/)).toBeVisible();
+  await expect(page.getByRole("list", { name: "Branches offering Robotics" })).toContainText(home.name);
+  expect(await db.subject.findFirstOrThrow({ where: { name: "Robotics" } })).toMatchObject({ code: "ROB" });
+
+  await page.getByRole("button", { name: "Reject Origami" }).click();
+  await page.getByRole("dialog", { name: "Reject Origami?" }).getByRole("button", { name: "Reject" }).click();
+  await expect(page.getByText(/Origami was kept out of the catalogue/)).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Waiting for approval/ })).toHaveCount(0);
+});
+
 test("a superadmin makes a subject with tags, renames it in every branch, and archives it", async ({ page }) => {
   const { branches, english } = await setUp();
   await db.subject.create({ data: { branchId: branches[0]!.id, name: "English Language", catalogId: english.id } });
