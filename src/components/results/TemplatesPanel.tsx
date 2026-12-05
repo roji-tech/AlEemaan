@@ -8,12 +8,13 @@ import { Button } from "@/components/ui/Button";
 import { CheckboxField } from "@/components/ui/CheckboxField";
 import { Dialog } from "@/components/ui/Dialog";
 import { SelectField } from "@/components/ui/SelectField";
-import { TONE } from "@/components/ui/tone";
+import { ARCHIVED_EDGE, TONE } from "@/components/ui/tone";
 import { useNotice } from "@/components/ui/Toaster";
 import { getJson, sendJson } from "@/components/auth/postJson";
 import { say, type BranchChoice } from "@/components/academics/common";
 import { setClassTemplate } from "@/components/results/template-calls";
 import { GradeScalesSection } from "@/components/results/GradeScalesSection";
+import { PreviewLink } from "@/components/results/PreviewLink";
 import { TemplateClassesDialog } from "@/components/results/TemplateClassesDialog";
 import { TemplateFormDialog, type TemplateFormMode } from "@/components/results/TemplateFormDialog";
 import { lookText, moveLines, type TemplateView, type TemplatesData } from "@/components/results/template-types";
@@ -172,7 +173,10 @@ export function TemplatesPanel({ branches, initialBranchId }: { branches: Branch
               placed uses the default template. Marks already entered keep the structure they were entered under.
             </p>
           </div>
-          <Button onClick={() => setForm({ kind: "new" })}>New template</Button>
+          <div className="flex flex-wrap gap-2">
+            <PreviewLink query={{ branch: branchId }}>Preview all</PreviewLink>
+            <Button onClick={() => setForm({ kind: "new" })}>New template</Button>
+          </div>
         </div>
         <CheckboxField label="Show archived templates" checked={archived} onChange={(e) => setArchived(e.target.checked)} />
         {data === null ? (
@@ -186,7 +190,10 @@ export function TemplatesPanel({ branches, initialBranchId }: { branches: Branch
                 .map((id) => data.coverage.find((c) => c.classGroupId === id)?.name)
                 .filter((n): n is string => !!n);
               return (
-                <li key={t.id} className="flex flex-col gap-3 rounded-2xl border border-line bg-surface p-4 shadow-card">
+                <li
+                  key={t.id}
+                  className={`flex flex-col gap-3 rounded-2xl border border-line bg-surface p-4 shadow-card ${t.archived ? ARCHIVED_EDGE : ""}`}
+                >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <h3 className="break-words text-base font-semibold text-fg">{t.name}</h3>
@@ -223,10 +230,22 @@ export function TemplatesPanel({ branches, initialBranchId }: { branches: Branch
                     <dt className="text-fg-muted">Look</dt>
                     <dd className="text-fg">{lookText(t, data.choices.layouts)}</dd>
                     <dt className="text-fg-muted">Marks</dt>
-                    <dd className="text-fg">{t.scheme ? t.scheme.name : "The branch's usual scheme"}</dd>
+                    <dd className="text-fg">
+                      {t.scheme ? t.scheme.name : "The branch's usual scheme"}
+                      {t.scheme?.archived ? " (archived)" : ""}
+                    </dd>
                     <dt className="text-fg-muted">Grades</dt>
-                    <dd className="text-fg">{t.gradeScale ? t.gradeScale.name : "The branch's default scale"}</dd>
+                    <dd className="text-fg">
+                      {t.gradeScale ? t.gradeScale.name : "The branch's default scale"}
+                      {t.gradeScale?.archived ? " (archived)" : ""}
+                    </dd>
                   </dl>
+                  {!t.archived && (t.scheme?.archived || t.gradeScale?.archived) && (
+                    <p className={`rounded-xl border px-3 py-2 text-sm ${TONE.warn.chip}`}>
+                      Marks cannot be entered for classes that rely on the archived {t.scheme?.archived ? "marks scheme" : "grade scale"}.
+                      Edit this template and choose another, or restore it in Academics &gt; Assessment and grading.
+                    </p>
+                  )}
                   {classNames.length > 0 ? (
                     <ul aria-label={`Classes of ${t.name}`} className="flex flex-wrap gap-1.5">
                       {classNames.map((n) => (
@@ -239,10 +258,13 @@ export function TemplatesPanel({ branches, initialBranchId }: { branches: Branch
                     <p className="text-sm text-fg-muted">{t.isDefault ? "Every class nobody has placed." : "No classes placed yet."}</p>
                   )}
                   {!t.archived && (
-                    <div className="mt-auto">
+                    <div className="mt-auto flex flex-wrap gap-2">
                       <Button variant="secondary" onClick={() => setClassesOf(t)} aria-label={`Add classes to ${t.name}`}>
                         Add classes
                       </Button>
+                      <PreviewLink query={{ branch: branchId, template: t.id }} label={`Preview ${t.name}`}>
+                        Preview
+                      </PreviewLink>
                     </div>
                   )}
                 </li>

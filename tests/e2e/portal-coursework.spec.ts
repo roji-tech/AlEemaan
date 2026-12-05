@@ -33,13 +33,29 @@ test("a pupil hands in work and takes a quiz in the portal", async ({ page }) =>
     },
   });
   await db.studentEnrollment.create({
-    data: { studentId: pupil.id, branchId: branch.id, sessionId: session.id, className: "JSS 1", arm: "Gold", classArmId: arm.id, status: "ACTIVE" },
+    data: {
+      studentId: pupil.id,
+      branchId: branch.id,
+      sessionId: session.id,
+      className: "JSS 1",
+      arm: "Gold",
+      classArmId: arm.id,
+      status: "ACTIVE",
+    },
   });
   const subject = await db.subject.create({ data: { branchId: branch.id, name: "Civic", code: "CIV" } });
   await db.assignment.create({
-    data: { branchId: branch.id, subjectId: subject.id, title: "Essay on honesty", status: "PUBLISHED", dueDate: new Date(Date.now() + 864e5) },
+    data: {
+      branchId: branch.id,
+      subjectId: subject.id,
+      title: "Essay on honesty",
+      status: "PUBLISHED",
+      dueDate: new Date(Date.now() + 864e5),
+    },
   });
-  const quiz = await db.quiz.create({ data: { branchId: branch.id, subjectId: subject.id, title: "Week 1 quiz", status: "PUBLISHED", passingScore: 50 } });
+  const quiz = await db.quiz.create({
+    data: { branchId: branch.id, subjectId: subject.id, title: "Week 1 quiz", status: "PUBLISHED", passingScore: 50 },
+  });
   await db.quizQuestion.create({
     data: {
       branchId: branch.id,
@@ -97,4 +113,65 @@ test("a teacher sees the create button; a student is pointed to the portal inste
   await page.goto("/lms");
   await expect(page.getByRole("button", { name: "+ Create Assignment" })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Hand in on the portal" })).toBeVisible();
+});
+
+// Task 0159: an optional subject the pupil does not take.
+test("an optional subject not taken has no coursework in the portal, and is named only once the school turns that on", async ({ page }) => {
+  const branch = await db.branch.findFirstOrThrow();
+  const session = await db.academicSession.create({
+    data: { branchId: branch.id, label: "2026/2027", startDate: new Date("2026-09-01"), endDate: new Date("2027-07-20"), status: "ACTIVE" },
+  });
+  const group = await db.classGroup.create({ data: { branchId: branch.id, name: "JSS 1" } });
+  const arm = await db.classArm.create({ data: { branchId: branch.id, classGroupId: group.id, name: "Gold" } });
+  const pupil = await db.studentRecord.create({
+    data: {
+      branchId: branch.id,
+      firstName: "Amina",
+      lastName: "Pupil",
+      gender: Gender.FEMALE,
+      dateOfBirth: new Date("2013-05-10"),
+      admissionNo: "2026/0001",
+    },
+  });
+  await db.studentEnrollment.create({
+    data: {
+      studentId: pupil.id,
+      branchId: branch.id,
+      sessionId: session.id,
+      className: "JSS 1",
+      arm: "Gold",
+      classArmId: arm.id,
+      status: "ACTIVE",
+    },
+  });
+  const french = await db.subject.create({ data: { branchId: branch.id, name: "French", code: "FRE" } });
+  await db.subjectOffering.create({ data: { branchId: branch.id, classGroupId: group.id, subjectId: french.id, isOptional: true } });
+  await db.assignment.create({ data: { branchId: branch.id, subjectId: french.id, title: "French essay", status: "PUBLISHED" } });
+
+  const openCoursework = async () => {
+    await page.context().clearCookies();
+    await page.goto("/portal");
+    await page.fill("#admissionNo", "2026/0001");
+    await page.fill("#secret", "2013-05-10");
+    await page.click("button:has-text('Access Student Portal')");
+    await page.click("button[role='tab']:has-text('Coursework (LMS)')");
+    await expect(page.getByText("Assignments & Coursework")).toBeVisible();
+    await expect(page.getByText("French essay")).toHaveCount(0);
+  };
+  await openCoursework();
+  await expect(page.getByText("Not offered")).toHaveCount(0);
+
+  await page.context().clearCookies();
+  const admin = await createUser({ role: Role.ADMIN, name: "Ada Admin", superAdmin: false });
+  await signInThroughUi(page, admin);
+  await page.goto(`/results?branch=${branch.id}&tab=templates`);
+  const option = page.getByRole("switch", { name: /on the student and parent portal/ });
+  await expect(option).not.toBeChecked();
+  await option.click();
+  await expect(option).toBeChecked();
+  expect((await new AxeBuilder({ page }).withTags(WCAG).analyze()).violations.map((v) => v.id)).toEqual([]);
+
+  await openCoursework();
+  await expect(page.getByRole("listitem").filter({ hasText: "French" })).toHaveText("French: Not offered");
+  expect((await new AxeBuilder({ page }).withTags(WCAG).analyze()).violations.map((v) => v.id)).toEqual([]);
 });

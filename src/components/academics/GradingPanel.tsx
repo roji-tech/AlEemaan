@@ -14,6 +14,8 @@ import { TextField } from "@/components/ui/TextField";
 import { getJson, sendJson } from "@/components/auth/postJson";
 import { say, type BranchChoice } from "@/components/academics/common";
 import { UNCONFIRMED_NOTICE } from "@/lib/results/scale-confirmation";
+import { ARCHIVED_EDGE, TONE } from "@/components/ui/tone";
+import { quoted } from "@/lib/academics/scheme-usage";
 
 // Assessment schemes and grade scales (Slice P1d, over the P1b API). A scheme says how a mark is built (continuous-assessment parts + exam = 100); a grade
 // scale says how a score becomes a letter. Both are edited in place until a result uses them ("Locked"); after that a change is a NEW VERSION. Presentation only.
@@ -32,6 +34,9 @@ type Scheme = {
   hosted?: boolean;
   archived?: boolean;
   supersedesId?: string | null;
+  /// Live result templates that use it, and whether any template (archived ones too) still points at it (task 0158).
+  usedByTemplates?: string[];
+  namedByTemplate?: boolean;
   components: Component[];
 };
 export type Band = { min: number; max: number; letter: string; remark: string };
@@ -44,6 +49,8 @@ export type Scale = {
   unconfirmed?: boolean;
   archived?: boolean;
   supersedesId?: string | null;
+  usedByTemplates?: string[];
+  usedByClasses?: string[];
   bands: Band[];
 };
 type ClassOption = { id: string; name: string };
@@ -111,8 +118,26 @@ export function GradingPanel({ branches, betweenSections }: { branches: BranchCh
     await load();
   }
 
-  // Offered on a scheme that looks unconnected: not used by marks (locked), not made for a template or the school-wide level, not in a version history. The server decides, and says why when it refuses.
-  const canDelete = (x: Scheme) => !x.locked && !x.hosted && !x.supersedesId && !replacedSchemes.has(x.id);
+  // Offered on a scheme that looks unconnected: not used by marks (locked) or by a report-card template, not made for a template or the school-wide level, not in a version history. The server
+  // decides, and says why when it refuses.
+  const canDelete = (x: Scheme) =>
+    !x.locked && !x.hosted && !x.supersedesId && !replacedSchemes.has(x.id) && !x.namedByTemplate && !x.usedByTemplates?.length;
+  // A restored scheme is not the default when another took that place meanwhile (task 0158): say so.
+  async function restoreScheme(x: Scheme) {
+    const reply = await sendJson(`${SCHEMES}/${x.id}/restore`, "POST");
+    if (!reply.ok) setNotice({ variant: "error", text: say(reply, "That didn't work.") });
+    else {
+      const demoted = !x.hosted && (reply.data?.scheme as Scheme | undefined)?.hosted;
+      const current = (schemes ?? []).find(isBranchDefault);
+      setNotice({
+        variant: "success",
+        text: demoted
+          ? `${x.name} restored. It is not the default: ${current?.name ?? "the current scheme"} stays the branch default.`
+          : `${x.name} restored.`,
+      });
+    }
+    await load();
+  }
   function askDelete(x: Scheme) {
     setNotice(null);
     setDeleteError(null);
@@ -211,7 +236,7 @@ export function GradingPanel({ branches, betweenSections }: { branches: BranchCh
         ) : (
           <ul className="mt-3 space-y-3">
             {schemes.map((s) => (
-              <li key={s.id} className="rounded-2xl border border-line bg-surface p-4">
+              <li key={s.id} className={`rounded-2xl border border-line bg-surface p-4 ${s.archived ? ARCHIVED_EDGE : ""}`}>
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <p className="font-semibold text-fg">
                     {s.name} <span className="text-sm font-normal text-fg-muted">· version {s.version}</span>
@@ -225,11 +250,7 @@ export function GradingPanel({ branches, betweenSections }: { branches: BranchCh
                   </p>
                   {branch.canEdit && s.archived && (
                     <div className="flex flex-wrap items-center gap-2">
-                      <RestoreButton
-                        name={s.name}
-                        replaced={replacedSchemes.has(s.id)}
-                        onRestore={() => act(`${SCHEMES}/${s.id}/restore`, `${s.name} restored.`)}
-                      />
+                      <RestoreButton name={s.name} replaced={replacedSchemes.has(s.id)} onRestore={() => void restoreScheme(s)} />
                       {canDelete(s) && <DeleteButton name={s.name} onDelete={() => askDelete(s)} />}
                     </div>
                   )}
@@ -270,10 +291,13 @@ export function GradingPanel({ branches, betweenSections }: { branches: BranchCh
                   {s.classGroupName
                     ? `For ${s.classGroupName}`
                     : s.hosted
-                      ? "Not the branch default (a result template or the school-wide level uses it)"
-                      : "Branch default"}{" "}
+                      ? "Not the branch default"
+                      : s.archived
+                        ? "For the whole branch"
+                        : "Branch default"}{" "}
                   · out of {fmt(s.totalMax)}
                 </p>
+                <Usage archived={s.archived} templates={s.usedByTemplates} />
                 <ul className="mt-3 flex flex-wrap gap-2">
                   {s.components.map((c) => (
                     <li key={c.id ?? c.name} className="rounded-full bg-surface-2 px-3 py-1 text-sm text-fg-2">
@@ -308,7 +332,7 @@ export function GradingPanel({ branches, betweenSections }: { branches: BranchCh
         ) : (
           <ul className="mt-3 space-y-3">
             {scales.map((s) => (
-              <li key={s.id} className="rounded-2xl border border-line bg-surface p-4">
+              <li key={s.id} className={`rounded-2xl border border-line bg-surface p-4 ${s.archived ? ARCHIVED_EDGE : ""}`}>
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <p className="font-semibold text-fg">
                     {s.name} <span className="text-sm font-normal text-fg-muted">· version {s.version}</span>
@@ -360,6 +384,7 @@ export function GradingPanel({ branches, betweenSections }: { branches: BranchCh
                     </div>
                   )}
                 </div>
+                <Usage archived={s.archived} templates={s.usedByTemplates} classes={s.usedByClasses} />
                 {s.unconfirmed && !s.archived && (
                   <Alert variant="warning">
                     <span className="block">{UNCONFIRMED_NOTICE}.</span>
@@ -426,7 +451,7 @@ export function GradingPanel({ branches, betweenSections }: { branches: BranchCh
         open={deleting !== null}
         onClose={() => (deletePending ? undefined : setDeleting(null))}
         title={deleting ? `Delete ${deleting.name}?` : "Delete scheme"}
-        description="This removes the scheme for good. Nothing uses it, so no marks are affected. To keep it for later, archive it instead."
+        description={`This removes the scheme for good. No marks or result templates use it.${deleting?.archived ? "" : " To keep it for later, archive it instead."}`}
       >
         {deleteError && <Alert variant="error">{deleteError}</Alert>}
         <div className="flex flex-col-reverse gap-3 pt-3 sm:flex-row sm:justify-end">
@@ -787,7 +812,21 @@ export function ScaleDialog({
   );
 }
 
-/// "Restore" for an archived scheme or grade scale (task 0128). One that a newer version replaced cannot come back: it says so instead (the newer version is the live one).
+/// Who relies on a scheme or grade scale (task 0158); an archived one that is still relied on stops mark entry, so that is a warning.
+function Usage({ archived, templates = [], classes = [] }: { archived?: boolean; templates?: string[]; classes?: string[] }) {
+  const who = [templates.length ? `the result template ${quoted(templates)}` : null, classes.length ? `the class ${quoted(classes)}` : null]
+    .filter(Boolean)
+    .join(" and ");
+  if (!who) return null;
+  if (!archived) return <p className="mt-1 text-sm text-fg-muted">Used by {who}.</p>;
+  return (
+    <p className={`mt-2 rounded-xl border px-3 py-2 text-sm ${TONE.warn.chip}`}>
+      Archived, but still used by {who}, so marks cannot be entered where it is needed. Restore it, or choose another in Results &gt;
+      Templates.
+    </p>
+  );
+}
+
 function DeleteButton({ name, onDelete }: { name: string; onDelete: () => void }) {
   return (
     <Button variant="ghost" onClick={onDelete} aria-label={`Delete ${name}`}>
@@ -796,6 +835,7 @@ function DeleteButton({ name, onDelete }: { name: string; onDelete: () => void }
   );
 }
 
+/// "Restore" for an archived scheme or grade scale (task 0128). One that a newer version replaced cannot come back: it says so instead (the newer version is the live one).
 function RestoreButton({ name, replaced, onRestore }: { name: string; replaced: boolean; onRestore: () => void }) {
   if (replaced) return <p className="text-sm text-fg-muted">Replaced by a newer version</p>;
   return (

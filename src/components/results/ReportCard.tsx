@@ -10,6 +10,8 @@ import type { CardSignatures } from "@/lib/signatures/rules";
 // published subject's verification link. Pure presentation of what `GET students/[id]/report-card` returns; it prints cleanly (the shell is hidden by print styles).
 
 export type Card = {
+  /// A template preview (task 0160): every score, total, grade, position and remark is left empty.
+  blank?: boolean;
   school: { name: string; principal: string | null; motto: string | null; address: string | null; phone: string | null };
   branch: { id: string; name: string };
   student: { id: string; name: string; arabicText?: string | null; admissionNo: string; gender: string; dateOfBirth?: string | null };
@@ -92,6 +94,7 @@ export function ReportCard({ card, origin }: { card: Card; origin: string }) {
   // The school's four printed cards (task 0116) have their own drawing.
   if (isTemplateLayout(card.layout?.code)) return <TemplateReportCard card={card} origin={origin} />;
   const s = card.summary;
+  const mark = (n: number) => (card.blank ? "" : fmt(n));
   return (
     <article
       aria-label={`Report card for ${card.student.name}`}
@@ -132,7 +135,7 @@ export function ReportCard({ card, origin }: { card: Card; origin: string }) {
         </div>
         <div>
           <dt className="text-fg-muted print:text-black">Gender</dt>
-          <dd className="font-semibold">{card.student.gender === "FEMALE" ? "Female" : "Male"}</dd>
+          <dd className="font-semibold">{card.blank ? "—" : card.student.gender === "FEMALE" ? "Female" : "Male"}</dd>
         </div>
       </dl>
 
@@ -180,10 +183,10 @@ export function ReportCard({ card, origin }: { card: Card; origin: string }) {
                   <th scope="row" className="py-1.5 pr-3 text-left font-medium">
                     {x.name}
                   </th>
-                  <td className="py-1.5 pr-3 tabular-nums">{fmt(x.caTotal)}</td>
-                  <td className="py-1.5 pr-3 tabular-nums">{fmt(x.exam)}</td>
-                  <td className="py-1.5 pr-3 font-semibold tabular-nums">{fmt(x.total)}</td>
-                  <td className="py-1.5 pr-3 tabular-nums">{fmt(x.percent)}</td>
+                  <td className="py-1.5 pr-3 tabular-nums">{mark(x.caTotal)}</td>
+                  <td className="py-1.5 pr-3 tabular-nums">{mark(x.exam)}</td>
+                  <td className="py-1.5 pr-3 font-semibold tabular-nums">{mark(x.total)}</td>
+                  <td className="py-1.5 pr-3 tabular-nums">{mark(x.percent)}</td>
                   <td className="py-1.5 pr-3 font-bold">{x.gradeLetter}</td>
                   <td className="py-1.5">{x.gradeRemark}</td>
                 </tr>
@@ -206,7 +209,7 @@ export function ReportCard({ card, origin }: { card: Card; origin: string }) {
       {s.subjectCount > 0 && (
         <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
           <Tile label="Total">
-            {fmt(s.totalScore)} / {fmt(s.totalMax)}
+            {card.blank ? "—" : fmt(s.totalScore)} / {fmt(s.totalMax)}
           </Tile>
           <Tile label="Average">{s.average === null ? "—" : `${fmt(s.average)}%`}</Tile>
           <Tile label="Position">{s.position === null ? "—" : ordinal(s.position)}</Tile>

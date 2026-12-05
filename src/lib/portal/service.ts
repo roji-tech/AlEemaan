@@ -17,6 +17,8 @@ import { capForStanding, dayOf, studentStandingNow } from "@/lib/standing/rules"
 import { getPortalAccess, getPortalAccessByBranch } from "./access-service";
 import { LIVE_PUPIL } from "@/lib/drafts/live";
 import { verifyAccessCode, type Door } from "./door";
+import { notTakenSubjectIds } from "@/lib/academics/optional-subjects";
+import { portalShowsNotOffered } from "@/lib/academics/not-offered";
 
 export interface PortalAuthResult {
   success: boolean;
@@ -638,17 +640,20 @@ export async function getStudentPortalLms(studentId: string, allowedStudentIds: 
   });
 
   if (!enrollment || !enrollment.classArmId) {
-    return { assignments: [], materials: [], quizzes: [] };
+    return { assignments: [], materials: [], quizzes: [], notOffered: [] };
   }
 
   const branchId = enrollment.branchId;
   const classArmId = enrollment.classArmId;
   const classGroupId = enrollment.classArm?.classGroupId || null;
+  // An optional subject the pupil does not take shows none of its coursework (task 0159).
+  const notTaken = classGroupId ? await notTakenSubjectIds(branchId, classGroupId, enrollment.id) : [];
 
   // Assignments
   const assignments = await prisma.assignment.findMany({
     where: {
       branchId,
+      subjectId: { notIn: notTaken },
       status: { in: PUPIL_VISIBLE_ASSIGNMENT_STATUSES },
       archivedAt: null,
       OR: [{ classArmId }, { classArmId: null, classGroupId: classGroupId }, { classArmId: null, classGroupId: null }],
@@ -667,6 +672,7 @@ export async function getStudentPortalLms(studentId: string, allowedStudentIds: 
   const materials = await prisma.learningMaterial.findMany({
     where: {
       branchId,
+      subjectId: { notIn: notTaken },
       status: MaterialStatus.PUBLISHED,
       archivedAt: null,
       OR: [...(classGroupId ? [{ classGroupId }] : []), { classGroupId: null }],
@@ -681,6 +687,7 @@ export async function getStudentPortalLms(studentId: string, allowedStudentIds: 
   const quizzes = await prisma.quiz.findMany({
     where: {
       branchId,
+      subjectId: { notIn: notTaken },
       status: QuizStatus.PUBLISHED,
       archivedAt: null,
       OR: [...(classGroupId ? [{ classGroupId }] : []), { classGroupId: null }],
@@ -693,8 +700,19 @@ export async function getStudentPortalLms(studentId: string, allowedStudentIds: 
     orderBy: { createdAt: "desc" },
   });
 
+  // The subjects themselves are named only where the branch asks for it (task 0159); their coursework never is.
+  const notOffered =
+    notTaken.length > 0 && (await portalShowsNotOffered(branchId))
+      ? await prisma.subject.findMany({
+          where: { branchId, id: { in: notTaken }, archivedAt: null },
+          select: { id: true, name: true },
+          orderBy: { name: "asc" },
+        })
+      : [];
+
   const now = Date.now();
   return {
+    notOffered,
     assignments: assignments.map((a) => ({
       id: a.id,
       title: a.title,
@@ -749,7 +767,14 @@ async function pupilScope(studentId: string, allowedStudentIds: string[]) {
     orderBy: { enrolledAt: "desc" },
   });
   if (!enrollment || !enrollment.classArmId) throw new PortalLmsError("This pupil is not in a class yet", 400);
-  return { branchId: enrollment.branchId, classArmId: enrollment.classArmId, classGroupId: enrollment.classArm?.classGroupId ?? null };
+  const classGroupId = enrollment.classArm?.classGroupId ?? null;
+  return {
+    branchId: enrollment.branchId,
+    classArmId: enrollment.classArmId,
+    classGroupId,
+    // Work of an optional subject the pupil does not take is not theirs to hand in or answer (task 0159).
+    notTaken: classGroupId ? await notTakenSubjectIds(enrollment.branchId, classGroupId, enrollment.id) : [],
+  };
 }
 
 export class PortalLmsError extends Error {
@@ -772,6 +797,7 @@ export async function submitPortalAssignment(
     where: {
       id: assignmentId,
       branchId: scope.branchId,
+      subjectId: { notIn: scope.notTaken },
       status: { in: PUPIL_VISIBLE_ASSIGNMENT_STATUSES },
       archivedAt: null,
       OR: [
@@ -804,6 +830,7 @@ export async function attemptPortalQuiz(
     where: {
       id: quizId,
       branchId: scope.branchId,
+      subjectId: { notIn: scope.notTaken },
       status: QuizStatus.PUBLISHED,
       archivedAt: null,
       OR: [...(scope.classGroupId ? [{ classGroupId: scope.classGroupId }] : []), { classGroupId: null }],

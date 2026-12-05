@@ -123,7 +123,16 @@ const ACADEMICS = tabs("/academics", "Academics", "page", [
     title: "Subject catalogue",
     summary:
       "The school's own list of subjects, with the branches that offer each and its tags; add subjects to branches or import the list.",
-    keywords: ["subject catalogue", "all subjects", "tags", "add subject to branches", "import subjects", "subjects of every branch"],
+    keywords: [
+      "subject catalogue",
+      "all subjects",
+      "tags",
+      "add subject to branches",
+      "import subjects",
+      "subjects of every branch",
+      "approve subject",
+      "waiting for approval",
+    ],
     steps: [
       "Open Academics, then Subject catalogue.",
       "Add a subject, or Import subjects from a file.",

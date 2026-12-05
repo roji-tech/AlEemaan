@@ -39,7 +39,13 @@ interface QuizItem {
   subjectName: string;
   timeLimitMinutes: number | null;
   passingScore: number | null;
-  questions: { id: string; prompt: string; questionType: "MULTIPLE_CHOICE" | "TRUE_FALSE" | "SHORT_ANSWER"; options: unknown; points: number }[];
+  questions: {
+    id: string;
+    prompt: string;
+    questionType: "MULTIPLE_CHOICE" | "TRUE_FALSE" | "SHORT_ANSWER";
+    options: unknown;
+    points: number;
+  }[];
   lastAttempt: { score: number; isPassed: boolean } | null;
 }
 
@@ -47,6 +53,8 @@ export interface PortalLms {
   assignments: AssignmentItem[];
   materials: MaterialItem[];
   quizzes: QuizItem[];
+  /** Optional subjects the pupil does not take, named only where the branch asks for it (task 0159). */
+  notOffered?: { id: string; name: string }[];
 }
 
 interface PortalLmsTabProps {
@@ -137,7 +145,11 @@ function HandInDialog({
           </div>
         </div>
         <div className="flex justify-end gap-2">
-          <button type="button" onClick={onClose} className="min-h-11 rounded-lg border border-line px-4 text-sm font-medium text-fg hover:bg-surface-2">
+          <button
+            type="button"
+            onClick={onClose}
+            className="min-h-11 rounded-lg border border-line px-4 text-sm font-medium text-fg hover:bg-surface-2"
+          >
             Cancel
           </button>
           <button type="submit" disabled={busy} className={primaryButton}>
@@ -152,7 +164,9 @@ function HandInDialog({
 const optionsOf = (raw: unknown): { id: string; text: string }[] =>
   Array.isArray(raw)
     ? raw.flatMap((o) =>
-        o && typeof o === "object" && "id" in o && "text" in o ? [{ id: String((o as { id: unknown }).id), text: String((o as { text: unknown }).text) }] : [],
+        o && typeof o === "object" && "id" in o && "text" in o
+          ? [{ id: String((o as { id: unknown }).id), text: String((o as { text: unknown }).text) }]
+          : [],
       )
     : [];
 
@@ -247,7 +261,10 @@ function QuizDialog({ quiz, studentId, onClose, onDone }: { quiz: QuizItem; stud
                   />
                 ) : (
                   choices.map((c) => (
-                    <label key={c.id} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border border-line px-3 text-sm text-fg">
+                    <label
+                      key={c.id}
+                      className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border border-line px-3 text-sm text-fg"
+                    >
                       <input
                         type="radio"
                         name={`${formId}-${q.id}`}
@@ -262,7 +279,11 @@ function QuizDialog({ quiz, studentId, onClose, onDone }: { quiz: QuizItem; stud
             );
           })}
           <div className="flex justify-end gap-2">
-            <button type="button" onClick={onClose} className="min-h-11 rounded-lg border border-line px-4 text-sm font-medium text-fg hover:bg-surface-2">
+            <button
+              type="button"
+              onClick={onClose}
+              className="min-h-11 rounded-lg border border-line px-4 text-sm font-medium text-fg hover:bg-surface-2"
+            >
               Leave
             </button>
             <button type="submit" disabled={busy} className={primaryButton}>
@@ -276,12 +297,25 @@ function QuizDialog({ quiz, studentId, onClose, onDone }: { quiz: QuizItem; stud
 }
 
 export function PortalLmsTab({ lms, student, canSubmit, canQuiz, onChanged }: PortalLmsTabProps) {
-  const { assignments, materials, quizzes } = lms;
+  const { assignments, materials, quizzes, notOffered = [] } = lms;
   const [handing, setHanding] = useState<AssignmentItem | null>(null);
   const [taking, setTaking] = useState<QuizItem | null>(null);
 
   return (
     <div className="space-y-6">
+      {notOffered.length > 0 && (
+        <div className="bg-surface border border-line rounded-2xl p-5 sm:p-6 shadow-sm">
+          <h3 className="text-base font-bold text-fg mb-3">Optional subjects</h3>
+          <ul className="space-y-1 text-sm text-fg">
+            {notOffered.map((s) => (
+              <li key={s.id}>
+                {s.name}: <span className="text-fg-muted">Not offered</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
       {/* Homework & Assignments */}
       <div className="bg-surface border border-line rounded-2xl p-5 sm:p-6 shadow-sm">
         <h3 className="text-base font-bold text-fg mb-4 flex items-center justify-between">
@@ -344,7 +378,12 @@ export function PortalLmsTab({ lms, student, canSubmit, canQuiz, onChanged }: Po
                           : "The deadline has passed and late work is not accepted."}
                       </span>
                     ) : submission?.status === "GRADED" || !canSubmit ? null : (
-                      <button type="button" onClick={() => setHanding(a)} className={linkButton} aria-label={`${submission ? "Hand in again" : "Hand in"}: ${a.title}`}>
+                      <button
+                        type="button"
+                        onClick={() => setHanding(a)}
+                        className={linkButton}
+                        aria-label={`${submission ? "Hand in again" : "Hand in"}: ${a.title}`}
+                      >
                         {submission ? "Hand in again" : "Hand in"}
                       </button>
                     )}
@@ -364,34 +403,41 @@ export function PortalLmsTab({ lms, student, canSubmit, canQuiz, onChanged }: Po
 
       {/* Quizzes: only for someone who may take them (the server does not send them to anyone else) */}
       {canQuiz && (
-      <div className="bg-surface border border-line rounded-2xl p-5 sm:p-6 shadow-sm">
-        <h3 className="text-base font-bold text-fg mb-4 flex items-center justify-between">
-          <span>Quizzes</span>
-          <span className="text-xs font-normal text-fg-muted">{quizzes.length} Available</span>
-        </h3>
-        {quizzes.length === 0 ? (
-          <p className="text-xs text-fg-muted py-6 text-center">No quizzes are open for this class yet.</p>
-        ) : (
-          <div className="divide-y divide-line">
-            {quizzes.map((q) => (
-              <div key={q.id} className="flex flex-col gap-2 py-4 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between">
-                <div>
-                  <span className="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-surface-2 text-fg border border-line mr-2">{q.subjectName}</span>
-                  <span className="text-sm font-bold text-fg">{q.title}</span>
-                  <p className="mt-1 text-xs text-fg-muted">
-                    {q.questions.length} question{q.questions.length === 1 ? "" : "s"}
-                    {q.timeLimitMinutes ? ` · ${q.timeLimitMinutes} minutes` : ""}
-                    {q.lastAttempt ? ` · last score ${q.lastAttempt.score}%` : ""}
-                  </p>
+        <div className="bg-surface border border-line rounded-2xl p-5 sm:p-6 shadow-sm">
+          <h3 className="text-base font-bold text-fg mb-4 flex items-center justify-between">
+            <span>Quizzes</span>
+            <span className="text-xs font-normal text-fg-muted">{quizzes.length} Available</span>
+          </h3>
+          {quizzes.length === 0 ? (
+            <p className="text-xs text-fg-muted py-6 text-center">No quizzes are open for this class yet.</p>
+          ) : (
+            <div className="divide-y divide-line">
+              {quizzes.map((q) => (
+                <div key={q.id} className="flex flex-col gap-2 py-4 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between">
+                  <div>
+                    <span className="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-surface-2 text-fg border border-line mr-2">
+                      {q.subjectName}
+                    </span>
+                    <span className="text-sm font-bold text-fg">{q.title}</span>
+                    <p className="mt-1 text-xs text-fg-muted">
+                      {q.questions.length} question{q.questions.length === 1 ? "" : "s"}
+                      {q.timeLimitMinutes ? ` · ${q.timeLimitMinutes} minutes` : ""}
+                      {q.lastAttempt ? ` · last score ${q.lastAttempt.score}%` : ""}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setTaking(q)}
+                    className={primaryButton}
+                    aria-label={`${q.lastAttempt ? "Try again" : "Start"}: ${q.title}`}
+                  >
+                    {q.lastAttempt ? "Try again" : "Start quiz"}
+                  </button>
                 </div>
-                <button type="button" onClick={() => setTaking(q)} className={primaryButton} aria-label={`${q.lastAttempt ? "Try again" : "Start"}: ${q.title}`}>
-                  {q.lastAttempt ? "Try again" : "Start quiz"}
-                </button>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
+              ))}
+            </div>
+          )}
+        </div>
       )}
 
       {/* Learning Materials & Notes */}

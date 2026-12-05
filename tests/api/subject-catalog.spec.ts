@@ -367,3 +367,77 @@ test("import into the catalogue: superadmin only; a dry run writes nothing; name
     ).status,
   ).toBe(403);
 });
+
+// Task 0157: a subject a branch adds that the catalogue does not have waits for the superadmin.
+const PENDING = `${CATALOG}/pending`;
+const waitingFor = async (cookie: string) => (await api(PENDING, { cookie })).json.data.pending as { name: string; branches: unknown[] }[];
+const approve = (cookie: string, body: Record<string, unknown>) => api(`${PENDING}/approve`, { method: "POST", cookie, body });
+const reject = (cookie: string, body: Record<string, unknown>) => api(`${PENDING}/reject`, { method: "POST", cookie, body });
+
+test("a new branch subject waits; approving puts it in the catalogue with the code, links and codes it in every branch that has it", async () => {
+  const boss = await superAdmin();
+  const admin = await asRole(Role.ADMIN);
+  await add(boss.cookie, { name: "English Language", code: "ENG" });
+  const created = await api("/api/v1/academics/subjects", {
+    method: "POST",
+    cookie: admin.cookie,
+    body: { branchId: home.id, name: "Robotics" },
+  });
+  expect(created.status, created.text).toBe(201);
+  const inOther = await db.subject.create({ data: { branchId: other.id, name: "ROBOTICS", code: "OLD" } });
+  // In the third branch another subject already holds the code that will be given.
+  const inThird = await db.subject.create({ data: { branchId: third.id, name: "Robotics" } });
+  const holder = await db.subject.create({ data: { branchId: third.id, name: "Rope Work", code: "ROB" } });
+  await db.subject.create({ data: { branchId: home.id, name: "english language" } }); // the catalogue has this name: not waiting
+  await db.subject.create({ data: { branchId: home.id, name: "Gone", archivedAt: new Date() } });
+
+  const pending = await waitingFor(boss.cookie);
+  expect(pending.map((p) => p.name)).toEqual(["Robotics", "Rope Work"]);
+  expect(pending[0]!.branches).toHaveLength(3);
+
+  const done = await approve(boss.cookie, { name: "robotics", code: "rob" });
+  expect(done.status, done.text).toBe(200);
+  expect(done.json.data).toMatchObject({ name: "Robotics", code: "ROB", linked: 3, keptCode: [third.name] });
+  const entry = await db.subjectCatalog.findFirstOrThrow({ where: { name: "Robotics" } });
+  expect(entry).toMatchObject({ code: "ROB", archivedAt: null });
+  const rows = await db.subject.findMany({ where: { catalogId: entry.id } });
+  expect(rows).toHaveLength(3);
+  expect(rows.find((r) => r.branchId === home.id)?.code).toBe("ROB");
+  expect(rows.find((r) => r.id === inOther.id)?.code).toBe("ROB");
+  expect(rows.find((r) => r.id === inThird.id)?.code).toBeNull();
+  expect((await db.subject.findUniqueOrThrow({ where: { id: holder.id } })).code).toBe("ROB");
+  expect((await waitingFor(boss.cookie)).map((p) => p.name)).toEqual(["Rope Work"]);
+  expect(await db.auditLog.count({ where: { action: "SUBJECT_CATALOG_APPROVED", targetId: entry.id } })).toBe(1);
+  expect(await db.auditLog.count({ where: { action: "SUBJECT_UPDATED", targetId: { in: rows.map((r) => r.id) } } })).toBe(3);
+
+  expect((await approve(boss.cookie, { name: "Robotics", code: "RB2" })).status).toBe(409); // the catalogue has it now
+  expect((await approve(boss.cookie, { name: "Rope Work", code: "ENG" })).status).toBe(409); // the code is taken; nothing changes
+  expect(await db.subjectCatalog.count({ where: { name: "Rope Work" } })).toBe(0);
+  expect((await approve(boss.cookie, { name: "Never added", code: "NA" })).status).toBe(404);
+});
+
+test("rejecting keeps the name out for good and leaves the branch's subject; only a superadmin approves, rejects or sees the list", async () => {
+  const boss = await superAdmin();
+  const subject = await db.subject.create({ data: { branchId: home.id, name: "Origami", code: "ORI" } });
+
+  for (const who of [await asRole(Role.TEACHING_STAFF), await asRole(Role.ADMIN)]) {
+    expect((await api(PENDING, { cookie: who.cookie })).status).toBe(403);
+    expect((await approve(who.cookie, { name: "Origami", code: "ORI" })).status).toBe(403);
+    expect((await reject(who.cookie, { name: "Origami" })).status).toBe(403);
+  }
+  expect((await api(PENDING)).status).toBe(401);
+  expect((await approve("", { name: "Origami", code: "ORI" })).status).toBe(401);
+  expect((await reject("", { name: "Origami" })).status).toBe(401);
+  expect((await approve(boss.cookie, { name: "Origami" })).status).toBe(400); // a code is required
+  expect((await reject(boss.cookie, { name: "Origami", code: "ORI" })).status).toBe(400);
+  expect(await db.subjectCatalog.count()).toBe(0);
+
+  const done = await reject(boss.cookie, { name: "Origami" });
+  expect(done.status, done.text).toBe(200);
+  const entry = await db.subjectCatalog.findFirstOrThrow({ where: { name: "Origami" } });
+  expect(entry.archivedAt).not.toBeNull();
+  expect(await db.subject.findUniqueOrThrow({ where: { id: subject.id } })).toMatchObject({ catalogId: null, code: "ORI" });
+  expect(await waitingFor(boss.cookie)).toEqual([]);
+  expect((await reject(boss.cookie, { name: "origami" })).status).toBe(409);
+  expect(await db.auditLog.count({ where: { action: "SUBJECT_CATALOG_REJECTED", targetId: entry.id } })).toBe(1);
+});
