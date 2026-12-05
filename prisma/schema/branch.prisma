@@ -38,6 +38,8 @@ model Branch {
   departments             Department[]
   departmentMembers       DepartmentMember[]
   subjectOfferings        SubjectOffering[]
+  classCategories         ClassCategory[]
+  offeringCategories      SubjectOfferingCategory[]
   assessmentSchemes       AssessmentScheme[]
   staffRecords            StaffRecord[]
   staffAssignments        StaffSubjectAssignment[]
@@ -93,8 +95,8 @@ model Branch {
   formAnswers             FormAnswer[]
   formParticipations      FormParticipation[]
   /// The program this branch was made for, when it has one of its own (task 0043).
-  ownedProgram            Program?                 @relation("ProgramOwnBranch")
-  programLinks            ProgramBranch[]          @relation("ProgramBranches")
+  ownedProgram            Program?                  @relation("ProgramOwnBranch")
+  programLinks            ProgramBranch[]           @relation("ProgramBranches")
   formTurnIns             FormTurnIn[]
   formTurnInAudits        FormTurnInAudit[]
   formMarkingAudits       FormMarkingAudit[]

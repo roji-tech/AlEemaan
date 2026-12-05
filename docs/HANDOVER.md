@@ -116,6 +116,8 @@ Requested by the maintainer on 2026-12-03; design notes in `docs/tasks/0148…01
 
 [0161](tasks/0161-review-scores-and-who.md): on Results > Review each sheet has **View scores** and says who entered or submitted it and when; Branch and Term share a row. No database change.
 
+[0162](tasks/0162-class-categories.md) (class categories), release 1 of 3: migration `20261207090000_class_categories` only; nothing reads it yet. It reaches staging when merged into `master`; **production needs *Migrate production* on the maintainer's word**, and release 2 must not merge into `dev` before that has run.
+
 ---
 
 ## 6. Current work (2026-10-28) - START HERE
