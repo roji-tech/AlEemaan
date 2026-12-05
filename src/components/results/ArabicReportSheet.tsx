@@ -234,7 +234,7 @@ export function ArabicReportSheet({ card, origin }: { card: Card; origin: string
                   number={i + 1}
                   en={names.english}
                   ar={names.arabic}
-                  marks={fmt(x.total)}
+                  marks={card.blank ? "" : fmt(x.total)}
                   grade={x.gradeLetter}
                   remark={x.gradeRemark}
                 />
@@ -249,7 +249,7 @@ export function ArabicReportSheet({ card, origin }: { card: Card; origin: string
               number={listed + 2}
               en={ROW_GRAND_TOTAL.en}
               ar={ROW_GRAND_TOTAL.ar}
-              marks={n === 0 ? "—" : `${fmt(s.totalScore)} / ${fmt(s.totalMax)}`}
+              marks={n === 0 || card.blank ? "—" : `${fmt(s.totalScore)} / ${fmt(s.totalMax)}`}
             />
             <Row
               number={listed + 3}

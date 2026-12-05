@@ -107,7 +107,7 @@ const SCHEME_FULL = { components: { orderBy: [{ sortOrder: "asc" }, { name: "asc
 const SCALE_FULL = { bands: { orderBy: { minScore: "asc" } } } satisfies Prisma.GradeScaleInclude;
 
 /// A scheme a template named, or the live version that replaced it (a locked scheme is changed by a new version that supersedes it). Null when it was archived with nothing replacing it.
-async function liveScheme(branchId: string, id: string) {
+export async function liveScheme(branchId: string, id: string) {
   let at = id;
   for (let hops = 0; hops < 12; hops++) {
     const row = await prisma.assessmentScheme.findFirst({ where: { id: at, branchId }, include: SCHEME_FULL });
@@ -119,7 +119,7 @@ async function liveScheme(branchId: string, id: string) {
   }
   return null;
 }
-async function liveScale(branchId: string, id: string) {
+export async function liveScale(branchId: string, id: string) {
   let at = id;
   for (let hops = 0; hops < 12; hops++) {
     const row = await prisma.gradeScale.findFirst({ where: { id: at, branchId }, include: SCALE_FULL });
@@ -173,7 +173,11 @@ export async function layoutForClass(branchId: string, classGroupId: string | nu
   // A published term prints with the look it had when it was published, whatever the template was edited to since (task 0127).
   const used = await recordedUse(branchId, classGroupId, periodId);
   if (used?.snapshot?.layout) return used.snapshot.layout;
-  const template = used?.template ?? (await templateForClass(branchId, classGroupId));
+  return layoutOfTemplate(branchId, used?.template ?? (await templateForClass(branchId, classGroupId)));
+}
+
+/// One template's look today (also the template preview's, task 0160).
+export async function layoutOfTemplate(branchId: string, template: { layoutCode: string | null; layoutOptions: Prisma.JsonValue }) {
   if (!template.layoutCode) return getBranchReportCardLayout(branchId);
   await ensureDefaultReportCardLayouts();
   const layout = await prisma.reportCardLayout.findUnique({ where: { code: template.layoutCode } });
