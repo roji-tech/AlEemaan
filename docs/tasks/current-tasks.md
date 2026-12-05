@@ -911,3 +911,7 @@
 
 [Task file](0157-catalogue-approval.md). A subject the catalogue does not have waits for the superadmin, who approves it with its code (linked and coded in the branches) or rejects it. It works in its branch meanwhile. No migration.
 
+## TASK-0162: Class categories and easy subject selection (requested 2026-12-05)
+
+[Task file](0162-class-categories.md). A branch's own categories (Science, Art, Commercial, anything) on class arms; class subjects for every arm or for chosen categories; quicker choosing of pupils' optional subjects, in grid and list. Three releases: database (migration 20261207090000), categories, choosing.
+

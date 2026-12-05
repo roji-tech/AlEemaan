@@ -1,4 +1,5 @@
 import { classLabel } from "@/lib/academics/class-label";
+import { enteredByNames } from "@/lib/academics/results";
 import { templateForClass } from "@/lib/results/templates";
 import { snapshotTemplate } from "@/lib/results/template-snapshot";
 import { usesHeadReview } from "@/lib/academics/head-review-setting";
@@ -308,12 +309,20 @@ export async function reviewQueue(branchId: string, periodId: string, scope?: Ap
       classArmId: true,
       subjectId: true,
       status: true,
+      enteredByUserId: true,
+      submittedByUserId: true,
+      submittedAt: true,
+      updatedAt: true,
       // Task 0126: a branch that asks for the head of department's review shows which submitted results still wait for it (approve refuses them).
       ...(reviewing ? { subject: { select: { departmentId: true } }, departmentReview: { select: { id: true } } } : {}),
     },
     orderBy: { id: "asc" },
   });
-  const [arms, subjects] = await Promise.all([
+  const [names, arms, subjects] = await Promise.all([
+    // Task 0161: who entered the drafts, and who submitted the rest.
+    enteredByNames(branchId, [
+      ...new Set(rows.map((g) => (g.status === "DRAFT" ? g.enteredByUserId : (g.submittedByUserId ?? g.enteredByUserId)))),
+    ]),
     prisma.classArm.findMany({
       where: { branchId, id: { in: [...new Set(rows.map((g) => g.classArmId))] } },
       select: { id: true, name: true, classGroup: { select: { name: true } } },
@@ -336,6 +345,9 @@ export async function reviewQueue(branchId: string, periodId: string, scope?: Ap
       ids: Record<string, string[]>;
       /// Submitted results of a department's subject with no review yet (task 0126); 0 where the branch does not ask for reviews.
       awaitingDepartment: number;
+      /// Task 0161: user id -> latest time, for the drafts (last changed) and for the submitted-or-later (submitted).
+      enteredAt: Map<string, Date>;
+      submittedAtBy: Map<string, Date>;
     }
   >();
   for (const g of rows) {
@@ -348,12 +360,58 @@ export async function reviewQueue(branchId: string, periodId: string, scope?: Ap
       counts: {},
       ids: {},
       awaitingDepartment: 0,
+      enteredAt: new Map<string, Date>(),
+      submittedAtBy: new Map<string, Date>(),
     };
+    const draft = g.status === "DRAFT";
+    const who = draft ? g.enteredByUserId : g.submittedByUserId;
+    const when = draft ? g.updatedAt : g.submittedAt;
+    if (who && when) {
+      const seen = draft ? entry.enteredAt : entry.submittedAtBy;
+      if (!seen.has(who) || seen.get(who)! < when) seen.set(who, when);
+    }
     const waiting = g as typeof g & { subject?: { departmentId: string | null }; departmentReview?: { id: string } | null };
     if (reviewing && g.status === "SUBMITTED" && waiting.subject?.departmentId && !waiting.departmentReview) entry.awaitingDepartment += 1;
     entry.counts[g.status] = (entry.counts[g.status] ?? 0) + 1;
     (entry.ids[g.status] ??= []).push(g.id);
     byKey.set(key, entry);
   }
-  return [...byKey.values()].sort((a, b) => a.armName.localeCompare(b.armName) || a.subjectName.localeCompare(b.subjectName));
+  const listed = (by: Map<string, Date>) =>
+    [...by]
+      .sort((a, b) => b[1].getTime() - a[1].getTime())
+      .map(([userId, at]) => ({ name: names.get(userId) ?? "another person", at: at.toISOString() }));
+  return [...byKey.values()]
+    .map(({ enteredAt, submittedAtBy, ...group }) => ({ ...group, entered: listed(enteredAt), submitted: listed(submittedAtBy) }))
+    .sort((a, b) => a.armName.localeCompare(b.armName) || a.subjectName.localeCompare(b.subjectName));
+}
+
+export const scoresQuery = queueQuery.extend({ classArmId: z.string().min(1), subjectId: z.string().min(1) });
+
+/// Task 0161: the saved marks of one sheet, for the reviewer. Read from the results themselves (their stored parts and maxima), never from today's assessment scheme, so a sheet whose scheme has
+/// since changed or been archived can still be read, and what is shown is exactly what would be approved. `null` when the branch has no result under these ids.
+export async function sheetScores(q: z.infer<typeof scoresQuery>) {
+  const rows = await prisma.result.findMany({
+    where: { branchId: q.branchId, periodId: q.periodId, classArmId: q.classArmId, subjectId: q.subjectId },
+    include: { student: { select: { firstName: true, middleName: true, lastName: true, admissionNo: true } } },
+  });
+  if (rows.length === 0) return null;
+  return rows
+    .map((r) => ({
+      resultId: r.id,
+      name: [r.student.firstName, r.student.middleName, r.student.lastName].filter(Boolean).join(" "),
+      admissionNo: r.student.admissionNo,
+      status: r.status,
+      parts: (r.componentScores as { name: string; max: number; score: number }[]).map((p) => ({
+        name: p.name,
+        max: p.max,
+        score: p.score,
+      })),
+      exam: Number(r.examScore),
+      examMax: Number(r.examMax),
+      total: Number(r.total),
+      maxScore: Number(r.maxScore),
+      gradeLetter: r.gradeLetter,
+      gradeRemark: r.gradeRemark,
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name) || a.admissionNo.localeCompare(b.admissionNo));
 }
