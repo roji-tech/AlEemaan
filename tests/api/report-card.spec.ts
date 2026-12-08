@@ -156,7 +156,7 @@ test.describe("remarks", () => {
     expect(
       (await put(a.cookie, { periodId: w.period.id, teacherRemark: "Hard-working.", principalRemark: "Keep it up." })).json.data.remarks,
     ).toEqual({ teacher: "Hard-working.", principal: "Keep it up." });
-    expect((await put(a.cookie, { periodId: w.period.id, teacherRemark: "x".repeat(501) })).status).toBe(400);
+    expect((await put(a.cookie, { periodId: w.period.id, teacherRemark: "x".repeat(201) })).status).toBe(400);
     expect((await put(a.cookie, { periodId: w.period.id, extra: 1 })).status).toBe(400);
     expect((await put(a.cookie, { periodId: w.period.id, principalRemark: "" })).json.data.remarks).toEqual({
       teacher: null,
@@ -171,6 +171,60 @@ test.describe("remarks", () => {
     expect([frozen.status, frozen.json.error.code]).toEqual([409, "CONFLICT"]);
     expect((await db.reportRemark.findFirstOrThrow({})).teacherRemark).toBe("Final words.");
     expect(await db.auditLog.count({ where: { action: "REPORT_REMARKS_SAVED" } })).toBe(3); // set, clear, final: the two refused (400) and the frozen one (409) wrote nothing
+  });
+
+  test("the pupil's class teacher writes and clears the teacher's remark by default without touching the principal's remark, and respects the branch setting", async () => {
+    const w = await resultsWorld(home.id);
+    const otherWorld = await resultsWorld(home.id, "other", true);
+    const a = await asRole(Role.ADMIN);
+    const b = await asRole(Role.ADMIN);
+    const ct = await asRole(Role.TEACHING_STAFF);
+    const otherCt = await asRole(Role.TEACHING_STAFF);
+    await makeClassTeacher(ct.user.id, home.id, w.arm.id);
+    await makeClassTeacher(otherCt.user.id, home.id, otherWorld.arm.id);
+    const put = (cookie: string, body: object, studentId = w.student.id) =>
+      api(`/api/v1/students/${studentId}/report-remarks`, { method: "PUT", cookie, body });
+    const options = async (cookie: string) =>
+      (await api(`${SHEETS}/options?branchId=${home.id}`, { cookie })).json.data as { remarkArmIds: string[] };
+
+    // Admin sets a principal remark first; class teacher saves teacherRemark without clearing principalRemark.
+    await put(a.cookie, { periodId: w.period.id, principalRemark: "Keep shining." });
+    expect((await options(ct.cookie)).remarkArmIds).toEqual([w.arm.id]);
+    const saved = await put(ct.cookie, { periodId: w.period.id, teacherRemark: "Very attentive." });
+    expect(saved.status, saved.text).toBe(200);
+    expect(saved.json.data.remarks).toEqual({ teacher: "Very attentive.", principal: "Keep shining." });
+
+    // Class teacher cannot set or clear principalRemark, and another arm's class teacher is refused.
+    expect((await put(ct.cookie, { periodId: w.period.id, teacherRemark: "x", principalRemark: "No" })).status).toBe(403);
+    expect((await put(otherCt.cookie, { periodId: w.period.id, teacherRemark: "x" })).status).toBe(403);
+
+    // Turning the setting off blocks the class teacher and clears remarkArmIds, while admins still write both.
+    const off = await api("/api/v1/settings/staff-permissions", {
+      method: "PUT",
+      cookie: a.cookie,
+      body: { branchId: home.id, classTeacherWriteRemarks: false },
+    });
+    expect(off.status).toBe(200);
+    expect((await options(ct.cookie)).remarkArmIds).toEqual([]);
+    expect((await put(ct.cookie, { periodId: w.period.id, teacherRemark: "Blocked" })).status).toBe(403);
+    expect(
+      (await put(a.cookie, { periodId: w.period.id, teacherRemark: "Admin still can.", principalRemark: "Keep shining." })).status,
+    ).toBe(200);
+
+    // Turning it back on restores access until results are published.
+    await api("/api/v1/settings/staff-permissions", {
+      method: "PUT",
+      cookie: a.cookie,
+      body: { branchId: home.id, classTeacherWriteRemarks: true },
+    });
+    expect((await options(ct.cookie)).remarkArmIds).toEqual([w.arm.id]);
+    expect((await put(ct.cookie, { periodId: w.period.id, teacherRemark: "" })).json.data.remarks).toEqual({
+      teacher: null,
+      principal: "Keep shining.",
+    });
+
+    await run(w, a, b, [[w.student.id, 40]]);
+    expect((await put(ct.cookie, { periodId: w.period.id, teacherRemark: "Too late" })).status).toBe(409);
   });
 });
 

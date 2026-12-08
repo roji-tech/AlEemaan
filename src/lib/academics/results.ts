@@ -380,6 +380,8 @@ export async function entryOptions(userId: string, role: Role, branchId: string)
   let classTeacherOf: string[] = [];
   let classTeacherEnterMarks = false;
   let chooserArmIds: string[] = [];
+  let remarkArmIds: string[] = [];
+  let broadsheetArmIds: string[] = [];
   if (role === Role.ADMIN) {
     pairs = (await offeringsOf()).flatMap((o) =>
       o.classGroup.arms.map((a) => ({
@@ -399,6 +401,8 @@ export async function entryOptions(userId: string, role: Role, branchId: string)
     const permissions = await staffPermissionsOf(branchId);
     classTeacherEnterMarks = permissions.classTeacherEnterMarks;
     chooserArmIds = permissions.classTeacherChooseSubjects ? own.map((arm) => arm.armId) : [];
+    remarkArmIds = permissions.classTeacherWriteRemarks ? own.map((arm) => arm.armId) : [];
+    broadsheetArmIds = permissions.classTeacherViewBroadsheet ? own.map((arm) => arm.armId) : [];
     if (classTeacherEnterMarks && own.length > 0) {
       const offerings = await offeringsOf(own.map((arm) => arm.classGroupId));
       const known = new Set(pairs.map((p) => `${p.classArmId}|${p.subjectId}`));
@@ -416,6 +420,10 @@ export async function entryOptions(userId: string, role: Role, branchId: string)
     classTeacherEnterMarks,
     /// The arms whose optional subjects a class teacher may choose pupils for (task 0148); an administrator may for any.
     chooserArmIds,
+    /// The arms whose pupils' teacher's remark a class teacher may write; an administrator may write both on any.
+    remarkArmIds,
+    /// The arms whose combined result broadsheet a class teacher may open; an administrator may open any.
+    broadsheetArmIds,
     /// `null`: every arm of the branch.
     viewableArmIds: await viewableArmIds(userId, branchId, role),
   };

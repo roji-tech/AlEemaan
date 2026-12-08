@@ -1,11 +1,21 @@
+import { Role } from "@prisma/client";
 import { classLabel } from "@/lib/academics/class-label";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { getSchoolSettings } from "@/lib/settings/school-settings";
 import { profileFor } from "@/lib/settings/branch-profile";
-import { ConflictError, audit } from "@/lib/academics/structure";
+import { ConflictError, ForbiddenError, audit } from "@/lib/academics/structure";
+import { staffPermissionsOf } from "@/lib/academics/staff-permissions";
+import { isClassTeacherOf } from "@/lib/academics/teaching";
 import { contentHash } from "@/lib/academics/results-workflow";
-import { averageHundredths, orderBySubjectAdded, percentHundredths, publicName, rankAverages } from "@/lib/academics/report-card-rules";
+import {
+  REMARK_MAX_LENGTH,
+  averageHundredths,
+  orderBySubjectAdded,
+  percentHundredths,
+  publicName,
+  rankAverages,
+} from "@/lib/academics/report-card-rules";
 import { getVerificationPageConfig } from "@/lib/settings/approvals";
 import { layoutForClass } from "@/lib/results/templates";
 import { cardExtras, enrolledPlace } from "@/lib/results/report-traits";
@@ -25,10 +35,10 @@ export const cardQuery = z.object({ periodId: z.string().min(1), preview: z.enum
 const remark = z
   .string()
   .trim()
-  .max(500, "Use at most 500 characters.")
+  .max(REMARK_MAX_LENGTH, `Use at most ${REMARK_MAX_LENGTH} characters.`)
   .nullable()
   .optional()
-  .transform((v) => (v ? v : null));
+  .transform((v) => (v === undefined ? undefined : v ? v : null));
 export const remarksInput = z.strictObject({ periodId: z.string().min(1), teacherRemark: remark, principalRemark: remark });
 
 export type ReportCardViewer = { kind: "staff" } | { kind: "portal" } | { kind: "student_or_guardian"; userId?: string };
@@ -288,26 +298,60 @@ export async function getReportCard(branchId: string, studentId: string, periodI
   };
 }
 
-/// Saves the remarks for one student and term. Refused (409) once any of the student's results for that term is published - the card is then a record.
-export async function saveRemarks(actorUserId: string, branchId: string, studentId: string, input: z.infer<typeof remarksInput>) {
+/// Saves the remarks for one student and term. Administrators write both; a class teacher of the pupil's enrolled arm writes only the teacher's remark while the branch
+/// permission is on. Refused (409) once any of the student's results for that term is published - the card is then a record.
+export async function saveRemarks(
+  actor: { userId: string; role: Role },
+  branchId: string,
+  studentId: string,
+  input: z.infer<typeof remarksInput>,
+) {
   const [student, period] = await Promise.all([
     prisma.studentRecord.findFirst({ where: { id: studentId, branchId }, select: { id: true } }),
-    prisma.academicPeriod.findFirst({ where: { id: input.periodId, branchId }, select: { id: true } }),
+    prisma.academicPeriod.findFirst({ where: { id: input.periodId, branchId }, select: { id: true, sessionId: true } }),
   ]);
   if (!student || !period) throw new ConflictError("That student or term does not exist in this branch.");
+  if (actor.role !== Role.ADMIN) {
+    if (actor.role !== Role.TEACHING_STAFF)
+      throw new ForbiddenError("Only an administrator or this pupil's class teacher can write remarks.");
+    if (input.principalRemark !== undefined) throw new ForbiddenError("Only an administrator can write the principal's remark.");
+    if (!(await staffPermissionsOf(branchId)).classTeacherWriteRemarks)
+      throw new ForbiddenError("Class teachers are not allowed to write remarks in this branch.");
+    const arm = await enrolledPlace(branchId, studentId, period.sessionId);
+    if (!arm || !(await isClassTeacherOf(actor.userId, branchId, arm.id)))
+      throw new ForbiddenError("Only an administrator or this pupil's class teacher can write the teacher's remark.");
+  }
   const published = await prisma.result.count({ where: { branchId, studentId, periodId: input.periodId, status: { in: [...PUBLISHED] } } });
   if (published > 0) throw new ConflictError("This student's results for the term are already published, so the remarks can't change.");
-  const data = { teacherRemark: input.teacherRemark ?? null, principalRemark: input.principalRemark ?? null, updatedByUserId: actorUserId };
-  const saved = await prisma.reportRemark.upsert({
-    where: { studentId_periodId: { studentId, periodId: input.periodId } },
-    create: { branchId, studentId, periodId: input.periodId, ...data },
-    update: data,
-  });
-  await audit(actorUserId, "REPORT_REMARKS_SAVED", "ReportRemark", saved.id, {
+  const teacherRemark = input.teacherRemark ?? null;
+  const saved =
+    actor.role === Role.ADMIN
+      ? await prisma.reportRemark.upsert({
+          where: { studentId_periodId: { studentId, periodId: input.periodId } },
+          create: {
+            branchId,
+            studentId,
+            periodId: input.periodId,
+            teacherRemark,
+            principalRemark: input.principalRemark ?? null,
+            updatedByUserId: actor.userId,
+          },
+          update: {
+            teacherRemark,
+            principalRemark: input.principalRemark ?? null,
+            updatedByUserId: actor.userId,
+          },
+        })
+      : await prisma.reportRemark.upsert({
+          where: { studentId_periodId: { studentId, periodId: input.periodId } },
+          create: { branchId, studentId, periodId: input.periodId, teacherRemark, principalRemark: null, updatedByUserId: actor.userId },
+          update: { teacherRemark, updatedByUserId: actor.userId },
+        });
+  await audit(actor.userId, "REPORT_REMARKS_SAVED", "ReportRemark", saved.id, {
     studentId,
     periodId: input.periodId,
-    teacher: data.teacherRemark !== null,
-    principal: data.principalRemark !== null,
+    teacher: saved.teacherRemark !== null,
+    principal: saved.principalRemark !== null,
   });
   return { teacher: saved.teacherRemark, principal: saved.principalRemark };
 }

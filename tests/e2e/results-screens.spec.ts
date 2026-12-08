@@ -4,7 +4,7 @@ import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { test, expect } from "../support/fixtures";
 import { Role, createUser, db, resetDatabase, seedInstance } from "../support/db";
-import { resultsWorld } from "../support/results-world";
+import { makeClassTeacher, resultsWorld } from "../support/results-world";
 import { signInThroughUi } from "./helpers";
 
 // The Results screens in a real browser (Slice P2d): a teacher enters marks (live total and grade, the server's sentences, save, submit), an administrator who did
@@ -194,6 +194,12 @@ for (const theme of ["dark", "light"] as const) {
     await expect(page.getByLabel("Teacher's remark")).toBeDisabled();
     await expectAccessible(page, `results, report card (${theme})`);
     await page.screenshot({ path: `${SHOTS}/aleemaan-results-card-${theme}.png`, fullPage: true });
+    const cardPdfDownload = page.waitForEvent("download");
+    await page.getByRole("button", { name: "Download report card" }).click();
+    const cardPdf = await cardPdfDownload;
+    expect(cardPdf.suggestedFilename()).toMatch(/^ReportCard_.+\.pdf$/);
+    const cardPdfBytes = fs.readFileSync(await cardPdf.path());
+    expect(cardPdfBytes.subarray(0, 4).toString("ascii")).toBe("%PDF");
 
     // print: only the card remains
     await page.emulateMedia({ media: "print" });
@@ -246,4 +252,114 @@ test("a student or parent has no branch with staff access here, and the tabs wor
   await expect(page.getByRole("tab", { name: "Report cards" })).toHaveAttribute("aria-selected", "true");
   await page.keyboard.press("Home");
   await expect(page.getByRole("tab", { name: "Enter marks" })).toHaveAttribute("aria-selected", "true");
+});
+
+test("a class teacher sees and saves only Teacher's remark by default, and loses it when an admin turns the setting off", async ({
+  page,
+}) => {
+  const branch = await seedInstance();
+  const w = await resultsWorld(branch.id, "CTREM");
+  const armLabel = `${w.group.name} A`;
+  const ct = await createUser({ role: Role.TEACHING_STAFF, name: "Class Teacher" });
+  await makeClassTeacher(ct.id, branch.id, w.arm.id);
+
+  await signInThroughUi(page, ct);
+  await page.goto("/results?tab=cards");
+  await page.getByLabel("Class", { exact: true }).selectOption({ label: armLabel });
+  await page.getByLabel("Student").selectOption({ label: `Amina ${w.student.lastName}` });
+  await expect(page.getByLabel("Teacher's remark")).toBeVisible();
+  await expect(page.getByLabel("Principal's remark")).toHaveCount(0);
+  await page.getByLabel("Teacher's remark").fill("Respectful and diligent.");
+  await page.getByRole("button", { name: "Save remarks" }).click();
+  await expect(page.getByText("Remarks saved.")).toBeVisible();
+  await expect(page.getByRole("article")).toContainText("Respectful and diligent.");
+
+  const admin = await createUser({ role: Role.ADMIN, superAdmin: false, name: "Ada Admin" });
+  await page.context().clearCookies();
+  await signInThroughUi(page, admin);
+  await page.goto("/branch-settings?tab=staff");
+  const remarksSwitch = page.getByRole("switch", { name: /Class teachers write their remark on report cards/ });
+  await expect(remarksSwitch).toBeChecked();
+  await remarksSwitch.click();
+  await expect(remarksSwitch).not.toBeChecked();
+
+  await page.context().clearCookies();
+  await signInThroughUi(page, ct);
+  await page.goto("/results?tab=cards");
+  await page.getByLabel("Class", { exact: true }).selectOption({ label: armLabel });
+  await page.getByLabel("Student").selectOption({ label: `Amina ${w.student.lastName}` });
+  await expect(page.getByRole("article")).toContainText("Respectful and diligent.");
+  await expect(page.getByLabel("Teacher's remark")).toHaveCount(0);
+});
+
+test("combined broadsheet page renders scores and downloads PDF for admins and class teachers, controlled by settings", async ({
+  page,
+}) => {
+  const branch = await seedInstance();
+  const w = await resultsWorld(branch.id, "BROAD");
+  const armLabel = `${w.group.name} A`;
+  const a = await createUser({ role: Role.ADMIN, superAdmin: false, name: "Admin One" });
+  const b = await createUser({ role: Role.ADMIN, superAdmin: false, name: "Admin Two" });
+  const ct = await createUser({ role: Role.TEACHING_STAFF, name: "Class Teacher" });
+  await makeClassTeacher(ct.id, branch.id, w.arm.id);
+
+  await db.result.create({
+    data: {
+      branchId: branch.id,
+      studentId: w.student.id,
+      subjectId: w.subject.id,
+      periodId: w.period.id,
+      classArmId: w.arm.id,
+      schemeId: w.scheme.id,
+      scaleId: w.scale.id,
+      componentScores: [
+        { name: "Test 1", max: 20, score: 15 },
+        { name: "Test 2", max: 20, score: 10 },
+      ],
+      caTotal: 25,
+      examScore: 50,
+      examMax: 60,
+      total: 75,
+      maxScore: 100,
+      gradeLetter: "A",
+      gradeRemark: "Excellent",
+      enteredByUserId: a.id,
+      status: "PUBLISHED",
+      submittedAt: new Date(),
+      submittedByUserId: a.id,
+      approvedAt: new Date(),
+      approvedByUserId: b.id,
+      publishedAt: new Date(),
+      verificationToken: "t".repeat(43),
+      verificationHash: "h".repeat(64),
+    },
+  });
+
+  await signInThroughUi(page, ct);
+  await page.goto(`/results/broadsheet?branch=${branch.id}&arm=${w.arm.id}`);
+  const sheet = page.getByRole("article", { name: `Broadsheet for ${armLabel}` });
+  await expect(sheet).toBeVisible();
+  await expect(sheet).toContainText(`Amina ${w.student.lastName}`);
+  await expect(sheet).toContainText("75%");
+  await expectAccessible(page, "broadsheet page");
+
+  const pdfDownload = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Download PDF" }).click();
+  const pdf = await pdfDownload;
+  expect(pdf.suggestedFilename()).toMatch(/^Broadsheet_.+\.pdf$/);
+  const pdfBytes = fs.readFileSync(await pdf.path());
+  expect(pdfBytes.subarray(0, 4).toString("ascii")).toBe("%PDF");
+
+  await page.context().clearCookies();
+  await signInThroughUi(page, a);
+  await page.goto("/branch-settings?tab=staff");
+  const broadsheetSwitch = page.getByRole("switch", { name: /Class teachers view and download their class broadsheet/ });
+  await expect(broadsheetSwitch).toBeChecked();
+  await broadsheetSwitch.click();
+  await expect(broadsheetSwitch).not.toBeChecked();
+
+  await page.context().clearCookies();
+  await signInThroughUi(page, ct);
+  await page.goto(`/results/broadsheet?branch=${branch.id}`);
+  await expect(page.getByText("Your administrator has turned off class broadsheets for class teachers in this branch.")).toBeVisible();
 });

@@ -4,6 +4,8 @@ import { requirePageSession } from "@/lib/auth/page-session";
 import { adminScope, branchIdsFor, mayAdminister } from "@/lib/auth/branch-access";
 import { approverBranchIds } from "@/lib/academics/approver-scope";
 import { reviewBranchIds } from "@/lib/academics/department-review";
+import { staffPermissionsIn } from "@/lib/academics/staff-permissions";
+import { teachingArms } from "@/lib/academics/teaching";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { ResultsSections } from "@/components/results/ResultsSections";
 
@@ -33,6 +35,13 @@ export default async function ResultsPage({ searchParams }: { searchParams: Prom
       (id) => mayAdminister(scope, id),
     ),
   );
+  const nonAdminBranchIds = branches.filter((b) => !mayAdminister(scope, b.id)).map((b) => b.id);
+  let hasTeacherBroadsheet = false;
+  if (nonAdminBranchIds.length > 0) {
+    const [perms, arms] = await Promise.all([staffPermissionsIn(nonAdminBranchIds), teachingArms(session.userId, nonAdminBranchIds)]);
+    hasTeacherBroadsheet = arms.some((a) => a.isClassTeacher && perms.get(a.branchId)?.classTeacherViewBroadsheet);
+  }
+  const canViewBroadsheet = branches.some((b) => mayAdminister(scope, b.id)) || hasTeacherBroadsheet;
 
   return (
     <div>
@@ -61,6 +70,7 @@ export default async function ResultsPage({ searchParams }: { searchParams: Prom
           }))}
           isAdmin={isAdmin}
           isSuperAdmin={isSuperAdmin}
+          canViewBroadsheet={canViewBroadsheet}
           initialTab={one(query.tab)}
           initialArmId={one(query.arm)}
           initialSubjectId={one(query.subject)}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { useNotice } from "@/components/ui/Toaster";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
@@ -10,7 +10,8 @@ import { getJson, sendJson } from "@/components/auth/postJson";
 import { say, type BranchChoice } from "@/components/academics/common";
 import { ReportCard, type Card } from "@/components/results/ReportCard";
 import { TraitsDialog } from "@/components/results/TraitsDialog";
-import { downloadReportCardHtml } from "@/lib/academics/report-card-export";
+import { downloadReportCardPdf } from "@/lib/academics/pdf-export";
+import { REMARK_MAX_LENGTH } from "@/lib/academics/report-card-rules";
 import { classLabel } from "@/lib/academics/class-label";
 
 // Report cards (Slice P2d, over P2c): pick a term, a class arm and a student, read the card, print it. Administrators may preview with unpublished results and write
@@ -47,12 +48,16 @@ export function CardsPanel({
   const [armId, setArmId] = useState("");
   // The arms whose pupils this person may read (task 0139); null = every arm.
   const [viewable, setViewable] = useState<string[] | null>(null);
+  // The arms whose pupils' teacher's remark this person may write as class teacher.
+  const [remarkArms, setRemarkArms] = useState<string[]>([]);
   const [students, setStudents] = useState<Student[] | null>(null);
   const [studentId, setStudentId] = useState("");
   const [preview, setPreview] = useState(false);
   const [card, setCard] = useState<Card | null>(null);
   // Trait ratings and attendance of the pupil on screen (task 0116).
   const [traitsOpen, setTraitsOpen] = useState(false);
+  const [downloading, setDownloading] = useState(false);
+  const pdfRef = useRef<HTMLDivElement | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useNotice();
 
@@ -63,6 +68,7 @@ export function CardsPanel({
     setStudents(null);
     setArmId("");
     setStudentId("");
+    setRemarkArms([]);
     const q = encodeURIComponent(branchId);
     void Promise.all([
       getJson(`/api/v1/academics/result-sheets/options?branchId=${q}`),
@@ -75,12 +81,17 @@ export function CardsPanel({
           bad.status === 403 ? "You don't have access to report cards in this branch." : say(bad, "Couldn't load this branch."),
         );
       setError(null);
-      const { periods, viewableArmIds } = o.data as unknown as { periods: Term[]; viewableArmIds?: string[] | null };
+      const { periods, viewableArmIds, remarkArmIds } = o.data as unknown as {
+        periods: Term[];
+        viewableArmIds?: string[] | null;
+        remarkArmIds?: string[];
+      };
       setTerms(periods);
       setPeriodId((periods.find((p) => p.isCurrent) ?? periods[0])?.id ?? "");
       const classGroups = (g.data as unknown as { classGroups: Group[] }).classGroups;
       setGroups(classGroups);
       setViewable(viewableArmIds ?? null);
+      setRemarkArms(remarkArmIds ?? []);
       // The class a link asked for, when it is one this person may read here.
       if (
         initialArmId &&
@@ -133,6 +144,31 @@ export function CardsPanel({
     g.arms.filter((a) => !viewable || viewable.includes(a.id)).map((a) => ({ value: a.id, label: classLabel(g.name, a) })),
   );
   const published = card?.subjects.some((s) => s.status === "PUBLISHED" || s.status === "LOCKED") ?? false;
+  const origin = typeof window === "undefined" ? "" : window.location.origin;
+
+  useEffect(() => {
+    if (!downloading || !card) return;
+    let cancelled = false;
+    const frame = requestAnimationFrame(() => {
+      const target = pdfRef.current;
+      if (!target) {
+        if (!cancelled) setDownloading(false);
+        return;
+      }
+      const filename = `ReportCard_${card.student.name}_${card.period.label}.pdf`;
+      void downloadReportCardPdf(target, filename)
+        .catch(() => {
+          if (!cancelled) setNotice({ variant: "error", text: "Couldn't generate the PDF." });
+        })
+        .finally(() => {
+          if (!cancelled) setDownloading(false);
+        });
+    });
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(frame);
+    };
+  }, [downloading, card, setNotice]);
 
   return (
     <div className="space-y-6">
@@ -199,14 +235,18 @@ export function CardsPanel({
             <Button variant="secondary" onClick={() => window.print()}>
               Print this report card
             </Button>
-            <Button
-              variant="secondary"
-              onClick={() => downloadReportCardHtml(card, typeof window === "undefined" ? "" : window.location.origin)}
-            >
+            <Button variant="secondary" loading={downloading} onClick={() => setDownloading(true)}>
               Download report card
             </Button>
           </div>
-          <ReportCard card={card} origin={typeof window === "undefined" ? "" : window.location.origin} />
+          <ReportCard card={card} origin={origin} />
+          {downloading && (
+            <div data-theme="light" aria-hidden="true" className="pointer-events-none fixed top-0 -left-[99999px] z-[-1]">
+              <div ref={pdfRef} className="w-[794px] bg-white p-6 text-[#0f172a]">
+                <ReportCard card={card} origin={origin} />
+              </div>
+            </div>
+          )}
           {traitsOpen && (
             <TraitsDialog
               studentId={card.student.id}
@@ -219,13 +259,14 @@ export function CardsPanel({
               }}
             />
           )}
-          {branch.canEdit && (
+          {(branch.canEdit || remarkArms.includes(armId)) && (
             <RemarksForm
               key={`${card.student.id}|${card.period.id}`}
               studentId={card.student.id}
               periodId={card.period.id}
               initial={card.remarks}
               frozen={published}
+              canWritePrincipal={branch.canEdit}
               onSaved={async (text) => {
                 setNotice({ variant: "success", text });
                 await loadCard();
@@ -243,12 +284,14 @@ function RemarksForm({
   periodId,
   initial,
   frozen,
+  canWritePrincipal,
   onSaved,
 }: {
   studentId: string;
   periodId: string;
   initial: { teacher: string | null; principal: string | null };
   frozen: boolean;
+  canWritePrincipal: boolean;
   onSaved: (text: string) => Promise<void>;
 }) {
   const [teacher, setTeacher] = useState(initial.teacher ?? "");
@@ -263,7 +306,7 @@ function RemarksForm({
     const reply = await sendJson(`/api/v1/students/${studentId}/report-remarks`, "PUT", {
       periodId,
       teacherRemark: teacher.trim() || null,
-      principalRemark: principal.trim() || null,
+      ...(canWritePrincipal ? { principalRemark: principal.trim() || null } : {}),
     });
     setPending(false);
     if (reply.ok) await onSaved("Remarks saved.");
@@ -281,31 +324,43 @@ function RemarksForm({
       <h3 className="text-sm font-semibold text-fg">Remarks</h3>
       {frozen && <p className="text-sm text-fg-muted">This student&apos;s results are published, so the remarks can no longer change.</p>}
       <div>
-        <label htmlFor="teacher-remark" className="mb-1.5 block text-xs font-semibold tracking-wide text-fg-2 uppercase">
-          Teacher&apos;s remark
-        </label>
+        <div className="mb-1.5 flex items-center justify-between gap-2">
+          <label htmlFor="teacher-remark" className="block text-xs font-semibold tracking-wide text-fg-2 uppercase">
+            Teacher&apos;s remark
+          </label>
+          <span className="text-xs text-fg-muted tabular-nums">
+            {teacher.length}/{REMARK_MAX_LENGTH}
+          </span>
+        </div>
         <textarea
           id="teacher-remark"
           className={area}
           value={teacher}
-          maxLength={500}
+          maxLength={REMARK_MAX_LENGTH}
           disabled={frozen || pending}
           onChange={(e) => setTeacher(e.target.value)}
         />
       </div>
-      <div>
-        <label htmlFor="principal-remark" className="mb-1.5 block text-xs font-semibold tracking-wide text-fg-2 uppercase">
-          Principal&apos;s remark
-        </label>
-        <textarea
-          id="principal-remark"
-          className={area}
-          value={principal}
-          maxLength={500}
-          disabled={frozen || pending}
-          onChange={(e) => setPrincipal(e.target.value)}
-        />
-      </div>
+      {canWritePrincipal && (
+        <div>
+          <div className="mb-1.5 flex items-center justify-between gap-2">
+            <label htmlFor="principal-remark" className="block text-xs font-semibold tracking-wide text-fg-2 uppercase">
+              Principal&apos;s remark
+            </label>
+            <span className="text-xs text-fg-muted tabular-nums">
+              {principal.length}/{REMARK_MAX_LENGTH}
+            </span>
+          </div>
+          <textarea
+            id="principal-remark"
+            className={area}
+            value={principal}
+            maxLength={REMARK_MAX_LENGTH}
+            disabled={frozen || pending}
+            onChange={(e) => setPrincipal(e.target.value)}
+          />
+        </div>
+      )}
       {problem && <Alert variant="error">{problem}</Alert>}
       <div className="flex justify-end">
         <Button type="submit" disabled={frozen} loading={pending}>

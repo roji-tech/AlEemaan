@@ -1,0 +1,128 @@
+"use client";
+
+import { domToPng } from "modern-screenshot";
+import { jsPDF } from "jspdf";
+
+const A4_PORTRAIT = { width: 210, height: 297, margin: 8 } as const;
+const A4_LANDSCAPE = { width: 297, height: 210, margin: 8 } as const;
+
+const shouldIncludeNode = (node: Node) => !(node instanceof Element && node.classList.contains("print:hidden"));
+
+export function safePdfFilename(name: string): string {
+  const clean = name.replace(/[^a-zA-Z0-9._-]+/g, "_").replace(/^_+|_+$/g, "");
+  const base = clean || "document";
+  return base.toLowerCase().endsWith(".pdf") ? base : `${base}.pdf`;
+}
+
+async function waitForAssets(elements: readonly HTMLElement[]) {
+  if (typeof document !== "undefined" && "fonts" in document) {
+    try {
+      await document.fonts.ready;
+    } catch {
+      // Proceed even if font readiness rejects.
+    }
+  }
+  const images = elements.flatMap((el) => Array.from(el.querySelectorAll("img")));
+  await Promise.all(
+    images.map(async (img) => {
+      if (!img.complete) {
+        await new Promise<void>((resolve) => {
+          const done = () => resolve();
+          img.addEventListener("load", done, { once: true });
+          img.addEventListener("error", done, { once: true });
+        });
+      }
+      if (typeof img.decode === "function") {
+        await img.decode().catch(() => {});
+      }
+    }),
+  );
+}
+
+function loadImage(src: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = (err) => reject(err);
+    img.src = src;
+  });
+}
+
+async function capturePng(element: HTMLElement): Promise<{ dataUrl: string; width: number; height: number }> {
+  const dataUrl = await domToPng(element, {
+    scale: 2,
+    backgroundColor: "#ffffff",
+    style: { position: "static", left: "0", top: "0", margin: "0" },
+    filter: shouldIncludeNode,
+  });
+  const img = await loadImage(dataUrl);
+  return { dataUrl, width: img.naturalWidth || element.scrollWidth * 2, height: img.naturalHeight || element.scrollHeight * 2 };
+}
+
+/**
+ * Exports a rendered report card element to a portrait A4 PDF file.
+ * Single-page cards fit onto one A4 page; unusually tall cards slice cleanly across A4 pages.
+ */
+export async function downloadReportCardPdf(element: HTMLElement, filename: string): Promise<void> {
+  await waitForAssets([element]);
+  const { dataUrl, width, height } = await capturePng(element);
+  const contentW = A4_PORTRAIT.width - A4_PORTRAIT.margin * 2;
+  const contentH = A4_PORTRAIT.height - A4_PORTRAIT.margin * 2;
+  const naturalPdfH = (height * contentW) / width;
+
+  const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4", compress: true });
+
+  if (naturalPdfH <= contentH * 1.15) {
+    const scale = Math.min(contentW / width, contentH / height);
+    const drawW = width * scale;
+    const drawH = height * scale;
+    const x = (A4_PORTRAIT.width - drawW) / 2;
+    pdf.addImage(dataUrl, "PNG", x, A4_PORTRAIT.margin, drawW, drawH, undefined, "FAST");
+  } else {
+    const sourceImg = await loadImage(dataUrl);
+    const slicePxH = Math.floor((contentH * width) / contentW);
+    let offsetY = 0;
+    let page = 0;
+    while (offsetY < height) {
+      const partH = Math.min(slicePxH, height - offsetY);
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = partH;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) break;
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, width, partH);
+      ctx.drawImage(sourceImg, 0, offsetY, width, partH, 0, 0, width, partH);
+      if (page > 0) pdf.addPage("a4", "portrait");
+      const drawH = (partH * contentW) / width;
+      pdf.addImage(canvas.toDataURL("image/png"), "PNG", A4_PORTRAIT.margin, A4_PORTRAIT.margin, contentW, drawH, undefined, "FAST");
+      offsetY += partH;
+      page += 1;
+    }
+  }
+
+  pdf.save(safePdfFilename(filename));
+}
+
+/**
+ * Exports pre-paginated broadsheet page elements to a landscape A4 PDF file.
+ */
+export async function downloadBroadsheetPdf(pageElements: readonly HTMLElement[], filename: string): Promise<void> {
+  if (pageElements.length === 0) return;
+  await waitForAssets(pageElements);
+  const contentW = A4_LANDSCAPE.width - A4_LANDSCAPE.margin * 2;
+  const contentH = A4_LANDSCAPE.height - A4_LANDSCAPE.margin * 2;
+  const pdf = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4", compress: true });
+
+  for (let i = 0; i < pageElements.length; i++) {
+    if (i > 0) pdf.addPage("a4", "landscape");
+    const { dataUrl, width, height } = await capturePng(pageElements[i]);
+    const scale = Math.min(contentW / width, contentH / height);
+    const drawW = width * scale;
+    const drawH = height * scale;
+    const x = (A4_LANDSCAPE.width - drawW) / 2;
+    pdf.addImage(dataUrl, "PNG", x, A4_LANDSCAPE.margin, drawW, drawH, undefined, "FAST");
+  }
+
+  pdf.save(safePdfFilename(filename));
+}
