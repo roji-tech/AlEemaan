@@ -20,6 +20,8 @@ export const STAFF_PERMISSIONS = {
   classTeacherWriteRemarks: { key: "classTeacher.writeRemarks", fallback: true },
   /// A class teacher views and downloads the combined result broadsheet for their own class.
   classTeacherViewBroadsheet: { key: "classTeacher.viewBroadsheet", fallback: true },
+  /// A class teacher downloads report cards for their entire class (or a filtered selection) in one PDF.
+  classTeacherBulkDownloadCards: { key: "classTeacher.bulkDownloadCards", fallback: true },
   /// A class teacher adds the branch's subjects to their class.
   classTeacherAddSubjects: { key: "classTeacher.addSubjects", fallback: true },
   /// ... and may also take one from the school's subject catalogue, which gives the branch the subject. Only while the one above is on.

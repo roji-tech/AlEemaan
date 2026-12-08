@@ -17,6 +17,7 @@ type Permissions = {
   classTeacherEnterMarks: boolean;
   classTeacherWriteRemarks: boolean;
   classTeacherViewBroadsheet: boolean;
+  classTeacherBulkDownloadCards: boolean;
   classTeacherAddSubjects: boolean;
   classTeacherAddFromCatalogue: boolean;
   emailAdminsOfPupilChanges: boolean;
@@ -57,6 +58,11 @@ const SWITCHES: { name: keyof Permissions; label: string; hint: string; under?: 
     name: "classTeacherViewBroadsheet",
     label: "Class teachers view and download their class broadsheet",
     hint: "Combined results table for their own class's pupils across subjects. Administrators can always view any class.",
+  },
+  {
+    name: "classTeacherBulkDownloadCards",
+    label: "Class teachers download report cards for their whole class in one PDF",
+    hint: "All pupils of their own class or a filtered selection. Administrators can always download any class.",
   },
   {
     name: "classTeacherAddSubjects",

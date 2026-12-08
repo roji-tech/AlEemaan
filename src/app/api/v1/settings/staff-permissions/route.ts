@@ -23,6 +23,7 @@ const body = z
     classTeacherEnterMarks: z.boolean().optional(),
     classTeacherWriteRemarks: z.boolean().optional(),
     classTeacherViewBroadsheet: z.boolean().optional(),
+    classTeacherBulkDownloadCards: z.boolean().optional(),
     classTeacherAddSubjects: z.boolean().optional(),
     classTeacherAddFromCatalogue: z.boolean().optional(),
     emailAdminsOfPupilChanges: z.boolean().optional(),
