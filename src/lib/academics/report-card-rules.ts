@@ -3,7 +3,7 @@
 
 import { classLabel } from "@/lib/academics/class-label";
 
-export const REMARK_MAX_LENGTH = 200;
+export const REMARK_MAX_LENGTH = 120;
 
 export type Scored = { total: number; max: number };
 
