@@ -287,12 +287,19 @@ body {
   }
   /* A page that shows a report card prints the card alone, on white (task 0116, found in the preview of 2026-11-20): nothing floating (the quick-tools button, toasts) is drawn over it, and
      the page's own padding does not push it onto a second sheet. */
-  /* The same for a pupil's profile sheet (task 0145). */
-  body:has([data-report-template], [data-a4-sheet]) .fixed,
-  body:has([data-report-template], [data-a4-sheet]) [data-print-hide] {
+  /* The same for a pupil's profile sheet (task 0145) and class broadsheets. */
+  @page broadsheet {
+    size: A4 landscape;
+    margin: 10mm;
+  }
+  [data-broadsheet-sheet] {
+    page: broadsheet;
+  }
+  body:has([data-report-template], [data-a4-sheet], [data-broadsheet-sheet]) .fixed,
+  body:has([data-report-template], [data-a4-sheet], [data-broadsheet-sheet]) [data-print-hide] {
     display: none !important;
   }
-  body:has([data-report-template], [data-a4-sheet]) main {
+  body:has([data-report-template], [data-a4-sheet], [data-broadsheet-sheet]) main {
     max-width: none !important;
     padding: 0 !important;
   }

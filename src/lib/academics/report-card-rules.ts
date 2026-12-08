@@ -3,6 +3,8 @@
 
 import { classLabel } from "@/lib/academics/class-label";
 
+export const REMARK_MAX_LENGTH = 200;
+
 export type Scored = { total: number; max: number };
 
 /// A subject's percentage in hundredths of a percent: 65 out of 100 -> 6500; 7 out of 8 -> 8750. Rounds half up. `null` when the maximum is not positive.

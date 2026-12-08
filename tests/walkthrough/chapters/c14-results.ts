@@ -262,7 +262,7 @@ export async function c14Results(walk: Walk, page: Page): Promise<void> {
       const downloading = page.waitForEvent("download");
       await walk.click(page.getByRole("button", { name: "Download report card" }));
       const download = await downloading;
-      expect(download.suggestedFilename()).toMatch(/^ReportCard_.+\.html$/);
+      expect(download.suggestedFilename()).toMatch(/^ReportCard_.+\.pdf$/);
       await walk.click(page.getByRole("button", { name: "Print this report card" }));
       await expect(card).toBeVisible();
     },

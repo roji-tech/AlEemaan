@@ -172,6 +172,7 @@ export const PAGE_LABELS: Record<string, string> = {
   "/lms": "Coursework",
   "/attendance": "Attendance",
   "/results": "Results",
+  "/results/broadsheet": "Broadsheet",
   "/timetable": "Timetable",
   "/announcements": "Announcements",
   "/communication": "Communication",

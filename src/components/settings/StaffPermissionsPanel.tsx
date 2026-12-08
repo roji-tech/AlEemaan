@@ -15,6 +15,8 @@ type Permissions = {
   classTeacherAddPupils: boolean;
   classTeacherChooseSubjects: boolean;
   classTeacherEnterMarks: boolean;
+  classTeacherWriteRemarks: boolean;
+  classTeacherViewBroadsheet: boolean;
   classTeacherAddSubjects: boolean;
   classTeacherAddFromCatalogue: boolean;
   emailAdminsOfPupilChanges: boolean;
@@ -45,6 +47,16 @@ const SWITCHES: { name: keyof Permissions; label: string; hint: string; under?: 
     name: "classTeacherEnterMarks",
     label: "Class teachers enter marks for all their class's subjects",
     hint: "Off: marks are entered by the teacher assigned to each subject (and by administrators).",
+  },
+  {
+    name: "classTeacherWriteRemarks",
+    label: "Class teachers write their remark on report cards",
+    hint: "For the pupils of their own class, before results are published. Principal's remark stays with administrators.",
+  },
+  {
+    name: "classTeacherViewBroadsheet",
+    label: "Class teachers view and download their class broadsheet",
+    hint: "Combined results table for their own class's pupils across subjects. Administrators can always view any class.",
   },
   {
     name: "classTeacherAddSubjects",

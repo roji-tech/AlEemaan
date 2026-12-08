@@ -5,6 +5,7 @@ import { EntryPanel } from "@/components/results/EntryPanel";
 import { DepartmentReviewPanel } from "@/components/results/DepartmentReviewPanel";
 import { ReviewPanel } from "@/components/results/ReviewPanel";
 import { CardsPanel } from "@/components/results/CardsPanel";
+import { BroadsheetPanel } from "@/components/results/BroadsheetPanel";
 import { TemplatesPanel } from "@/components/results/TemplatesPanel";
 import { SchoolTemplatesPanel } from "@/components/results/SchoolTemplatesPanel";
 import { ReportSignaturesPanel } from "@/components/signatures/ReportSignaturesPanel";
@@ -20,6 +21,7 @@ export function ResultsSections({
   branches,
   isAdmin,
   isSuperAdmin = false,
+  canViewBroadsheet = false,
   initialTab,
   initialArmId,
   initialSubjectId,
@@ -28,6 +30,7 @@ export function ResultsSections({
   branches: BranchChoice[];
   isAdmin: boolean;
   isSuperAdmin?: boolean;
+  canViewBroadsheet?: boolean;
   /// From a class page's link (task 0139).
   initialTab?: string;
   initialArmId?: string;
@@ -40,6 +43,7 @@ export function ResultsSections({
     ...(isAdmin || branches.some((b) => b.canApprove) ? [{ id: "review", label: "Review" }] : []),
     ...(branches.some((b) => b.headReview) ? [{ id: "department", label: "Department review" }] : []),
     { id: "cards", label: "Report cards" },
+    ...(canViewBroadsheet ? [{ id: "broadsheet", label: "Broadsheet" }] : []),
     // Which result template each class uses (task 0116): administrators of at least one branch.
     ...(adminBranches.length > 0 ? [{ id: "templates", label: "Templates" }] : []),
     // The report cards the whole school shares (task 0120): a superadmin only.
@@ -134,6 +138,15 @@ export function ResultsSections({
             onSelectBranch={setSelectedBranchId}
             initialArmId={initialArmId}
             initialStudentId={initialStudentId}
+          />
+        )}
+        {active === "broadsheet" && canViewBroadsheet && (
+          <BroadsheetPanel
+            branches={branches}
+            selectedBranchId={selectedBranchId}
+            onSelectBranch={setSelectedBranchId}
+            initialArmId={initialArmId}
+            showOpenPageLink
           />
         )}
         {active === "templates" && (
