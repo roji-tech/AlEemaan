@@ -1,12 +1,10 @@
 "use client";
 
-import { domToPng } from "modern-screenshot";
+import html2canvas from "html2canvas-pro";
 import { jsPDF } from "jspdf";
 
 const A4_PORTRAIT = { width: 210, height: 297, margin: 8 } as const;
 const A4_LANDSCAPE = { width: 297, height: 210, margin: 8 } as const;
-
-const shouldIncludeNode = (node: Node) => !(node instanceof Element && node.classList.contains("print:hidden"));
 
 export function safePdfFilename(name: string): string {
   const clean = name.replace(/[^a-zA-Z0-9._-]+/g, "_").replace(/^_+|_+$/g, "");
@@ -49,14 +47,18 @@ function loadImage(src: string): Promise<HTMLImageElement> {
 }
 
 async function capturePng(element: HTMLElement): Promise<{ dataUrl: string; width: number; height: number }> {
-  const dataUrl = await domToPng(element, {
+  const canvas = await html2canvas(element, {
     scale: 2,
     backgroundColor: "#ffffff",
-    style: { position: "static", left: "0", top: "0", margin: "0" },
-    filter: shouldIncludeNode,
+    useCORS: true,
+    logging: false,
+    ignoreElements: (el) => el.classList.contains("print:hidden"),
   });
-  const img = await loadImage(dataUrl);
-  return { dataUrl, width: img.naturalWidth || element.scrollWidth * 2, height: img.naturalHeight || element.scrollHeight * 2 };
+  return {
+    dataUrl: canvas.toDataURL("image/png"),
+    width: canvas.width,
+    height: canvas.height,
+  };
 }
 
 async function appendReportCardToPdf(pdf: jsPDF, element: HTMLElement, isFirstPage: boolean): Promise<void> {
