@@ -209,6 +209,11 @@ export default async function MyClassPage({ params }: { params: Promise<{ armId:
           <Link href={`/results?${query({ tab: "cards", ...where })}`} prefetch={false} className={SECONDARY}>
             Report cards
           </Link>
+          {(isAdmin || (isClassTeacher && permissions.classTeacherViewBroadsheet)) && (
+            <Link href={`/results/broadsheet?${query({ branch: arm.branchId, arm: arm.id })}`} prefetch={false} className={SECONDARY}>
+              Broadsheet
+            </Link>
+          )}
           <Link href={`/timetable?${query({ branch: arm.branchId })}`} prefetch={false} className={SECONDARY}>
             Timetable
           </Link>

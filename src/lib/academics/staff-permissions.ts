@@ -16,6 +16,10 @@ export const STAFF_PERMISSIONS = {
   classTeacherChooseSubjects: { key: "classTeacher.chooseSubjects", fallback: true },
   /// A class teacher enters marks for every subject their class studies, not only the ones they are assigned to teach.
   classTeacherEnterMarks: { key: "classTeacher.enterMarks", fallback: false },
+  /// A class teacher writes the teacher's remark on the report cards of their own class's pupils.
+  classTeacherWriteRemarks: { key: "classTeacher.writeRemarks", fallback: true },
+  /// A class teacher views and downloads the combined result broadsheet for their own class.
+  classTeacherViewBroadsheet: { key: "classTeacher.viewBroadsheet", fallback: true },
   /// A class teacher adds the branch's subjects to their class.
   classTeacherAddSubjects: { key: "classTeacher.addSubjects", fallback: true },
   /// ... and may also take one from the school's subject catalogue, which gives the branch the subject. Only while the one above is on.
