@@ -59,18 +59,13 @@ async function capturePng(element: HTMLElement): Promise<{ dataUrl: string; widt
   return { dataUrl, width: img.naturalWidth || element.scrollWidth * 2, height: img.naturalHeight || element.scrollHeight * 2 };
 }
 
-/**
- * Exports a rendered report card element to a portrait A4 PDF file.
- * Single-page cards fit onto one A4 page; unusually tall cards slice cleanly across A4 pages.
- */
-export async function downloadReportCardPdf(element: HTMLElement, filename: string): Promise<void> {
-  await waitForAssets([element]);
+async function appendReportCardToPdf(pdf: jsPDF, element: HTMLElement, isFirstPage: boolean): Promise<void> {
   const { dataUrl, width, height } = await capturePng(element);
   const contentW = A4_PORTRAIT.width - A4_PORTRAIT.margin * 2;
   const contentH = A4_PORTRAIT.height - A4_PORTRAIT.margin * 2;
   const naturalPdfH = (height * contentW) / width;
 
-  const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4", compress: true });
+  if (!isFirstPage) pdf.addPage("a4", "portrait");
 
   if (naturalPdfH <= contentH * 1.15) {
     const scale = Math.min(contentW / width, contentH / height);
@@ -78,29 +73,52 @@ export async function downloadReportCardPdf(element: HTMLElement, filename: stri
     const drawH = height * scale;
     const x = (A4_PORTRAIT.width - drawW) / 2;
     pdf.addImage(dataUrl, "PNG", x, A4_PORTRAIT.margin, drawW, drawH, undefined, "FAST");
-  } else {
-    const sourceImg = await loadImage(dataUrl);
-    const slicePxH = Math.floor((contentH * width) / contentW);
-    let offsetY = 0;
-    let page = 0;
-    while (offsetY < height) {
-      const partH = Math.min(slicePxH, height - offsetY);
-      const canvas = document.createElement("canvas");
-      canvas.width = width;
-      canvas.height = partH;
-      const ctx = canvas.getContext("2d");
-      if (!ctx) break;
-      ctx.fillStyle = "#ffffff";
-      ctx.fillRect(0, 0, width, partH);
-      ctx.drawImage(sourceImg, 0, offsetY, width, partH, 0, 0, width, partH);
-      if (page > 0) pdf.addPage("a4", "portrait");
-      const drawH = (partH * contentW) / width;
-      pdf.addImage(canvas.toDataURL("image/png"), "PNG", A4_PORTRAIT.margin, A4_PORTRAIT.margin, contentW, drawH, undefined, "FAST");
-      offsetY += partH;
-      page += 1;
-    }
+    return;
   }
 
+  const sourceImg = await loadImage(dataUrl);
+  const slicePxH = Math.floor((contentH * width) / contentW);
+  let offsetY = 0;
+  let page = 0;
+  while (offsetY < height) {
+    const partH = Math.min(slicePxH, height - offsetY);
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = partH;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) break;
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, width, partH);
+    ctx.drawImage(sourceImg, 0, offsetY, width, partH, 0, 0, width, partH);
+    if (page > 0) pdf.addPage("a4", "portrait");
+    const drawH = (partH * contentW) / width;
+    pdf.addImage(canvas.toDataURL("image/png"), "PNG", A4_PORTRAIT.margin, A4_PORTRAIT.margin, contentW, drawH, undefined, "FAST");
+    offsetY += partH;
+    page += 1;
+  }
+}
+
+/**
+ * Exports a rendered report card element to a portrait A4 PDF file.
+ * Single-page cards fit onto one A4 page; unusually tall cards slice cleanly across A4 pages.
+ */
+export async function downloadReportCardPdf(element: HTMLElement, filename: string): Promise<void> {
+  await waitForAssets([element]);
+  const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4", compress: true });
+  await appendReportCardToPdf(pdf, element, true);
+  pdf.save(safePdfFilename(filename));
+}
+
+/**
+ * Exports multiple rendered report card elements into a single multi-page portrait A4 PDF file.
+ */
+export async function downloadBulkReportCardsPdf(elements: readonly HTMLElement[], filename: string): Promise<void> {
+  if (elements.length === 0) return;
+  await waitForAssets(elements);
+  const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4", compress: true });
+  for (let i = 0; i < elements.length; i++) {
+    await appendReportCardToPdf(pdf, elements[i], i === 0);
+  }
   pdf.save(safePdfFilename(filename));
 }
 

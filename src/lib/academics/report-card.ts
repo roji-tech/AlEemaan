@@ -356,6 +356,108 @@ export async function saveRemarks(
   return { teacher: saved.teacherRemark, principal: saved.principalRemark };
 }
 
+export type ReportHistoryItem = {
+  id: string;
+  action: "REPORT_REMARKS_SAVED" | "TRAIT_RATINGS_SAVED" | "REPORT_ATTENDANCE_SAVED";
+  at: string;
+  actorName: string;
+  summary: string;
+};
+
+/// Audit trail of who edited a pupil's remarks (teacher's & principal's), trait ratings, and attendance for a term.
+export async function getReportExtrasHistory(branchId: string, studentId: string, periodId: string): Promise<ReportHistoryItem[]> {
+  const student = await prisma.studentRecord.findFirst({ where: { id: studentId, branchId }, select: { id: true } });
+  if (!student) return [];
+  const rows = await prisma.auditLog.findMany({
+    where: {
+      action: { in: ["REPORT_REMARKS_SAVED", "TRAIT_RATINGS_SAVED", "REPORT_ATTENDANCE_SAVED"] },
+      afterValue: { path: ["studentId"], equals: studentId },
+    },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    take: 60,
+  });
+
+  const actorIds = [...new Set(rows.map((r) => r.actorUserId).filter((id): id is string => Boolean(id)))];
+  const users =
+    actorIds.length > 0
+      ? await prisma.user.findMany({ where: { id: { in: actorIds } }, select: { id: true, name: true, email: true } })
+      : [];
+  const byUser = new Map(users.map((u) => [u.id, u.name || u.email || "Staff"]));
+
+  const out: ReportHistoryItem[] = [];
+  for (const row of rows) {
+    const after = (row.afterValue ?? {}) as Record<string, unknown>;
+    if (after.periodId !== periodId) continue;
+    const actorName = (row.actorUserId ? byUser.get(row.actorUserId) : undefined) ?? "Staff";
+    let summary = "Updated report card details";
+    if (row.action === "REPORT_REMARKS_SAVED") {
+      const t = after.teacher === true;
+      const p = after.principal === true;
+      summary =
+        t && p
+          ? "Saved teacher's & principal's remarks"
+          : t
+            ? "Saved teacher's remark"
+            : p
+              ? "Saved principal's remark"
+              : "Cleared remarks";
+    } else if (row.action === "TRAIT_RATINGS_SAVED") {
+      const count = Array.isArray(after.changed) ? after.changed.length : 0;
+      summary = count > 0 ? `Updated ${count} trait ${count === 1 ? "rating" : "ratings"}` : "Updated trait ratings";
+    } else if (row.action === "REPORT_ATTENDANCE_SAVED") {
+      summary = "Updated report card attendance";
+    }
+    out.push({
+      id: row.id,
+      action: row.action as ReportHistoryItem["action"],
+      at: row.createdAt.toISOString(),
+      actorName,
+      summary,
+    });
+  }
+  return out;
+}
+
+/// Loads report cards for an entire class arm (or a filtered subset of its pupils) for bulk PDF export.
+export async function getArmReportCards(
+  actor: { userId: string; role: Role },
+  branchId: string,
+  classArmId: string,
+  periodId: string,
+  includeUnpublished: boolean,
+  studentIds?: readonly string[],
+) {
+  if (includeUnpublished && actor.role !== Role.ADMIN) {
+    throw new ForbiddenError("Only an administrator can preview unpublished results.");
+  }
+  if (actor.role !== Role.ADMIN) {
+    if (
+      actor.role !== Role.TEACHING_STAFF ||
+      !(await staffPermissionsOf(branchId)).classTeacherBulkDownloadCards ||
+      !(await isClassTeacherOf(actor.userId, branchId, classArmId))
+    ) {
+      throw new ForbiddenError("Only an administrator or this class's class teacher can download class report cards.");
+    }
+  }
+  const [period, arm] = await Promise.all([
+    prisma.academicPeriod.findFirst({ where: { id: periodId, branchId }, select: { id: true, sessionId: true } }),
+    prisma.classArm.findFirst({ where: { id: classArmId, branchId, archivedAt: null }, select: { id: true } }),
+  ]);
+  if (!period || !arm) throw new ConflictError("That term or class arm does not exist in this branch.");
+
+  const enrollments = await prisma.studentEnrollment.findMany({
+    where: { branchId, sessionId: period.sessionId, classArmId, status: "ACTIVE", student: { archivedAt: null, isDraft: false } },
+    orderBy: [{ student: { lastName: "asc" } }, { student: { firstName: "asc" } }],
+    select: { studentId: true },
+  });
+  const filterSet = studentIds && studentIds.length > 0 ? new Set(studentIds) : null;
+  const targetIds = enrollments.map((e) => e.studentId).filter((id) => !filterSet || filterSet.has(id));
+  const cards = (await Promise.all(targetIds.map((id) => getReportCard(branchId, id, periodId, includeUnpublished)))).filter(
+    (c): c is NonNullable<typeof c> => c !== null,
+  );
+  return cards;
+}
+
 /// What the public may learn from a verification token: that one published result is genuine, and nothing about the scores. `null` for a token that does not exist,
 /// was never issued, or has been withdrawn (an unlock clears it) - the same answer for all three.
 export async function verifyToken(token: string) {

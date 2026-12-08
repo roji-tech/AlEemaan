@@ -299,6 +299,9 @@ body {
   body:has([data-report-template], [data-a4-sheet], [data-broadsheet-sheet]) [data-print-hide] {
     display: none !important;
   }
+  body:has([data-report-template], [data-a4-sheet], [data-broadsheet-sheet]) .bg-canvas {
+    background: #ffffff !important;
+  }
   body:has([data-report-template], [data-a4-sheet], [data-broadsheet-sheet]) main {
     max-width: none !important;
     padding: 0 !important;

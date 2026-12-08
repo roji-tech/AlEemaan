@@ -143,6 +143,7 @@ test.describe("which pupils staff may read", () => {
       classTeacherEnterMarks: false,
       classTeacherWriteRemarks: true,
       classTeacherViewBroadsheet: true,
+      classTeacherBulkDownloadCards: true,
       classTeacherAddSubjects: true,
       classTeacherAddFromCatalogue: true,
       emailAdminsOfPupilChanges: true,
