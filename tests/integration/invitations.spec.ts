@@ -257,7 +257,7 @@ test.describe("resend, revoke, list", () => {
     await acceptInvitation({
       token: accepted.token,
       viewerUserId: null,
-      newAccount: { name: "Done Person", passwordHash: await strongHash() },
+      newAccount: { firstName: "Done", lastName: "Person", passwordHash: await strongHash() },
     });
     const revoked = await invite(email("revoked"));
     expect(await revokeInvitation(admin.id, revoked.invitation.id, EVERY_BRANCH)).toBe(true);
@@ -272,7 +272,13 @@ test.describe("resend, revoke, list", () => {
     expect(await revokeInvitation(admin.id, invitation.id, EVERY_BRANCH)).toBe(true);
     expect(await revokeInvitation(admin.id, invitation.id, EVERY_BRANCH)).toBe(false);
     expect(await previewInvitation(token)).toBeNull();
-    expect(await acceptInvitation({ token, viewerUserId: null, newAccount: { name: "Late", passwordHash: await strongHash() } })).toEqual({
+    expect(
+      await acceptInvitation({
+        token,
+        viewerUserId: null,
+        newAccount: { firstName: "Late", lastName: "Tester", passwordHash: await strongHash() },
+      }),
+    ).toEqual({
       ok: false,
       reason: "INVALID",
     });
@@ -297,7 +303,7 @@ test.describe("resend, revoke, list", () => {
       await acceptInvitation({
         token: used.token,
         viewerUserId: null,
-        newAccount: { name: "List Person", passwordHash: await strongHash() },
+        newAccount: { firstName: "List", lastName: "Person", passwordHash: await strongHash() },
       }),
     ).toMatchObject({ ok: true });
     const { invitations, total } = await listOpenInvitations({ skip: 0, take: 10 }, EVERY_BRANCH);
@@ -321,6 +327,7 @@ test.describe("previewing", () => {
       maskedEmail: expect.stringMatching(/^f\*\*\*@invite\.test$/),
       accountExists: false,
       viewer: "none",
+      prefill: null, // no name was typed by the administrator: nothing to put in the form (task 0172)
     });
     const existing = await createUser();
     const hers = await invite(existing.email);
@@ -338,7 +345,7 @@ test.describe("previewing", () => {
     await acceptInvitation({
       token: used.token,
       viewerUserId: null,
-      newAccount: { name: "Used Person", passwordHash: await strongHash() },
+      newAccount: { firstName: "Used", lastName: "Person", passwordHash: await strongHash() },
     });
     for (const token of [gone.token, late.token, used.token, newInvitationToken(), "x".repeat(43)])
       expect(await previewInvitation(token)).toBeNull();
@@ -352,7 +359,7 @@ test.describe("accepting — a person with no account", () => {
     const result = await acceptInvitation({
       token,
       viewerUserId: null,
-      newAccount: { name: "Nia Newbie", passwordHash: await strongHash() },
+      newAccount: { firstName: "Nia", lastName: "Newbie", passwordHash: await strongHash() },
     });
     expect(result).toMatchObject({ ok: true, newAccount: true });
     const user = await db.user.findUniqueOrThrow({ where: { email: to } });
@@ -373,7 +380,7 @@ test.describe("accepting — a person with no account", () => {
 
   test("single use: the same link again is INVALID and changes nothing", async () => {
     const { token } = await invite(email("single"));
-    const input = { token, viewerUserId: null, newAccount: { name: "One Time", passwordHash: await strongHash() } };
+    const input = { token, viewerUserId: null, newAccount: { firstName: "One", lastName: "Time", passwordHash: await strongHash() } };
     expect((await acceptInvitation(input)).ok).toBe(true);
     const users = await db.user.count();
     const members = await db.membership.count();
@@ -387,8 +394,8 @@ test.describe("accepting — a person with no account", () => {
     const { token } = await invite(to);
     const hash = await strongHash();
     const results = await Promise.all([
-      acceptInvitation({ token, viewerUserId: null, newAccount: { name: "First", passwordHash: hash } }),
-      acceptInvitation({ token, viewerUserId: null, newAccount: { name: "Second", passwordHash: hash } }),
+      acceptInvitation({ token, viewerUserId: null, newAccount: { firstName: "First", lastName: "Tester", passwordHash: hash } }),
+      acceptInvitation({ token, viewerUserId: null, newAccount: { firstName: "Second", lastName: "Tester", passwordHash: hash } }),
     ]);
     expect(results.filter((r) => r.ok)).toHaveLength(1);
     const loser = results.find((r) => !r.ok);
@@ -403,12 +410,22 @@ test.describe("accepting — a person with no account", () => {
     const { invitation, token } = await invite(to);
     // A password hash that is not a string fails at the user insert — AFTER the link was claimed inside the transaction.
     await expect(
-      acceptInvitation({ token, viewerUserId: null, newAccount: { name: "Doomed", passwordHash: 12345 as unknown as string } }),
+      acceptInvitation({
+        token,
+        viewerUserId: null,
+        newAccount: { firstName: "Doomed", lastName: "Tester", passwordHash: 12345 as unknown as string },
+      }),
     ).rejects.toThrow();
     expect(await db.user.count({ where: { email: to } })).toBe(0);
     expect(await db.invitation.findUniqueOrThrow({ where: { id: invitation.id } })).toMatchObject({ acceptedAt: null, acceptedById: null });
     expect(
-      (await acceptInvitation({ token, viewerUserId: null, newAccount: { name: "Retry", passwordHash: await strongHash() } })).ok,
+      (
+        await acceptInvitation({
+          token,
+          viewerUserId: null,
+          newAccount: { firstName: "Retry", lastName: "Tester", passwordHash: await strongHash() },
+        })
+      ).ok,
     ).toBe(true); // and it still works
   });
 
@@ -421,13 +438,25 @@ test.describe("accepting — a person with no account", () => {
   test("an expired link cannot be accepted — to the millisecond", async () => {
     const { invitation, token } = await invite(email("expired"));
     await db.invitation.update({ where: { id: invitation.id }, data: { expiresAt: new Date(Date.now() - 1) } });
-    expect(await acceptInvitation({ token, viewerUserId: null, newAccount: { name: "Late", passwordHash: await strongHash() } })).toEqual({
+    expect(
+      await acceptInvitation({
+        token,
+        viewerUserId: null,
+        newAccount: { firstName: "Late", lastName: "Tester", passwordHash: await strongHash() },
+      }),
+    ).toEqual({
       ok: false,
       reason: "INVALID",
     });
     await db.invitation.update({ where: { id: invitation.id }, data: { expiresAt: new Date(Date.now() + 30_000) } });
     expect(
-      (await acceptInvitation({ token, viewerUserId: null, newAccount: { name: "On Time", passwordHash: await strongHash() } })).ok,
+      (
+        await acceptInvitation({
+          token,
+          viewerUserId: null,
+          newAccount: { firstName: "On", lastName: "Time", passwordHash: await strongHash() },
+        })
+      ).ok,
     ).toBe(true);
   });
 });
@@ -471,7 +500,12 @@ test.describe("accepting — losing a race AFTER the link was read", () => {
     const { invitation, token } = await invite(to);
     const result = await whileHeld(
       (tx) => tx.invitation.update({ where: { id: invitation.id }, data: { acceptedAt: new Date() } }),
-      async () => acceptInvitation({ token, viewerUserId: null, newAccount: { name: "Too Late", passwordHash: await strongHash() } }),
+      async () =>
+        acceptInvitation({
+          token,
+          viewerUserId: null,
+          newAccount: { firstName: "Too", lastName: "Late", passwordHash: await strongHash() },
+        }),
     );
     expect(result).toEqual({ ok: false, reason: "INVALID" });
     expect(await db.user.count({ where: { email: to } })).toBe(0);
@@ -482,7 +516,12 @@ test.describe("accepting — losing a race AFTER the link was read", () => {
     const { invitation, token } = await invite(to);
     const result = await whileHeld(
       (tx) => tx.invitation.update({ where: { id: invitation.id }, data: { revokedAt: new Date() } }),
-      async () => acceptInvitation({ token, viewerUserId: null, newAccount: { name: "Revoked", passwordHash: await strongHash() } }),
+      async () =>
+        acceptInvitation({
+          token,
+          viewerUserId: null,
+          newAccount: { firstName: "Revoked", lastName: "Tester", passwordHash: await strongHash() },
+        }),
     );
     expect(result).toEqual({ ok: false, reason: "INVALID" });
     expect(await db.user.count({ where: { email: to } })).toBe(0);
@@ -494,7 +533,12 @@ test.describe("accepting — losing a race AFTER the link was read", () => {
     const { invitation, token } = await invite(to);
     const result = await whileHeld(
       (tx) => tx.user.create({ data: { email: to, name: "Got There First", passwordHash: "x" } }),
-      async () => acceptInvitation({ token, viewerUserId: null, newAccount: { name: "Second", passwordHash: await strongHash() } }),
+      async () =>
+        acceptInvitation({
+          token,
+          viewerUserId: null,
+          newAccount: { firstName: "Second", lastName: "Tester", passwordHash: await strongHash() },
+        }),
     );
     expect(result).toEqual({ ok: false, reason: "SIGN_IN_REQUIRED" });
     expect(await db.user.count({ where: { email: to } })).toBe(1); // theirs, untouched
@@ -536,7 +580,11 @@ test.describe("accepting — an account that already exists is attached only by 
     const { token, invitation } = await invite(owner.email);
     const before = await db.user.findUniqueOrThrow({ where: { id: owner.id } });
     expect(
-      await acceptInvitation({ token, viewerUserId: null, newAccount: { name: "Impostor", passwordHash: await strongHash() } }),
+      await acceptInvitation({
+        token,
+        viewerUserId: null,
+        newAccount: { firstName: "Impostor", lastName: "Tester", passwordHash: await strongHash() },
+      }),
     ).toEqual({
       ok: false,
       reason: "SIGN_IN_REQUIRED",
@@ -558,7 +606,13 @@ test.describe("accepting — an account that already exists is attached only by 
   test("signed in, but the address has NO account (the session belongs to someone else): WRONG_ACCOUNT, not a silent sign-up", async () => {
     const other = await createUser();
     const { token } = await invite(email("stranger"));
-    expect(await acceptInvitation({ token, viewerUserId: other.id, newAccount: { name: "X", passwordHash: await strongHash() } })).toEqual({
+    expect(
+      await acceptInvitation({
+        token,
+        viewerUserId: other.id,
+        newAccount: { firstName: "X", lastName: "Tester", passwordHash: await strongHash() },
+      }),
+    ).toEqual({
       ok: false,
       reason: "WRONG_ACCOUNT",
     });

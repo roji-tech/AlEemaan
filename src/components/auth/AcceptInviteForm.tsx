@@ -12,7 +12,7 @@ import { NETWORK_ERROR, RATE_LIMITED, problemFor, sendJson, type Reply } from "@
 import { useFragmentToken } from "@/components/auth/useFragmentToken";
 import { useSignOut } from "@/components/auth/useSignOut";
 import { checkNewPassword } from "@/lib/auth/password-policy";
-import { checkName } from "@/lib/auth/profile-policy";
+import { NAME_PART_MAX_LENGTH, checkNamePart } from "@/lib/auth/profile-policy";
 
 const LINK =
   "inline-flex min-h-11 items-center font-semibold text-brand-fg hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring rounded-md";
@@ -26,13 +26,15 @@ type Preview = {
   email: string;
   accountExists: boolean;
   viewer: "none" | "invitee" | "other";
+  /// The names on the staff record the invitation was sent from, offered as the starting point of the two name boxes (task 0172); null when there are none to offer.
+  prefill?: { firstName: string; lastName: string } | null;
 };
 type Outcome = { newAccount: boolean };
 
 /// The page an invitation email opens (the Users pages — a port of Octalve Edu's 0.5.4). The token is in the URL FRAGMENT, read once and removed from the address bar (like a
 /// reset link). What the page offers depends on who is looking, and the rule behind every branch is the same — an EXISTING account is
 /// attached only by its owner:
-///   · no account for the address   → choose a name and a password (the link proves the address); then sign in
+///   · no account for the address   → give a first and a last name (the names of their account and of their staff record) and choose a password (the link proves the address); then sign in
 ///   · an account, nobody signed in → sign in with it, then open the link again
 ///   · signed in as that account    → one button
 ///   · signed in as someone else    → sign out first
@@ -47,10 +49,12 @@ function AcceptInviteBody({ token }: { token: string | undefined }) {
   const router = useRouter();
   const [preview, setPreview] = useState<Preview | "dead" | null>(null);
   const [done, setDone] = useState<Outcome | null>(null);
-  const [name, setName] = useState("");
+  const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
-  const [nameError, setNameError] = useState<string | null>(null);
+  const [firstNameError, setFirstNameError] = useState<string | null>(null);
+  const [lastNameError, setLastNameError] = useState<string | null>(null);
   const [passwordError, setPasswordError] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -62,6 +66,12 @@ function AcceptInviteBody({ token }: { token: string | undefined }) {
     sendJson("/api/v1/invitations/preview", "POST", { token }).then((reply) => {
       if (!current) return;
       setPreview(reply.ok ? (reply.data as unknown as Preview) : "dead");
+      // An invitation sent from a staff record starts the name boxes with that record's names: the person confirms or corrects them.
+      const offered = reply.ok ? (reply.data as unknown as Preview).prefill : null;
+      if (offered) {
+        setFirstName(offered.firstName);
+        setLastName(offered.lastName);
+      }
     });
     return () => {
       current = false;
@@ -76,11 +86,12 @@ function AcceptInviteBody({ token }: { token: string | undefined }) {
         sendJson("/api/v1/invitations/preview", "POST", { token }).then((next) => next.ok && setPreview(next.data as unknown as Preview));
       return setFormError(reply.message ?? null);
     }
-    setNameError(problemFor(reply, "name") ?? null);
+    setFirstNameError(problemFor(reply, "firstName") ?? null);
+    setLastNameError(problemFor(reply, "lastName") ?? null);
     setPasswordError(problemFor(reply, "password") ?? null);
     if (reply.status === 429) setFormError(RATE_LIMITED);
     else if (reply.status === 0) setFormError(NETWORK_ERROR);
-    else if (!problemFor(reply, "name") && !problemFor(reply, "password"))
+    else if (!problemFor(reply, "firstName") && !problemFor(reply, "lastName") && !problemFor(reply, "password"))
       setFormError(reply.message ?? "We couldn't accept that invitation right now. Please try again in a moment.");
   }
 
@@ -96,13 +107,15 @@ function AcceptInviteBody({ token }: { token: string | undefined }) {
 
   function submitNewAccount(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const checkedName = checkName(name);
+    const checkedFirst = checkNamePart(firstName, "first name");
+    const checkedLast = checkNamePart(lastName, "last name");
     const problem = !password ? "Choose a password." : checkNewPassword(password);
     const mismatch = !problem && password !== confirm ? "The two passwords don't match." : null;
-    setNameError(checkedName.ok ? null : checkedName.message);
+    setFirstNameError(checkedFirst.ok ? null : checkedFirst.message);
+    setLastNameError(checkedLast.ok ? null : checkedLast.message);
     setPasswordError(problem ?? mismatch);
-    if (!checkedName.ok || problem || mismatch) return;
-    void accept({ name: checkedName.name, password });
+    if (!checkedFirst.ok || !checkedLast.ok || problem || mismatch) return;
+    void accept({ firstName: checkedFirst.name, lastName: checkedLast.name, password });
   }
 
   if (token === undefined || (token && preview === null)) {
@@ -221,20 +234,35 @@ function AcceptInviteBody({ token }: { token: string | undefined }) {
         Choose how you&apos;ll sign in. Passwords need at least 8 characters, with a letter and a number.
       </p>
       <form method="post" onSubmit={submitNewAccount} noValidate className="mt-6 space-y-4">
-        <TextField
-          label="Your name"
-          name="name"
-          value={name}
-          onChange={(e) => {
-            setName(e.target.value);
-            if (nameError) setNameError(null);
-          }}
-          error={nameError}
-          autoComplete="name"
-          maxLength={100}
-          autoFocus
-          disabled={pending}
-        />
+        <div className="grid gap-4 sm:grid-cols-2">
+          <TextField
+            label="First name"
+            name="firstName"
+            value={firstName}
+            onChange={(e) => {
+              setFirstName(e.target.value);
+              if (firstNameError) setFirstNameError(null);
+            }}
+            error={firstNameError}
+            autoComplete="given-name"
+            maxLength={NAME_PART_MAX_LENGTH}
+            autoFocus
+            disabled={pending}
+          />
+          <TextField
+            label="Last name"
+            name="lastName"
+            value={lastName}
+            onChange={(e) => {
+              setLastName(e.target.value);
+              if (lastNameError) setLastNameError(null);
+            }}
+            error={lastNameError}
+            autoComplete="family-name"
+            maxLength={NAME_PART_MAX_LENGTH}
+            disabled={pending}
+          />
+        </div>
         <PasswordField
           label="Password"
           name="password"

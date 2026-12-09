@@ -453,11 +453,11 @@ test.describe("accepting: each link adds ITS branch, and the person ends up in e
     await multi(to, ids(0, 2), { role: "TEACHING_STAFF" });
     const [first, second] = tokensIn((await waitForMail(to))[0]);
 
-    const created = await accept({ token: first, name: "Nia Newbie", password: FRESH });
+    const created = await accept({ token: first, firstName: "Nia", lastName: "Newbie", password: FRESH });
     expect(created.status).toBe(200);
     expect(created.json.data).toEqual({ accepted: true, newAccount: true });
 
-    const anonymous = await accept({ token: second, name: "Nia Newbie", password: FRESH });
+    const anonymous = await accept({ token: second, firstName: "Nia", lastName: "Newbie", password: FRESH });
     expect(anonymous.status).toBe(409); // the account exists now: signing in is the way, not a second password
     expect(anonymous.json.error.code).toBe("SIGN_IN_REQUIRED");
 

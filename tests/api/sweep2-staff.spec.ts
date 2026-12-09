@@ -48,7 +48,9 @@ test.describe("A: the accept rule and the unlisted list leave drafts alone", () 
   const acceptAs = async (invitationId: string, name: string) => {
     const token = randomBytes(32).toString("base64url");
     await db.invitation.update({ where: { id: invitationId }, data: { tokenHash: hashInvitationToken(token) } });
-    return api("/api/v1/invitations/accept", { body: { token, name, password: FRESH } });
+    return api("/api/v1/invitations/accept", {
+      body: { token, firstName: name.split(" ")[0], lastName: name.split(" ").slice(1).join(" ") || "Tester", password: FRESH },
+    });
   };
 
   test("a draft that holds the address is not linked and not duplicated; the person shows as not on the list; Add to staff says why", async () => {
