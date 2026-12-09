@@ -11,6 +11,7 @@ import { classLabel, isHiddenArm } from "@/lib/academics/class-label";
 import { classSubjectChoices } from "@/lib/academics/class-subjects";
 import { gradingInUse, marksOf, statusRows, termNow, todayText } from "@/lib/academics/staff-overview";
 import { optionalCounts } from "@/lib/academics/optional-subjects";
+import { offeredTo, offeringRule } from "@/lib/academics/arm-subjects";
 import { staffPermissionsOf } from "@/lib/academics/staff-permissions";
 import { photosAvailable, withPhotos } from "@/lib/photos/service";
 import { classTeacherSelect, classTeachersOf, teachingArms } from "@/lib/academics/teaching";
@@ -53,6 +54,8 @@ export default async function MyClassPage({ params }: { params: Promise<{ armId:
       arabicText: true,
       branchId: true,
       classGroupId: true,
+      categoryId: true,
+      category: { select: { name: true, colour: true } },
       branch: { select: { name: true } },
       classGroup: { select: { name: true, arabicText: true, arms: { where: { archivedAt: null }, select: { id: true } } } },
       ...classTeacherSelect,
@@ -65,12 +68,12 @@ export default async function MyClassPage({ params }: { params: Promise<{ armId:
   const isAdmin = role === Role.ADMIN;
   if (!isAdmin && !mine) notFound();
 
-  const [offerings, assignments, permissions, term, enrolments, attendance] = await Promise.all([
+  const [classOfferings, assignments, permissions, term, enrolments, attendance] = await Promise.all([
     prisma.subjectOffering.findMany({
       where: { branchId: arm.branchId, classGroupId: arm.classGroupId, subject: { archivedAt: null } },
       orderBy: [{ sortOrder: { sort: "asc", nulls: "last" } }, { createdAt: "asc" }, { id: "asc" }],
       select: {
-        isOptional: true,
+        ...offeringRule,
         subject: { select: { id: true, name: true, arabicText: true, catalog: { select: { arabicText: true } } } },
       },
     }),
@@ -101,6 +104,11 @@ export default async function MyClassPage({ params }: { params: Promise<{ armId:
     }),
     checkArmAttendanceAccess(arm.branchId, session.userId, arm.id),
   ]);
+  // Task 0162: what this arm studies, optional as it is for this arm.
+  const offerings = classOfferings.flatMap((o) => {
+    const how = offeredTo(o, arm.categoryId);
+    return how ? [{ ...o, isOptional: how.optional }] : [];
+  });
   const pupils = await withPhotos(
     "student",
     enrolments.map((e) => e.student),
@@ -111,6 +119,7 @@ export default async function MyClassPage({ params }: { params: Promise<{ armId:
   // Optional subjects (task 0148): how many of this arm take each.
   const takers = await optionalCounts([arm.id]);
   const optional = offerings.filter((o) => o.isOptional).map((o) => o.subject);
+
 
   const teaches = new Set(mine?.subjects.map((s) => s.id) ?? []);
   const isClassTeacher = mine?.isClassTeacher ?? false;

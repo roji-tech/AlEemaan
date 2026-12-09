@@ -2,30 +2,40 @@ import { z } from "zod";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { ConflictError } from "@/lib/academics/structure";
+import { offeredTo, offeringRule, subjectsOfArm, subjectsOfArms } from "@/lib/academics/arm-subjects";
 import { LIVE_PUPIL, NOT_DRAFT } from "@/lib/drafts/live";
 import { CURRENT_PLACE } from "@/lib/students/visibility";
 
-// Optional subjects (task 0148). A pupil takes a subject their class studies when it is REQUIRED, or when it is OPTIONAL (`SubjectOffering.isOptional`) and chosen on their enrolment for
-// that session (`EnrollmentOptionalSubject`). This is the one place that answers who takes what. Choices are added and removed link by link, never replaced as a list.
+// Optional subjects (task 0148). A pupil takes a subject their ARM studies (task 0162, `arm-subjects.ts`) when it is required for the arm, or when it is optional for it and chosen on their
+// enrolment for that session (`EnrollmentOptionalSubject`). This is the one place that answers who takes what. Choices are added and removed link by link, never replaced as a list.
 
 type Db = Prisma.TransactionClient | typeof prisma;
 
-/// The subjects a class studies as optional.
-export async function optionalSubjectIds(branchId: string, classGroupId: string, db: Db = prisma): Promise<Set<string>> {
-  const rows = await db.subjectOffering.findMany({ where: { branchId, classGroupId, isOptional: true }, select: { subjectId: true } });
-  return new Set(rows.map((r) => r.subjectId));
+const optionalOf = (studied: Map<string, boolean>) => new Set([...studied].filter(([, optional]) => optional).map(([id]) => id));
+
+/// The subjects an arm studies as optional.
+export async function optionalSubjectIds(classArmId: string, db: Db = prisma): Promise<Set<string>> {
+  return optionalOf((await subjectsOfArm(classArmId, db)).studied);
 }
 
-/// The optional subjects of the class that this enrolment has not chosen: the subjects the pupil does NOT take (task 0159, what the portal hides).
-export async function notTakenSubjectIds(branchId: string, classGroupId: string, enrollmentId: string, db: Db = prisma): Promise<string[]> {
-  const optional = await optionalSubjectIds(branchId, classGroupId, db);
-  if (optional.size === 0) return [];
-  const chosen = await db.enrollmentOptionalSubject.findMany({
-    where: { branchId, enrollmentId, subjectId: { in: [...optional] } },
-    select: { subjectId: true },
-  });
-  for (const c of chosen) optional.delete(c.subjectId);
-  return [...optional];
+/// The class's subjects the pupil does NOT take (task 0159, what the portal hides): `unchosen` are optional for the arm and not chosen on this enrolment; `excluded` are not for the arm's
+/// category at all (task 0162), which is never called "Not offered".
+export async function notTakenSubjectIds(
+  branchId: string,
+  classArmId: string,
+  enrollmentId: string,
+  db: Db = prisma,
+): Promise<{ unchosen: string[]; excluded: string[] }> {
+  const { studied, excluded } = await subjectsOfArm(classArmId, db);
+  const optional = optionalOf(studied);
+  if (optional.size > 0) {
+    const chosen = await db.enrollmentOptionalSubject.findMany({
+      where: { branchId, enrollmentId, subjectId: { in: [...optional] } },
+      select: { subjectId: true },
+    });
+    for (const c of chosen) optional.delete(c.subjectId);
+  }
+  return { unchosen: [...optional], excluded: [...excluded] };
 }
 
 /// The pupils who chose each of these subjects, among those enrolled in the arm for the session.
@@ -49,17 +59,16 @@ export async function takersOf(
 /// For counting marks now: how many pupils of each arm take each OPTIONAL subject, keyed `armId|subjectId`. A pair that is not here is taken by the whole arm.
 export async function optionalCounts(armIds: readonly string[]): Promise<Map<string, number>> {
   const counts = new Map<string, number>();
-  if (armIds.length === 0) return counts;
-  const arms = await prisma.classArm.findMany({ where: { id: { in: [...armIds] } }, select: { id: true, classGroupId: true } });
-  const offerings = await prisma.subjectOffering.findMany({
-    where: { classGroupId: { in: arms.map((a) => a.classGroupId) }, isOptional: true },
-    select: { classGroupId: true, subjectId: true },
-  });
-  if (offerings.length === 0) return counts;
-  for (const arm of arms) for (const o of offerings) if (o.classGroupId === arm.classGroupId) counts.set(`${arm.id}|${o.subjectId}`, 0);
+  const subjectIds = new Set<string>();
+  for (const [armId, { studied }] of await subjectsOfArms(armIds))
+    for (const subjectId of optionalOf(studied)) {
+      counts.set(`${armId}|${subjectId}`, 0);
+      subjectIds.add(subjectId);
+    }
+  if (subjectIds.size === 0) return counts;
   const chosen = await prisma.enrollmentOptionalSubject.findMany({
     where: {
-      subjectId: { in: [...new Set(offerings.map((o) => o.subjectId))] },
+      subjectId: { in: [...subjectIds] },
       enrollment: { ...CURRENT_PLACE, classArmId: { in: [...armIds] }, student: LIVE_PUPIL },
     },
     select: { subjectId: true, enrollment: { select: { classArmId: true } } },
@@ -77,7 +86,7 @@ const activeSession = (branchId: string, db: Db) =>
 const liveArm = (branchId: string, classArmId: string, db: Db) =>
   db.classArm.findFirst({
     where: { id: classArmId, branchId, archivedAt: null, classGroup: { archivedAt: null } },
-    select: { id: true, classGroupId: true },
+    select: { id: true, classGroupId: true, categoryId: true },
   });
 
 /// A mark that is not published yet holds the choice in place, so no pupil is left with unfinished marks in a subject they are said not to take.
@@ -90,12 +99,12 @@ export async function armChoices(branchId: string, classArmId: string) {
   const [session, offerings] = await Promise.all([
     activeSession(branchId, prisma),
     prisma.subjectOffering.findMany({
-      where: { branchId, classGroupId: arm.classGroupId, isOptional: true, subject: { archivedAt: null } },
+      where: { branchId, classGroupId: arm.classGroupId, subject: { archivedAt: null } },
       orderBy: [{ sortOrder: { sort: "asc", nulls: "last" } }, { createdAt: "asc" }, { id: "asc" }],
-      select: { subject: { select: { id: true, name: true } } },
+      select: { ...offeringRule, subject: { select: { id: true, name: true } } },
     }),
   ]);
-  const subjects = offerings.map((o) => o.subject);
+  const subjects = offerings.filter((o) => offeredTo(o, arm.categoryId)?.optional).map((o) => o.subject);
   if (!session) return { session: null, subjects, pupils: [] };
   const enrolments = await prisma.studentEnrollment.findMany({
     where: { branchId, sessionId: session.id, classArmId, status: "ACTIVE", student: LIVE_PUPIL },
@@ -142,7 +151,7 @@ export async function changeChoices(actorUserId: string, branchId: string, class
     if (!arm) return null;
     const session = await activeSession(branchId, tx);
     if (!session) throw new ConflictError("This branch has no active session, so nothing can be chosen.");
-    const optional = await optionalSubjectIds(branchId, arm.classGroupId, tx);
+    const optional = await optionalSubjectIds(classArmId, tx);
     const enrolments = await tx.studentEnrollment.findMany({
       where: { branchId, sessionId: session.id, classArmId, status: "ACTIVE", student: LIVE_PUPIL },
       select: { id: true, studentId: true, student: { select: { firstName: true, lastName: true } } },
@@ -218,7 +227,7 @@ export async function classSubjects(branchId: string, classGroupId: string) {
   const offerings = await prisma.subjectOffering.findMany({
     where: { branchId, classGroupId, subject: { archivedAt: null } },
     orderBy: [{ sortOrder: { sort: "asc", nulls: "last" } }, { createdAt: "asc" }, { id: "asc" }],
-    select: { isOptional: true, subject: { select: { id: true, name: true } } },
+    select: { isOptional: true, subject: { select: { id: true, name: true } }, _count: { select: { categories: true } } },
   });
   const chosen = session
     ? await prisma.enrollmentOptionalSubject.findMany({
@@ -233,6 +242,8 @@ export async function classSubjects(branchId: string, classGroupId: string) {
       id: o.subject.id,
       name: o.subject.name,
       optional: o.isOptional,
+      /// True when who studies it, and whether it is optional, is set per category (task 0162): this switch does not apply.
+      byCategory: o._count.categories > 0,
       chosen: chosen.filter((c) => c.subjectId === o.subject.id).length,
     })),
   };
@@ -256,9 +267,11 @@ export async function setSubjectOptional(
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`optional:${classGroupId}:${subjectId}`}::text))`;
     const offering = await tx.subjectOffering.findFirst({
       where: { branchId, classGroupId, subjectId, classGroup: { archivedAt: null }, subject: { archivedAt: null } },
-      select: { id: true, isOptional: true },
+      select: { id: true, isOptional: true, subject: { select: { name: true } }, _count: { select: { categories: true } } },
     });
     if (!offering) return null;
+    if (offering._count.categories > 0)
+      throw new ConflictError(`${offering.subject.name} is set by category for this class. Change it under the class's Subjects by category.`);
     await tx.subjectOffering.update({ where: { id: offering.id }, data: { isOptional: input.optional } });
     let added = 0;
     const session = input.optional ? await activeSession(branchId, tx) : null;

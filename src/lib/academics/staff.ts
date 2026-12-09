@@ -1,3 +1,4 @@
+import { offeredTo, offeringRule } from "@/lib/academics/arm-subjects";
 import { arabicText } from "@/lib/arabic-text";
 import { classLabel } from "@/lib/academics/class-label";
 import { Prisma, Role, type StaffCategory } from "@prisma/client";
@@ -525,14 +526,16 @@ export async function addAssignment(actorUserId: string, staffId: string, input:
   if (!subject) throw new ConflictError("That subject does not exist in this branch (or is archived).");
   const arm = await prisma.classArm.findFirst({
     where: { id: input.classArmId, branchId: record.branchId, archivedAt: null, classGroup: { archivedAt: null } },
-    select: { id: true, classGroupId: true },
+    select: { id: true, classGroupId: true, categoryId: true },
   });
   if (!arm) throw new ConflictError("That class arm does not exist in this branch (or is archived).");
   const offered = await prisma.subjectOffering.findFirst({
     where: { classGroupId: arm.classGroupId, subjectId: subject.id },
-    select: { id: true },
+    select: offeringRule,
   });
   if (!offered) throw new ConflictError("That class does not study this subject yet; add it to the class first.");
+  if (!offeredTo(offered, arm.categoryId))
+    throw new ConflictError("That class arm does not study this subject: it is for other categories. Add the arm's category to it first.");
   try {
     const created = await prisma.staffSubjectAssignment.create({
       data: { branchId: record.branchId, staffRecordId: staffId, subjectId: subject.id, classArmId: arm.id },
