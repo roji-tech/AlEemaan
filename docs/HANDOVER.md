@@ -116,7 +116,9 @@ Requested by the maintainer on 2026-12-03; design notes in `docs/tasks/0148…01
 
 [0161](tasks/0161-review-scores-and-who.md): on Results > Review each sheet has **View scores** and says who entered or submitted it and when; Branch and Term share a row. No database change.
 
-[0162](tasks/0162-class-categories.md) (class categories), release 1 of 3: migration `20261207090000_class_categories` only; nothing reads it yet. It reaches staging when merged into `master`; **production needs *Migrate production* on the maintainer's word**, and release 2 must not merge into `dev` before that has run.
+[0162](tasks/0162-class-categories.md) (class categories), release 1 of 3: migration `20261207090000_class_categories` only; nothing reads it yet. It has run on staging and on production (2026-12-05), so release 2 may go into `dev`.
+
+**Built by the maintainer 2026-12-08 and 2026-12-09, documented afterwards, all live (no migration):** [0163](tasks/0163-class-teacher-remarks-and-broadsheet.md) class teachers' remark and the class broadsheet; [0164](tasks/0164-report-card-history-and-pdf.md) edit history, PDF downloads and a class PDF (a duplicated effect in `CardsPanel.tsx` is fixed in 0166); [0165](tasks/0165-report-card-paper-layout.md) the four cards redrawn like the paper ones. The maintainer wanted the cards redesigned with the formal colour back: [0166](tasks/0166-report-card-redesign.md), built and in a pull request into `dev` (not yet promoted). Three new class-teacher switches are **on by default**. New packages: `jspdf`, `html2canvas-pro`.
 
 ---
 

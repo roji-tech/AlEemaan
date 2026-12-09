@@ -90,7 +90,11 @@ test("a senior card shows the template's trait sections, the dates and its colou
   await expect(card.getByRole("table", { name: "Character development" })).toBeVisible();
   await expect(card.getByRole("table", { name: "Practical skills" })).toBeVisible();
   await expect(card.getByRole("columnheader", { name: "Sign", exact: true })).toHaveCount(2); // the secondary cards print a SIGN column beside the rating
-  await expect(card.getByText("Next term begins:")).toBeVisible();
+  // The next term's date is the tag in the pupil block, after "No of times absent", on every card; the green line at the foot of the secondary cards is gone.
+  await expect(card.getByText("Next term starts on")).toBeVisible();
+  await expect(card.getByText("Next term begins:")).toHaveCount(0);
+  // The average stands in the empty cell of the TOTAL row (no line of its own below the table).
+  await expect(card.getByRole("row", { name: /^TOTAL/ }).getByText("Total average score in percentage")).toBeVisible();
   await expectAccessible(page, "the senior report card");
 
   await page.getByRole("button", { name: "Traits and attendance" }).click();
@@ -189,4 +193,29 @@ test("the class's grade label is printed beside the class name on the card (task
   await db.classGroup.update({ where: { id: w.group.id }, data: { gradeLabel: null } });
   card = await openCard(page, w);
   await expect(card).not.toContainText("(Grade");
+});
+
+test("the class PDF and the single card PDF each download once (task 0166: a duplicated effect used to build the class PDF twice)", async ({
+  page,
+}) => {
+  const { branch, w } = await setUp(page);
+  await seedResult(w, branch.id, "PUBLISHED");
+  await openCard(page, w);
+  const files: string[] = [];
+  page.on("download", (d) => files.push(d.suggestedFilename()));
+
+  await page.getByRole("button", { name: "Download report card" }).click();
+  await expect.poll(() => files.length, { timeout: 30_000 }).toBe(1);
+  await page.waitForTimeout(3_000); // a second, duplicate download would arrive within this time
+  expect(files).toHaveLength(1);
+  expect(files[0]).toMatch(/\.pdf$/);
+
+  await page.getByRole("button", { name: "Download class PDF" }).click();
+  await page
+    .getByRole("dialog", { name: /^Download class PDF/ })
+    .getByRole("button", { name: /^Download all/ })
+    .click();
+  await expect(page.getByText("Downloaded 1 report card.")).toBeVisible({ timeout: 30_000 });
+  await page.waitForTimeout(3_000);
+  expect(files).toHaveLength(2);
 });

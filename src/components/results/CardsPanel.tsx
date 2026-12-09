@@ -226,33 +226,6 @@ export function CardsPanel({
     };
   }, [bulkCards, bulkFilename, setNotice]);
 
-  useEffect(() => {
-    if (!bulkCards || bulkCards.length === 0) return;
-    let cancelled = false;
-    const frame = requestAnimationFrame(() => {
-      const elements = bulkRefs.current.filter((el): el is HTMLDivElement => el !== null);
-      if (elements.length === 0) {
-        if (!cancelled) setBulkCards(null);
-        return;
-      }
-      void downloadBulkReportCardsPdf(elements, bulkFilename)
-        .then(() => {
-          if (!cancelled)
-            setNotice({ variant: "success", text: `Downloaded ${elements.length} report ${elements.length === 1 ? "card" : "cards"}.` });
-        })
-        .catch(() => {
-          if (!cancelled) setNotice({ variant: "error", text: "Couldn't generate the combined PDF." });
-        })
-        .finally(() => {
-          if (!cancelled) setBulkCards(null);
-        });
-    });
-    return () => {
-      cancelled = true;
-      cancelAnimationFrame(frame);
-    };
-  }, [bulkCards, bulkFilename, setNotice]);
-
   return (
     <div className="space-y-6">
       <div className="space-y-6 print:hidden">
