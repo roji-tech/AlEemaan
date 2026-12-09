@@ -132,6 +132,31 @@ test.describe("the whole road", () => {
   });
 });
 
+test.describe("snapshots of a saved draft (task 0169)", () => {
+  test("each save that changes a mark keeps what it said and what it changed; a save that changes nothing keeps nothing", async () => {
+    const w = await resultsWorld(home.id);
+    const teacher = await assigned(w);
+    const ids = await enter(w, teacher.cookie, [w.student]);
+    const admin = await asRole(Role.ADMIN);
+    const save = (exam: number) => api(SHEETS, { method: "PUT", cookie: teacher.cookie, body: sheet(w, [entry(w.student.id, exam)]) });
+
+    expect((await save(40)).status).toBe(200); // nothing changed: no new audit row, no snapshot
+    expect((await save(55)).status).toBe(200);
+
+    const history = (await api(`/api/v1/academics/results/${ids[0]}/history`, { cookie: admin.cookie })).json.data.history;
+    expect(history.map((h: { action: string }) => h.action)).toEqual(["ENTERED", "EDITED"]);
+    expect(history[0].snapshot).toMatchObject({ exam: 40 });
+    expect(history[0].snapshotBefore).toBeNull();
+    expect(history[1].snapshot).toMatchObject({ exam: 55 });
+    expect(history[1].snapshotBefore).toMatchObject({ exam: 40 });
+    expect(history[1].snapshot.parts).toEqual([
+      expect.objectContaining({ name: "Test 1", score: 15 }),
+      expect.objectContaining({ name: "Test 2", score: 10 }),
+    ]);
+    expect(await db.auditLog.count({ where: { action: "RESULT_SNAPSHOT" } })).toBe(2);
+  });
+});
+
 test.describe("who may do what", () => {
   test("only the author (or an administrator) submits; a teacher cannot do an administrator's step; staff who are not teachers or administrators are refused", async () => {
     const w = await resultsWorld(home.id);
