@@ -66,9 +66,9 @@ function Field({ label, children, wide }: { label: string; children: ReactNode; 
   );
 }
 
-/// "Next term starts on" in the pupil block (maintainer, 2026-12-09: moved out of the attendance table, "in a more beautifully designed way than the others", then "on one line ... remove the icon so it
+/// "Next term starts on" in the pupil block of EVERY card, nursery to senior (maintainer, 2026-12-09: moved out of the attendance table, "in a more beautifully designed way than the others", then "on one line ... remove the icon so it
 /// wouldn't fill more height"). Not a dotted line like the other facts but a small tag on ONE line: the label on a strip of the dark green, the date after it in bold on white. It sits in the block's
-/// free corner (after "No of times absent"), is only as wide as its text, and is no taller than the other facts, so it adds nothing to the card's height. A date in September ("30 September 2026") is the longest, and it needs about 255 px: the third column of a primary card's block is a little wider than the other two for it (1.35 against 1), which makes it 258 px at the PDF's width.
+/// free corner (after "No of times absent"), is only as wide as its text, and is no taller than the other facts, so it adds nothing to the card's height. A date in September ("30 September 2026") is the longest, and it needs about 255 px: the third column of the block is a little wider than the other two for it (1.35 against 1), which makes it 258 px at the PDF's width.
 function NextTerm({ date }: { date: string }) {
   return (
     <div className="my-px flex w-fit max-w-full items-stretch self-center justify-self-start overflow-hidden rounded-md border border-[#1a6b5a] bg-white whitespace-nowrap">
@@ -257,7 +257,7 @@ export function TemplateReportCard({ card, origin }: { card: Card; origin: strin
 
         <dl
           data-pdf-keep
-          className={`mt-1.5 grid grid-cols-1 gap-x-5 rounded-lg border ${GREEN.rule} ${TINT} px-3 py-1 @xl:grid-cols-2 ${primary ? "@2xl:grid-cols-[1fr_1fr_1.35fr]" : "@2xl:grid-cols-3"}`}
+          className={`mt-1.5 grid grid-cols-1 gap-x-5 rounded-lg border ${GREEN.rule} ${TINT} px-3 py-1 @xl:grid-cols-2 @2xl:grid-cols-[1fr_1fr_1.35fr]`}
         >
           <Field label="Name" wide>
             {card.student.name}
@@ -268,7 +268,7 @@ export function TemplateReportCard({ card, origin }: { card: Card; origin: strin
           <Field label="No in class">{dash(s.classSize)}</Field>
           <Field label="Position in class">{s.position === null ? "—" : ordinal(s.position)}</Field>
           <Field label="No of times absent">{dash(att?.timesAbsent.value)}</Field>
-          {primary && <NextTerm date={longDate(card.dates?.nextTermStarts)} />}
+          <NextTerm date={longDate(card.dates?.nextTermStarts)} />
         </dl>
 
         {/* The title stands level with its table, to the left of it (maintainer, 2026-12-09); on a narrow card (a phone) it is above the table with its rule, as the other titles are. */}
@@ -440,18 +440,22 @@ export function TemplateReportCard({ card, origin }: { card: Card; origin: strin
                   <td className={CELL}>{mark(sumOf((x) => x.caTotal))}</td>
                   <td className={CELL}>{mark(sumOf((x) => x.exam))}</td>
                   <td className={CELL}>{mark(s.totalScore)}</td>
-                  <td className={CELL} colSpan={afterTotal} />
+                  {/* The average stands in the long empty cell beside the totals (maintainer, 2026-12-09), which gives the card its own line back: the label, then the figure as a small white tag, aligned to the right. */}
+                  <td className={CELL} colSpan={afterTotal}>
+                    <span className="flex flex-wrap items-center justify-end gap-x-2 gap-y-0.5 text-right text-[9px] tracking-wide uppercase">
+                      <span>Total average score in percentage:</span>
+                      <strong
+                        className={`rounded border ${GREEN.rule} bg-white px-1.5 py-px text-[11px] leading-tight font-extrabold text-black print:text-[10px]`}
+                      >
+                        {s.average === null ? "—" : `${fmt(s.average)}%`}
+                      </strong>
+                    </span>
+                  </td>
                 </tr>
               </tbody>
             </table>
           </div>
         )}
-        <p
-          data-pdf-keep
-          className={`mt-1 rounded border ${GREEN.rule} px-2 py-1 text-center font-bold uppercase ${HEAD} print:break-inside-avoid`}
-        >
-          Total average score in percentage: {s.average === null ? "—" : `${fmt(s.average)}%`}
-        </p>
 
         {card.traits && card.traits.length > 0 && (
           <>
@@ -562,12 +566,6 @@ export function TemplateReportCard({ card, origin }: { card: Card; origin: strin
             </div>
           )}
         </section>
-
-        {secondary && (
-          <p className={`mt-2 rounded px-2 py-1 text-center font-bold uppercase ${BAND} print:break-inside-avoid`}>
-            Next term begins: {longDate(card.dates?.nextTermStarts)}
-          </p>
-        )}
 
         {card.layout?.options?.verifyLinks && card.subjects.some((x) => x.verificationToken) && (
           <section
