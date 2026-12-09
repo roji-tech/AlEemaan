@@ -190,3 +190,28 @@ test("the class's grade label is printed beside the class name on the card (task
   card = await openCard(page, w);
   await expect(card).not.toContainText("(Grade");
 });
+
+test("the class PDF and the single card PDF each download once (task 0166: a duplicated effect used to build the class PDF twice)", async ({
+  page,
+}) => {
+  const { branch, w } = await setUp(page);
+  await seedResult(w, branch.id, "PUBLISHED");
+  await openCard(page, w);
+  const files: string[] = [];
+  page.on("download", (d) => files.push(d.suggestedFilename()));
+
+  await page.getByRole("button", { name: "Download report card" }).click();
+  await expect.poll(() => files.length, { timeout: 30_000 }).toBe(1);
+  await page.waitForTimeout(3_000); // a second, duplicate download would arrive within this time
+  expect(files).toHaveLength(1);
+  expect(files[0]).toMatch(/\.pdf$/);
+
+  await page.getByRole("button", { name: "Download class PDF" }).click();
+  await page
+    .getByRole("dialog", { name: /^Download class PDF/ })
+    .getByRole("button", { name: /^Download all/ })
+    .click();
+  await expect(page.getByText("Downloaded 1 report card.")).toBeVisible({ timeout: 30_000 });
+  await page.waitForTimeout(3_000);
+  expect(files).toHaveLength(2);
+});
