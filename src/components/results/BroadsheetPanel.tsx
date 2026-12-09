@@ -7,9 +7,10 @@ import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
 import { SelectField } from "@/components/ui/SelectField";
 import { SwitchField } from "@/components/ui/SwitchField";
+import { CheckboxField } from "@/components/ui/CheckboxField";
 import { getJson } from "@/components/auth/postJson";
 import { say, type BranchChoice } from "@/components/academics/common";
-import { BroadsheetPdfPages, BroadsheetSheet } from "@/components/results/BroadsheetSheet";
+import { BroadsheetPdfPages, BroadsheetSheet, broadsheetPdfPageCount } from "@/components/results/BroadsheetSheet";
 import { ALL_TERMS_PERIOD, type BroadsheetData } from "@/lib/academics/broadsheet-rules";
 import { downloadBroadsheetPdf } from "@/lib/academics/pdf-export";
 
@@ -41,6 +42,7 @@ export function BroadsheetPanel({
   onSelectBranch?: (id: string) => void;
   initialSessionId?: string;
   initialPeriodId?: string;
+  /// One class, or several separated by commas (the full page's link carries all the chosen classes).
   initialArmId?: string;
   showOpenPageLink?: boolean;
 }) {
@@ -54,10 +56,12 @@ export function BroadsheetPanel({
   const [options, setOptions] = useState<BroadsheetOptions | null>(null);
   const [sessionId, setSessionId] = useState("");
   const [periodId, setPeriodId] = useState("");
-  const [armId, setArmId] = useState("");
+  // The classes chosen (task 0173: several at once, on the screen, in print and in one PDF), kept in the order of the class list.
+  const [armIds, setArmIds] = useState<string[]>([]);
   const [includeUnpublished, setIncludeUnpublished] = useState(false);
-  const [broadsheet, setBroadsheet] = useState<BroadsheetData | null>(null);
+  const [sheets, setSheets] = useState<BroadsheetData[]>([]);
   const [loadingSheet, setLoadingSheet] = useState(false);
+  const loadRun = useRef(0);
   const [downloading, setDownloading] = useState(false);
   const pageRefs = useRef<(HTMLDivElement | null)[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -67,10 +71,10 @@ export function BroadsheetPanel({
     let live = true;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- loading broadsheet options on branch change
     setOptions(null);
-    setBroadsheet(null);
+    setSheets([]);
     setSessionId("");
     setPeriodId("");
-    setArmId("");
+    setArmIds([]);
     setIncludeUnpublished(false);
     void getJson(`/api/v1/academics/broadsheet/options?branchId=${encodeURIComponent(branchId)}`).then((r) => {
       if (!live) return;
@@ -93,10 +97,11 @@ export function BroadsheetPanel({
         setPeriodId(hasInitialPeriod && initialPeriodId ? initialPeriodId : (defaultPeriod?.id ?? ALL_TERMS_PERIOD));
       }
 
-      if (initialArmId && data.arms.some((a) => a.id === initialArmId)) {
-        setArmId(initialArmId);
+      const wanted = (initialArmId ?? "").split(",").filter((id) => data.arms.some((a) => a.id === id));
+      if (wanted.length > 0) {
+        setArmIds(data.arms.filter((a) => wanted.includes(a.id)).map((a) => a.id));
       } else if (data.arms.length === 1) {
-        setArmId(data.arms[0].id);
+        setArmIds([data.arms[0].id]);
       }
     });
     return () => {
@@ -106,37 +111,52 @@ export function BroadsheetPanel({
 
   const activeSession = options?.sessions.find((s) => s.id === sessionId) ?? null;
 
-  const loadBroadsheet = useCallback(async () => {
-    if (!sessionId || !periodId || !armId) {
-      setBroadsheet(null);
+  const loadBroadsheets = useCallback(async () => {
+    const run = ++loadRun.current;
+    if (!sessionId || !periodId || armIds.length === 0) {
+      setSheets([]);
       return;
     }
     setLoadingSheet(true);
-    const params = new URLSearchParams({
-      branchId,
-      sessionId,
-      periodId,
-      classArmId: armId,
-      ...(includeUnpublished ? { includeUnpublished: "true" } : {}),
-    });
-    const r = await getJson(`/api/v1/academics/broadsheet?${params.toString()}`);
+    // One request per class (the server answers one class at a time), four at a time; the answers are kept in the order of the list.
+    const found: (BroadsheetData | null)[] = armIds.map(() => null);
+    const failures: string[] = [];
+    let next = 0;
+    const worker = async () => {
+      while (next < armIds.length) {
+        const index = next++;
+        const params = new URLSearchParams({
+          branchId,
+          sessionId,
+          periodId,
+          classArmId: armIds[index],
+          ...(includeUnpublished ? { includeUnpublished: "true" } : {}),
+        });
+        const r = await getJson(`/api/v1/academics/broadsheet?${params.toString()}`);
+        if (r.ok) found[index] = (r.data as unknown as { broadsheet: BroadsheetData }).broadsheet;
+        else failures.push(say(r, "Couldn't load this broadsheet."));
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(4, armIds.length) }, worker));
+    if (run !== loadRun.current) return; // the choice changed while these were loading: the newer answer is the one to show
     setLoadingSheet(false);
-    if (!r.ok) {
-      setBroadsheet(null);
-      setError(say(r, "Couldn't load this broadsheet."));
-      return;
-    }
-    setError(null);
-    setBroadsheet((r.data as unknown as { broadsheet: BroadsheetData }).broadsheet);
-  }, [branchId, sessionId, periodId, armId, includeUnpublished]);
+    setSheets(found.filter((x): x is BroadsheetData => x !== null));
+    setError(
+      failures.length === 0
+        ? null
+        : failures.length === 1
+          ? failures[0]
+          : `${failures[0]} (${failures.length - 1} more class${failures.length === 2 ? "" : "es"} failed too.)`,
+    );
+  }, [branchId, sessionId, periodId, armIds, includeUnpublished]);
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- loading broadsheet when filters change
-    void loadBroadsheet();
-  }, [loadBroadsheet]);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- loading broadsheets when filters change
+    void loadBroadsheets();
+  }, [loadBroadsheets]);
 
   useEffect(() => {
-    if (!downloading || !broadsheet) return;
+    if (!downloading || sheets.length === 0) return;
     let cancelled = false;
     const frame = requestAnimationFrame(() => {
       const elements = pageRefs.current.filter((el): el is HTMLDivElement => el !== null);
@@ -144,8 +164,10 @@ export function BroadsheetPanel({
         if (!cancelled) setDownloading(false);
         return;
       }
-      const termPart = broadsheet.period ? broadsheet.period.label : "Combined";
-      const filename = `Broadsheet_${broadsheet.class.label}_${broadsheet.session.label}_${termPart}.pdf`;
+      const first = sheets[0];
+      const termPart = first.period ? first.period.label : "Combined";
+      const classPart = sheets.length === 1 ? first.class.label : `${sheets.length}_classes`;
+      const filename = `Broadsheet_${classPart}_${first.session.label}_${termPart}.pdf`;
       void downloadBroadsheetPdf(elements, filename)
         .catch(() => {
           if (!cancelled) setNotice({ variant: "error", text: "Couldn't generate the PDF." });
@@ -158,14 +180,20 @@ export function BroadsheetPanel({
       cancelled = true;
       cancelAnimationFrame(frame);
     };
-  }, [downloading, broadsheet, setNotice]);
+  }, [downloading, sheets, setNotice]);
 
   const fullPageParams = new URLSearchParams({ branch: branchId });
   if (sessionId) fullPageParams.set("session", sessionId);
   if (periodId) fullPageParams.set("period", periodId);
-  if (armId) fullPageParams.set("arm", armId);
+  if (armIds.length > 0) fullPageParams.set("arm", armIds.join(","));
 
-  const hasAnyScored = broadsheet?.rows.some((r) => r.total !== null) ?? false;
+  const hasAnyScored = sheets.some((sheet) => sheet.rows.some((r) => r.total !== null));
+  const unpublishedCount = sheets.reduce((n, sheet) => n + sheet.unpublishedCount, 0);
+  // Where each class's pages start in the PDF's list of pages.
+  const pageStarts = sheets.reduce<number[]>(
+    (starts, sheet, i) => [...starts, i === 0 ? 0 : starts[i - 1] + broadsheetPdfPageCount(sheets[i - 1].rows)],
+    [],
+  );
 
   return (
     <div className="space-y-6">
@@ -233,14 +261,38 @@ export function BroadsheetPanel({
                 { value: ALL_TERMS_PERIOD, label: "All terms (Combined)" },
               ]}
             />
-            <SelectField
-              label="Class"
-              value={armId}
-              onChange={(e) => setArmId(e.target.value)}
-              options={[{ value: "", label: "Choose…" }, ...options.arms.map((a) => ({ value: a.id, label: a.label }))]}
-            />
           </div>
         ) : null}
+
+        {options && !options.disabledBySetting && options.arms.length > 0 && options.sessions.length > 0 && (
+          <fieldset className="min-w-0">
+            <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+              <legend className="text-sm font-semibold text-fg">Classes</legend>
+              <div className="flex gap-2">
+                <Button variant="secondary" className="min-h-9 px-3 py-1.5" onClick={() => setArmIds(options.arms.map((a) => a.id))}>
+                  Select all
+                </Button>
+                <Button variant="secondary" className="min-h-9 px-3 py-1.5" disabled={armIds.length === 0} onClick={() => setArmIds([])}>
+                  Clear
+                </Button>
+              </div>
+            </div>
+            <div className="grid gap-x-4 rounded-2xl border border-line bg-surface px-3 py-1 sm:grid-cols-2 lg:grid-cols-3">
+              {options.arms.map((a) => (
+                <CheckboxField
+                  key={a.id}
+                  label={a.label}
+                  checked={armIds.includes(a.id)}
+                  onChange={(e) =>
+                    setArmIds((current) =>
+                      options.arms.filter((x) => (x.id === a.id ? e.target.checked : current.includes(x.id))).map((x) => x.id),
+                    )
+                  }
+                />
+              ))}
+            </div>
+          </fieldset>
+        )}
 
         {options?.canIncludeUnpublished && (
           <SwitchField
@@ -251,19 +303,19 @@ export function BroadsheetPanel({
         )}
       </div>
 
-      {loadingSheet && !broadsheet && (
+      {loadingSheet && sheets.length === 0 && (
         <p className="text-sm text-fg-muted print:hidden" aria-busy="true">
-          Loading broadsheet…
+          Loading {armIds.length === 1 ? "broadsheet" : "broadsheets"}…
         </p>
       )}
 
-      {broadsheet && (
+      {sheets.length > 0 && (
         <>
-          {!hasAnyScored && broadsheet.unpublishedCount > 0 && !includeUnpublished && (
+          {!hasAnyScored && unpublishedCount > 0 && !includeUnpublished && (
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-surface p-4 text-sm text-fg-2 print:hidden">
               <p>
                 {options?.canIncludeUnpublished
-                  ? `There are ${broadsheet.unpublishedCount} unpublished results in this class, which are hidden until published.`
+                  ? `There are ${unpublishedCount} unpublished results in ${sheets.length === 1 ? "this class" : "these classes"}, which are hidden until published.`
                   : "No published results for this term yet. Combined results appear here once an administrator publishes them."}
               </p>
               {options?.canIncludeUnpublished && (
@@ -276,7 +328,7 @@ export function BroadsheetPanel({
 
           <div className="flex flex-wrap items-center justify-end gap-2 print:hidden">
             <Button variant="secondary" onClick={() => window.print()}>
-              Print broadsheet
+              Print broadsheet{sheets.length > 1 ? "s" : ""}
             </Button>
             <Button
               variant="primary"
@@ -286,19 +338,26 @@ export function BroadsheetPanel({
                 setDownloading(true);
               }}
             >
-              Download PDF
+              Download PDF{sheets.length > 1 ? ` (${sheets.length} classes)` : ""}
             </Button>
           </div>
 
-          <BroadsheetSheet data={broadsheet} />
-          {downloading && (
-            <BroadsheetPdfPages
-              data={broadsheet}
-              setPageRef={(idx, el) => {
-                pageRefs.current[idx] = el;
-              }}
-            />
-          )}
+          {/* One sheet under another; in print each class starts on a new page. */}
+          <div className="space-y-6 print:space-y-0">
+            {sheets.map((sheet) => (
+              <BroadsheetSheet key={sheet.class.label + sheet.branch.id + (sheet.period?.id ?? "all")} data={sheet} />
+            ))}
+          </div>
+          {downloading &&
+            sheets.map((sheet, i) => (
+              <BroadsheetPdfPages
+                key={sheet.class.label + i}
+                data={sheet}
+                setPageRef={(idx, el) => {
+                  pageRefs.current[pageStarts[i] + idx] = el;
+                }}
+              />
+            ))}
         </>
       )}
     </div>
