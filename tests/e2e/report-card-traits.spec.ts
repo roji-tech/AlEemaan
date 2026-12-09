@@ -90,7 +90,11 @@ test("a senior card shows the template's trait sections, the dates and its colou
   await expect(card.getByRole("table", { name: "Character development" })).toBeVisible();
   await expect(card.getByRole("table", { name: "Practical skills" })).toBeVisible();
   await expect(card.getByRole("columnheader", { name: "Sign", exact: true })).toHaveCount(2); // the secondary cards print a SIGN column beside the rating
-  await expect(card.getByText("Next term begins:")).toBeVisible();
+  // The next term's date is the tag in the pupil block, after "No of times absent", on every card; the green line at the foot of the secondary cards is gone.
+  await expect(card.getByText("Next term starts on")).toBeVisible();
+  await expect(card.getByText("Next term begins:")).toHaveCount(0);
+  // The average stands in the empty cell of the TOTAL row (no line of its own below the table).
+  await expect(card.getByRole("row", { name: /^TOTAL/ }).getByText("Total average score in percentage")).toBeVisible();
   await expectAccessible(page, "the senior report card");
 
   await page.getByRole("button", { name: "Traits and attendance" }).click();

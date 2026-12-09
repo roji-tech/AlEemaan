@@ -931,7 +931,6 @@
 
 [Task file](0166-report-card-redesign.md). Built (green header band, no clipping, the PDF cuts between rows, the class PDF no longer built twice); in a pull request into dev, waiting for the maintainer's comparison with the paper cards.
 
-
 ## TASK-0167: Invitation history links to the person's profile (requested 2026-12-05)
 
 [Task file](0167-invitation-history-profile-link.md). An accepted invitation has "View profile": the staff file, or Users searched for the address. No migration.
@@ -947,3 +946,7 @@
 ## TASK-0170: The stamp photograph is cleaned and trimmed properly (requested 2026-12-09)
 
 [Task file](0170-stamp-cleanup.md). The upload kept the desk a stamp was photographed on, so nothing was trimmed. It now judges the paper's shade where the paper is, leaves out what lies beyond it, takes the paper's colour out of the ink's edges and trims at full detail. No migration; upload the stamp again to get the cleaned one.
+
+## TASK-0171: The stamp lies over the card in one of five places; foolscap or Legal when A4 is too short; smaller margins; attendance, next term and the section title redrawn (requested 2026-12-09)
+
+[Task file](0171-card-stamp-overlay-and-sheet.md). The stamp is laid over the foot of the comments (never makes the card longer), with an administrator's choice of Automatic or one of five equally spaced places (Left, Mid-left, Middle, Mid-right, Right) and its own on/off switch; the Signature/Date line stays at the foot of each comment box; the PDF margins are a little smaller; a card that A4 cannot hold goes on one foolscap (210 x 330 mm) or US Legal (216 x 356 mm) sheet, also inside a class download, after the top and bottom margin has given up to 2 mm each; a colon after each label in the pupil details; "1 Attendance" level with its table; "Next term starts on" moved from the attendance table to the pupil block as a one-line tag (nursery/primary cards); the section title "2 Cognitive ability" on a white tab whose lowest third overlaps the green table header. No migration.

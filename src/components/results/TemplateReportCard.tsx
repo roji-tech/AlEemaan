@@ -60,20 +60,37 @@ const dash = (n: number | null | undefined) => (n === null || n === undefined ? 
 function Field({ label, children, wide }: { label: string; children: ReactNode; wide?: boolean }) {
   return (
     <div className={`flex min-w-0 items-baseline gap-1.5 border-b border-dotted border-[#1a6b5a] py-[3px] ${wide ? "@xl:col-span-2" : ""}`}>
-      <dt className={`shrink-0 text-[9.5px] font-extrabold tracking-wide uppercase ${GREEN.ink}`}>{label}</dt>
+      <dt className={`shrink-0 text-[9.5px] font-extrabold tracking-wide uppercase ${GREEN.ink}`}>{label}:</dt>
       <dd className="min-w-0 font-semibold break-words">{children}</dd>
     </div>
   );
 }
 
-/// "1. Attendance": a numbered chip, the title and a rule to the edge, as the paper's section titles are numbered.
-function Section({ n, children }: { n: number; children: ReactNode }) {
+/// "Next term starts on" in the pupil block of EVERY card, nursery to senior (maintainer, 2026-12-09: moved out of the attendance table, "in a more beautifully designed way than the others", then "on one line ... remove the icon so it
+/// wouldn't fill more height"). Not a dotted line like the other facts but a small tag on ONE line: the label on a strip of the dark green, the date after it in bold on white. It sits in the block's
+/// free corner (after "No of times absent"), is only as wide as its text, and is no taller than the other facts, so it adds nothing to the card's height. A date in September ("30 September 2026") is the longest, and it needs about 255 px: the third column of the block is a little wider than the other two for it (1.35 against 1), which makes it 258 px at the PDF's width.
+function NextTerm({ date }: { date: string }) {
+  return (
+    <div className="my-px flex w-fit max-w-full items-stretch self-center justify-self-start overflow-hidden rounded-md border border-[#1a6b5a] bg-white whitespace-nowrap">
+      <dt className={`flex items-center px-1.5 text-[8px] font-extrabold tracking-wide uppercase ${BAND}`}>Next term starts on</dt>
+      <dd className="px-1.5 py-px text-[10.5px] leading-tight font-extrabold text-black">{date}</dd>
+    </div>
+  );
+}
+
+/// "2. Cognitive ability" and the later sections: a numbered chip, the title and a rule to the edge, as the paper's section titles are numbered (1. Attendance is drawn level with its table, below).
+/// `overlapsBand` (maintainer, 2026-12-09: "to create more vertical space, let 1/3 of the title overlap the top of the green background below it"): the title is drawn on a white tab whose lowest
+/// third (about 5 px of its 16) lies over the top of the table's green header, and the table moves up by that and by the gap that used to separate them (10 px in all). The tab is white so the dark
+/// title stays legible where it meets the dark green; the header's top left corner is empty (its words sit lower, in the middle), so nothing is covered. The rule stays above the band.
+function Section({ n, children, overlapsBand = false }: { n: number; children: ReactNode; overlapsBand?: boolean }) {
   return (
     <h3
-      className={`mt-2.5 mb-1 flex items-center gap-1.5 text-[11.5px] font-black tracking-wide uppercase print:mt-1.5 print:text-[9.5px] ${GREEN.ink} print:break-after-avoid`}
+      className={`mt-2.5 flex items-center gap-1.5 text-[11.5px] font-black tracking-wide uppercase print:mt-1.5 print:text-[9.5px] ${GREEN.ink} print:break-after-avoid ${overlapsBand ? "relative z-10 -mb-[6px]" : "mb-1"}`}
     >
-      <span className={`grid size-4 place-items-center rounded text-[10px] ${BAND}`}>{n}</span>
-      {children}
+      <span className={`flex items-center gap-1.5 ${overlapsBand ? `rounded-br-lg bg-white pr-2.5 ${EXACT}` : ""}`}>
+        <span className={`grid size-4 place-items-center rounded text-[10px] ${BAND}`}>{n}</span>
+        {children}
+      </span>
       <span aria-hidden="true" className="h-px flex-1 bg-[#1a6b5a]/45" />
     </h3>
   );
@@ -102,6 +119,36 @@ function SignLine({ label, note, children }: { label: string; note: string; chil
         <span>{label}</span>
         <span>{note}</span>
       </p>
+    </div>
+  );
+}
+
+/// The school's stamp, laid over the foot of the comments (task 0171): on the left, in the middle or on the right, as the school chose. It takes no room, so it can never make the card longer or
+/// push it onto a second page, and it lies over the boxes' lines as a stamp does on paper, but under their text (the boxes are positioned, so they are painted after it): a remark stays crisp
+/// where the stamp's ink shows through between the letters. It is as tall as the school's size says but never taller than the comments themselves, so a page break (which falls at the edge of
+/// this block) can never cut through it.
+///
+/// Five places, equally spaced (maintainer, 2026-12-09): the stamp's left edge stands at 0, 1/4, 1/2, 3/4 and all of the free room (the block's width less the stamp's own). A margin of that
+/// fraction of the block's width, moved back by the same fraction of the stamp's width, does it for a stamp of any size. The stamp's own box is kept whole (it does not shrink) and the box is
+/// as tall as the block, so the picture is capped by the block's height; and never wider than the block either (a wide stamp on a phone is shrunk to fit, not pushed past the card's edge).
+const STAMP_PLACE = {
+  LEFT: "",
+  LEFT_MIDDLE: "ml-[25%] -translate-x-1/4",
+  MIDDLE: "ml-[50%] -translate-x-1/2",
+  RIGHT_MIDDLE: "ml-[75%] -translate-x-3/4",
+  RIGHT: "ml-[100%] -translate-x-full",
+} as const;
+
+function StampOverlay({ signatures, primary }: { signatures: NonNullable<Card["signatures"]>; primary: boolean }) {
+  if (!signatures.stamp) return null;
+  const chosen = signatures.stampPosition ?? "AUTO";
+  // Automatic: over the headmaster's box in the middle of the three on a nursery or primary card, over the principal's box on the right of the two on a secondary one.
+  const place = chosen === "AUTO" ? (primary ? "MIDDLE" : "RIGHT") : chosen;
+  return (
+    <div className="pointer-events-none absolute inset-0 flex px-3 pb-3">
+      <div className={`flex h-full max-w-full shrink-0 items-end ${STAMP_PLACE[place]}`}>
+        <SignatureImage kind="STAMP" signature={signatures.stamp} />
+      </div>
     </div>
   );
 }
@@ -210,7 +257,7 @@ export function TemplateReportCard({ card, origin }: { card: Card; origin: strin
 
         <dl
           data-pdf-keep
-          className={`mt-1.5 grid grid-cols-1 gap-x-5 rounded-lg border ${GREEN.rule} ${TINT} px-3 py-1 @xl:grid-cols-2 @2xl:grid-cols-3`}
+          className={`mt-1.5 grid grid-cols-1 gap-x-5 rounded-lg border ${GREEN.rule} ${TINT} px-3 py-1 @xl:grid-cols-2 @2xl:grid-cols-[1fr_1fr_1.35fr]`}
         >
           <Field label="Name" wide>
             {card.student.name}
@@ -221,11 +268,23 @@ export function TemplateReportCard({ card, origin }: { card: Card; origin: strin
           <Field label="No in class">{dash(s.classSize)}</Field>
           <Field label="Position in class">{s.position === null ? "—" : ordinal(s.position)}</Field>
           <Field label="No of times absent">{dash(att?.timesAbsent.value)}</Field>
+          <NextTerm date={longDate(card.dates?.nextTermStarts)} />
         </dl>
 
-        <section aria-label="Attendance" data-pdf-keep className="print:break-inside-avoid">
-          <Section n={1}>Attendance</Section>
-          <div className="overflow-x-auto">
+        {/* The title stands level with its table, to the left of it (maintainer, 2026-12-09); on a narrow card (a phone) it is above the table with its rule, as the other titles are. */}
+        <section
+          aria-label="Attendance"
+          data-pdf-keep
+          className="mt-2.5 flex flex-col gap-1 @2xl:flex-row @2xl:items-center @2xl:gap-3 print:mt-1.5 print:break-inside-avoid"
+        >
+          <h3
+            className={`flex items-center gap-1.5 text-[11.5px] font-black tracking-wide uppercase @2xl:shrink-0 print:text-[9.5px] ${GREEN.ink}`}
+          >
+            <span className={`grid size-4 place-items-center rounded text-[10px] ${BAND}`}>1</span>
+            Attendance
+            <span aria-hidden="true" className="h-px flex-1 bg-[#1a6b5a]/45 @2xl:hidden" />
+          </h3>
+          <div className="min-w-0 flex-1 overflow-x-auto">
             <table className="w-full border-collapse text-center">
               <caption className="sr-only">Attendance</caption>
               <thead>
@@ -242,9 +301,6 @@ export function TemplateReportCard({ card, origin }: { card: Card; origin: strin
                         This term starts on
                       </th>
                       <th scope="col" className={CELL}>
-                        Next term starts on
-                      </th>
-                      <th scope="col" className={CELL}>
                         School closed on
                       </th>
                     </>
@@ -258,7 +314,6 @@ export function TemplateReportCard({ card, origin }: { card: Card; origin: strin
                   {primary && (
                     <>
                       <td className={CELL}>{longDate(card.dates?.termStarts)}</td>
-                      <td className={CELL}>{longDate(card.dates?.nextTermStarts)}</td>
                       <td className={CELL}>{longDate(card.dates?.schoolClosed)}</td>
                     </>
                   )}
@@ -268,7 +323,9 @@ export function TemplateReportCard({ card, origin }: { card: Card; origin: strin
           </div>
         </section>
 
-        <Section n={2}>{primary ? "Cognitive ability" : "Performance in subjects"}</Section>
+        <Section n={2} overlapsBand={card.subjects.length > 0 || Boolean(card.notOffered?.length)}>
+          {primary ? "Cognitive ability" : "Performance in subjects"}
+        </Section>
         {card.subjects.length === 0 && !card.notOffered?.length ? (
           <p className={`rounded border border-dashed ${GREEN.rule} p-3 text-center`}>No published results for this term yet.</p>
         ) : (
@@ -383,18 +440,22 @@ export function TemplateReportCard({ card, origin }: { card: Card; origin: strin
                   <td className={CELL}>{mark(sumOf((x) => x.caTotal))}</td>
                   <td className={CELL}>{mark(sumOf((x) => x.exam))}</td>
                   <td className={CELL}>{mark(s.totalScore)}</td>
-                  <td className={CELL} colSpan={afterTotal} />
+                  {/* The average stands in the long empty cell beside the totals (maintainer, 2026-12-09), which gives the card its own line back: the label, then the figure as a small white tag, aligned to the right. */}
+                  <td className={CELL} colSpan={afterTotal}>
+                    <span className="flex flex-wrap items-center justify-end gap-x-2 gap-y-0.5 text-right text-[9px] tracking-wide uppercase">
+                      <span>Total average score in percentage:</span>
+                      <strong
+                        className={`rounded border ${GREEN.rule} bg-white px-1.5 py-px text-[11px] leading-tight font-extrabold text-black print:text-[10px]`}
+                      >
+                        {s.average === null ? "—" : `${fmt(s.average)}%`}
+                      </strong>
+                    </span>
+                  </td>
                 </tr>
               </tbody>
             </table>
           </div>
         )}
-        <p
-          data-pdf-keep
-          className={`mt-1 rounded border ${GREEN.rule} px-2 py-1 text-center font-bold uppercase ${HEAD} print:break-inside-avoid`}
-        >
-          Total average score in percentage: {s.average === null ? "—" : `${fmt(s.average)}%`}
-        </p>
 
         {card.traits && card.traits.length > 0 && (
           <>
@@ -474,41 +535,37 @@ export function TemplateReportCard({ card, origin }: { card: Card; origin: strin
         <section
           data-pdf-keep
           aria-label="Comments"
-          className={`mt-2.5 grid grid-cols-1 gap-2 print:mt-1.5 ${primary ? "@2xl:grid-cols-3" : "@xl:grid-cols-2"}`}
+          className={`relative mt-2.5 grid grid-cols-1 gap-2 print:mt-1.5 ${primary ? "@2xl:grid-cols-3" : "@xl:grid-cols-2"}`}
         >
-          <div className={`rounded border border-l-4 ${GREEN.rule} border-l-[#1a6b5a] p-2 print:break-inside-avoid print:p-1`}>
+          {card.signatures?.stamp && <StampOverlay signatures={card.signatures} primary={primary} />}
+          <div
+            className={`relative flex flex-col justify-between rounded border border-l-4 ${GREEN.rule} border-l-[#1a6b5a] p-2 print:break-inside-avoid print:p-1`}
+          >
             <Remark label={primary ? "Class teacher's comment" : "Class teacher's report"} text={card.remarks.teacher} />
             <SignLine label="Signature" note="Date">
               {card.signatures?.teacher && <SignatureImage kind="TEACHER" signature={card.signatures.teacher} />}
             </SignLine>
           </div>
-          <div className={`rounded border border-l-4 ${GREEN.rule} border-l-[#1a6b5a] p-2 print:break-inside-avoid print:p-1`}>
+          <div
+            className={`relative flex flex-col justify-between rounded border border-l-4 ${GREEN.rule} border-l-[#1a6b5a] p-2 print:break-inside-avoid print:p-1`}
+          >
             <Remark
               label={`${primary ? "Headmaster / head mistress comment" : "Principal's report"}${card.school.principal ? ` (${card.school.principal})` : ""}`}
               text={card.remarks.principal}
             />
             <SignLine label="Signature" note="Date">
-              {(card.signatures?.principal || card.signatures?.stamp) && (
-                <>
-                  {card.signatures.principal && <SignatureImage kind="PRINCIPAL" signature={card.signatures.principal} />}
-                  {card.signatures.stamp && <SignatureImage kind="STAMP" signature={card.signatures.stamp} />}
-                </>
-              )}
+              {card.signatures?.principal && <SignatureImage kind="PRINCIPAL" signature={card.signatures.principal} />}
             </SignLine>
           </div>
           {primary && (
-            <div className={`rounded border border-l-4 ${GREEN.rule} border-l-[#1a6b5a] p-2 print:break-inside-avoid print:p-1`}>
+            <div
+              className={`relative flex flex-col justify-between rounded border border-l-4 ${GREEN.rule} border-l-[#1a6b5a] p-2 print:break-inside-avoid print:p-1`}
+            >
               <Remark label="Parent's / guardian's comment" text={null} />
               <SignLine label="Signature" note="Date" />
             </div>
           )}
         </section>
-
-        {secondary && (
-          <p className={`mt-2 rounded px-2 py-1 text-center font-bold uppercase ${BAND} print:break-inside-avoid`}>
-            Next term begins: {longDate(card.dates?.nextTermStarts)}
-          </p>
-        )}
 
         {card.layout?.options?.verifyLinks && card.subjects.some((x) => x.verificationToken) && (
           <section

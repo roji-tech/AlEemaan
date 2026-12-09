@@ -286,8 +286,9 @@ export async function signaturesForCard(branchId: string, classTeacherId: string
     };
     return {
       principal: await of("PRINCIPAL", settings.principal),
-      stamp: await of("STAMP", settings.stamp),
+      stamp: settings.stampEnabled ? await of("STAMP", settings.stamp) : null,
       teacher: await of("TEACHER", settings.teacher),
+      stampPosition: settings.stampPosition,
     };
   } catch (error) {
     // Before the migration has run, or a store that does not answer: the card prints with lines to sign on.
