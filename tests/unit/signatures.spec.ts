@@ -42,10 +42,21 @@ test("settings: the defaults without a row; a damaged row can only take the imag
   expect(readSettings("yes")).toMatchObject({ enabled: false });
   expect(readSettings({ enabled: true, principal: 9, stamp: 0, teacher: 2.5 })).toEqual({
     enabled: true,
+    stampEnabled: true,
     principal: 9,
     stamp: 4,
     teacher: 4,
+    stampPosition: "AUTO",
   });
+  // Task 0171: the stamp has its own switch. A row from before it existed keeps its stamp; a stored `false` takes it away; so does a value that is not a boolean.
+  expect(readSettings({ enabled: true }).stampEnabled).toBe(true);
+  expect(readSettings({ enabled: true, stampEnabled: false }).stampEnabled).toBe(false);
+  for (const bad of ["true", 1, null]) expect(readSettings({ enabled: true, stampEnabled: bad }).stampEnabled, String(bad)).toBe(false);
+  // Task 0171: where the stamp lies is one of five equally spaced places, or automatic; anything else is the default (automatic), and a stored choice is kept.
+  for (const place of ["LEFT", "LEFT_MIDDLE", "MIDDLE", "RIGHT_MIDDLE", "RIGHT"])
+    expect(readSettings({ enabled: true, stampPosition: place }).stampPosition, place).toBe(place);
+  for (const bad of ["left", "CENTRE", "MIDDLE_LEFT", 2, null, {}])
+    expect(readSettings({ enabled: true, stampPosition: bad }).stampPosition, String(bad)).toBe("AUTO");
   expect(heightClass("PRINCIPAL", 4)).toBe("h-10");
   expect(heightClass("STAMP", 99)).toBe(heightClass("STAMP", 4));
 });

@@ -5,14 +5,33 @@ import { getJson, sendJson } from "@/components/auth/postJson";
 import { SignatureSlot } from "@/components/signatures/SignatureSlot";
 import { Alert } from "@/components/ui/Alert";
 import { CollapsibleSection } from "@/components/ui/CollapsibleSection";
+import { SegmentedField } from "@/components/ui/SegmentedField";
 import { SwitchField } from "@/components/ui/SwitchField";
-import { SIZE_STEPS, heightClass, heightMillimetres, type SignatureKind, type SignatureSettings } from "@/lib/signatures/rules";
+import {
+  SIZE_STEPS,
+  STAMP_POSITIONS,
+  heightClass,
+  heightMillimetres,
+  type SignatureKind,
+  type SignatureSettings,
+  type StampPosition,
+} from "@/lib/signatures/rules";
 
 // Signatures and the stamp for report cards (task 0146), per school: Settings > Report signatures (superadmin) and Results > Templates (an administrator of the school). The switch and the
 // sizes save as they change; the preview shows the pictures at the chosen sizes on white paper.
 
 type Images = { principal: string | null; stamp: string | null };
 type SizeKey = "principal" | "stamp" | "teacher";
+
+const POSITION_LABELS: Record<StampPosition, string> = {
+  AUTO: "Automatic",
+  LEFT: "Left",
+  LEFT_MIDDLE: "Mid-left",
+  MIDDLE: "Middle",
+  RIGHT_MIDDLE: "Mid-right",
+  RIGHT: "Right",
+};
+const POSITIONS: { value: StampPosition; label: string }[] = STAMP_POSITIONS.map((value) => ({ value, label: POSITION_LABELS[value] }));
 
 const SIZES: { key: SizeKey; kind: SignatureKind; label: string }[] = [
   { key: "principal", kind: "PRINCIPAL", label: "Principal's signature size" },
@@ -106,6 +125,12 @@ function SchoolSignatures({ branch, showName }: { branch: { id: string; name: st
             checked={settings.enabled}
             onChange={(e) => change({ enabled: e.target.checked }, 0)}
           />
+          <SwitchField
+            label={<span>Print the school stamp</span>}
+            checked={settings.stampEnabled}
+            disabled={!settings.enabled}
+            onChange={(e) => change({ stampEnabled: e.target.checked }, 0)}
+          />
           <div className="grid gap-3 sm:grid-cols-2">
             <SignatureSlot
               title="Principal's signature"
@@ -124,7 +149,7 @@ function SchoolSignatures({ branch, showName }: { branch: { id: string; name: st
           </div>
           <p className="text-sm text-fg-muted">Each class teacher uploads their own signature on their Account page.</p>
           <div className="grid gap-4 sm:grid-cols-3">
-            {SIZES.map((s) => (
+            {SIZES.filter((s) => s.key !== "stamp" || settings.stampEnabled).map((s) => (
               <label key={s.key} className="block min-w-0 text-sm font-semibold text-fg">
                 {s.label}
                 <input
@@ -143,14 +168,27 @@ function SchoolSignatures({ branch, showName }: { branch: { id: string; name: st
               </label>
             ))}
           </div>
+          {settings.stampEnabled && (
+            <SegmentedField
+              label="Where the stamp lies along the bottom of the card"
+              name={`stamp-position-${branch.id}`}
+              value={settings.stampPosition}
+              options={POSITIONS}
+              wrap
+              onChange={(stampPosition) => change({ stampPosition: stampPosition as StampPosition }, 0)}
+            />
+          )}
           <div aria-label="Preview on paper" role="group" className="rounded-xl border border-line bg-white p-4">
             <div className="grid grid-cols-3 items-end gap-3">
               <Sample kind="TEACHER" size={settings.teacher} src={null} label="Class teacher" />
               <Sample kind="PRINCIPAL" size={settings.principal} src={images.principal} label="Principal" />
-              <Sample kind="STAMP" size={settings.stamp} src={images.stamp} label="Stamp" />
+              {settings.stampEnabled && <Sample kind="STAMP" size={settings.stamp} src={images.stamp} label="Stamp" />}
             </div>
           </div>
-          <p className="text-xs text-fg-muted">Large sizes can push a full report card onto a second page.</p>
+          <p className="text-xs text-fg-muted">
+            The stamp is laid over the foot of the comments and may cover what is under it, as on paper. It never makes a card longer, and
+            it is never taller than the comments. Large signature sizes can still push a full report card onto a second page.
+          </p>
         </div>
       )}
     </>

@@ -3,9 +3,27 @@
 import html2canvas from "html2canvas-pro";
 import { jsPDF } from "jspdf";
 
-/// `marginX` is the left and right margin of a report card page: 9/10 of the top and bottom one (maintainer, 2026-12-09).
-const A4_PORTRAIT = { width: 210, height: 297, margin: 8, marginX: 7.2 } as const;
+/// `margin` is the top and bottom of a report card page and `marginX` the left and right: 9/10 of it. All four were made a little smaller on 2026-12-09 (maintainer: from 8 and 7.2 mm).
+const A4_PORTRAIT = { width: 210, height: 297, margin: 7, marginX: 6.3 } as const;
 const A4_LANDSCAPE = { width: 297, height: 210, margin: 8 } as const;
+
+/// The sheet used when a card no longer fits one A4 page (task 0171): foolscap, also called F4. It is as wide as A4 (210 mm), so the card is drawn at exactly the same size and only the length
+/// differs (330 mm instead of 297); every school printer with a legal or foolscap tray takes it, and an A4-only printer scales it down. Used only when one A4 page cannot hold the card and one
+/// foolscap page can; a longer card is cut between rows over A4 pages, as before.
+const FOOLSCAP_PORTRAIT = { width: 210, height: 330 } as const;
+/// US Legal (8.5 x 14 in), the next sheet after foolscap (task 0171, maintainer asked for it): 6 mm wider and 26 mm longer than foolscap, and in the paper tray of nearly every office printer. It is
+/// wider than A4, so the card is drawn as wide as the same side margins allow (3% larger than on A4) instead of leaving wider margins; an A4 or foolscap printer scales the page down.
+const LEGAL_PORTRAIT = { width: 216, height: 356 } as const;
+/// The sheets a card is tried on, smallest first: it takes the first that holds it on one page.
+const SHEETS = [A4_PORTRAIT, FOOLSCAP_PORTRAIT, LEGAL_PORTRAIT] as const;
+/// A card at most this much longer than a sheet's printable height is drawn that much smaller to fit it. Drawing it smaller makes the left and right margins grow with it (a card shrunk by 15%
+/// has margins twice as wide; 3% already adds 2 mm), and the maintainer wants the same margins on every sheet. So this is only rounding room (it was 1.15 when A4 was the only sheet, task 0165):
+/// a card that is longer takes the larger sheet, or flows onto a second page (task 0171).
+const FIT_TOLERANCE = 1.005;
+/// The least top and bottom margin a card page is squeezed to when the card is only a little too tall for the normal one (task 0171, maintainer: "adjust the margin if content too long, not too much
+/// to disrupt printing"). Office printers cannot print the outer 3 to 4.2 mm of a sheet, and the card has its own white border inside the page margin, so 5 mm clips nothing. The left and right
+/// margins never change, so a squeezed page looks the same as the others. A card that needs more than this takes the next sheet.
+const MIN_MARGIN = 5;
 
 export function safePdfFilename(name: string): string {
   const clean = name.replace(/[^a-zA-Z0-9._-]+/g, "_").replace(/^_+|_+$/g, "");
@@ -83,18 +101,28 @@ async function appendReportCardToPdf(pdf: jsPDF, element: HTMLElement, isFirstPa
   const { dataUrl, width, height, breaks } = await capturePng(element);
   const contentW = A4_PORTRAIT.width - A4_PORTRAIT.marginX * 2;
   const contentH = A4_PORTRAIT.height - A4_PORTRAIT.margin * 2;
-  const naturalPdfH = (height * contentW) / width;
 
-  if (!isFirstPage) pdf.addPage("a4", "portrait");
+  // One page on the smallest sheet that holds the card: A4, else foolscap, else Legal. The card is drawn as wide as the sheet allows inside the same left and right margin, so a Legal page
+  // carries it a little larger and its height there is scaled with it. A card that is a little too tall for the normal top and bottom margin is let into a sheet by squeezing that margin,
+  // down to MIN_MARGIN, before the next sheet is used.
+  const sheet = SHEETS.find((s) => (height * (s.width - A4_PORTRAIT.marginX * 2)) / width <= (s.height - MIN_MARGIN * 2) * FIT_TOLERANCE);
 
-  if (naturalPdfH <= contentH * 1.15) {
-    const scale = Math.min(contentW / width, contentH / height);
+  if (sheet) {
+    if (sheet !== A4_PORTRAIT) {
+      pdf.addPage([sheet.width, sheet.height], "portrait");
+      if (isFirstPage) pdf.deletePage(1); // the document starts with an empty A4 page
+    } else if (!isFirstPage) pdf.addPage("a4", "portrait");
+    const scale = Math.min((sheet.width - A4_PORTRAIT.marginX * 2) / width, (sheet.height - MIN_MARGIN * 2) / height);
     const drawW = width * scale;
     const drawH = height * scale;
-    const x = (A4_PORTRAIT.width - drawW) / 2;
-    pdf.addImage(dataUrl, "PNG", x, A4_PORTRAIT.margin, drawW, drawH, undefined, "FAST");
+    const x = (sheet.width - drawW) / 2;
+    // The normal margin on top when there is room; when there is not, the room that is left shared equally between top and bottom (never under MIN_MARGIN).
+    const y = Math.min(A4_PORTRAIT.margin, (sheet.height - drawH) / 2);
+    pdf.addImage(dataUrl, "PNG", x, y, drawW, drawH, undefined, "FAST");
     return;
   }
+
+  if (!isFirstPage) pdf.addPage("a4", "portrait");
 
   const sourceImg = await loadImage(dataUrl);
   const slicePxH = Math.floor((contentH * width) / contentW);
@@ -126,7 +154,7 @@ async function appendReportCardToPdf(pdf: jsPDF, element: HTMLElement, isFirstPa
 
 /**
  * Exports a rendered report card element to a portrait A4 PDF file.
- * Single-page cards fit onto one A4 page; unusually tall cards slice cleanly across A4 pages.
+ * Single-page cards fit onto one A4 page, or one foolscap page (210 x 330 mm) or one US Legal page (216 x 356 mm) when the smaller sheet cannot hold them; unusually tall cards slice cleanly across A4 pages.
  */
 export async function downloadReportCardPdf(element: HTMLElement, filename: string): Promise<void> {
   await waitForAssets([element]);
