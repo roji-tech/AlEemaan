@@ -377,3 +377,56 @@ test("combined broadsheet page renders scores and downloads PDF for admins and c
   await page.goto(`/results/broadsheet?branch=${branch.id}`);
   await expect(page.getByText("Your administrator has turned off class broadsheets for class teachers in this branch.")).toBeVisible();
 });
+
+test("the broadsheet shows several classes and downloads them in one PDF; a wide table goes on a bigger sheet, never cut off (task 0173)", async ({
+  page,
+}) => {
+  const branch = await seedInstance();
+  const w = await resultsWorld(branch.id, "MULTI");
+  const admin = await createUser({ role: Role.ADMIN, superAdmin: false, name: "Admin Multi" });
+  // A second class and its pupil, and many more subjects than the page's width can hold on an A4 sheet at a readable size.
+  const armB = await db.classArm.create({ data: { branchId: branch.id, classGroupId: w.group.id, name: "B" } });
+  const second = await db.studentRecord.create({
+    data: {
+      branchId: branch.id,
+      firstName: "Bola",
+      lastName: "Second",
+      gender: "MALE",
+      dateOfBirth: new Date("2012-06-01"),
+      admissionNo: "ADM/MULTI/2",
+    },
+  });
+  await db.studentEnrollment.create({
+    data: { branchId: branch.id, studentId: second.id, sessionId: w.session.id, className: w.group.name, arm: "B", classArmId: armB.id },
+  });
+  for (let i = 1; i <= 16; i++) {
+    const subject = await db.subject.create({ data: { branchId: branch.id, name: `Subject number ${i} of the long list` } });
+    await db.subjectOffering.create({ data: { branchId: branch.id, classGroupId: w.group.id, subjectId: subject.id } });
+  }
+
+  await signInThroughUi(page, admin);
+  await page.goto(`/results/broadsheet?branch=${branch.id}`);
+  await expect(page.getByRole("article")).toHaveCount(0); // nothing is chosen yet
+  await page.getByRole("checkbox", { name: `${w.group.name} A`, exact: true }).check();
+  await expect(page.getByRole("article", { name: `Broadsheet for ${w.group.name} A` })).toBeVisible();
+  await page.getByRole("checkbox", { name: `${w.group.name} B`, exact: true }).check();
+  await expect(page.getByRole("article", { name: /^Broadsheet for/ })).toHaveCount(2);
+  await expect(page.getByRole("article", { name: `Broadsheet for ${w.group.name} B` })).toContainText("Bola Second");
+  await expectAccessible(page, "broadsheet page with two classes");
+
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Download PDF (2 classes)" }).click();
+  const pdf = await download;
+  expect(pdf.suggestedFilename()).toMatch(/^Broadsheet_2_classes_.+\.pdf$/);
+  const text = fs.readFileSync(await pdf.path()).toString("latin1");
+  expect(text.startsWith("%PDF")).toBe(true);
+  expect((text.match(/\/Type \/Page\b(?!s)/g) ?? []).length).toBe(2); // one page for each class
+  // 17 subjects: wider than an A4 sheet holds at a readable size, so both pages are A3 landscape (420 x 297 mm = 1190.55 x 841.89 pt).
+  expect((text.match(/\/MediaBox \[0 0 1190\.\d+ 841\.\d+\]/g) ?? []).length).toBe(2);
+
+  // Clear empties the page; Select all brings every class back.
+  await page.getByRole("button", { name: "Clear" }).click();
+  await expect(page.getByRole("article")).toHaveCount(0);
+  await page.getByRole("button", { name: "Select all" }).click();
+  await expect(page.getByRole("article", { name: /^Broadsheet for/ })).toHaveCount(2);
+});
