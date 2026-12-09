@@ -943,3 +943,7 @@
 ## TASK-0169: Snapshots of each saved draft (requested 2026-12-05)
 
 [Task file](0169-draft-snapshots.md). Every save that changes a mark keeps what it said and what it changed, shown in the Review history. Kept in the audit log: no migration.
+
+## TASK-0170: The stamp photograph is cleaned and trimmed properly (requested 2026-12-09)
+
+[Task file](0170-stamp-cleanup.md). The upload kept the desk a stamp was photographed on, so nothing was trimmed. It now judges the paper's shade where the paper is, leaves out what lies beyond it, takes the paper's colour out of the ink's edges and trims at full detail. No migration; upload the stamp again to get the cleaned one.
