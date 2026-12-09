@@ -334,8 +334,8 @@ export function CardsPanel({
           </div>
           <ReportCard card={card} origin={origin} />
           {downloading && (
-            <div data-theme="light" aria-hidden="true" className="pointer-events-none fixed top-0 -left-[99999px] z-[-1]">
-              <div ref={pdfRef} className="w-[794px] bg-white p-6 text-[#0f172a]">
+            <div data-theme="light" aria-hidden="true" className="pointer-events-none fixed top-0 left-[-99999px] z-[-1]">
+              <div ref={pdfRef} className="w-198.5 bg-white p-6 text-[#0f172a]">
                 <ReportCard card={card} origin={origin} />
               </div>
             </div>
@@ -394,14 +394,14 @@ export function CardsPanel({
         />
       )}
       {bulkCards && bulkCards.length > 0 && (
-        <div data-theme="light" aria-hidden="true" className="pointer-events-none fixed top-0 -left-[99999px] z-[-1]">
+        <div data-theme="light" aria-hidden="true" className="pointer-events-none fixed top-0 left-[-99999px] z-[-1]">
           {bulkCards.map((c, idx) => (
             <div
               key={c.student.id}
               ref={(el) => {
                 bulkRefs.current[idx] = el;
               }}
-              className="w-[794px] bg-white p-6 text-[#0f172a]"
+              className="w-198.5 bg-white p-6 text-[#0f172a]"
             >
               <ReportCard card={c} origin={origin} />
             </div>

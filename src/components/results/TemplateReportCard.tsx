@@ -17,11 +17,17 @@ export const isTemplateLayout = (code: string | undefined): code is TemplateLayo
   !!code && (TEMPLATE_LAYOUTS as readonly string[]).includes(code);
 
 const EXACT = "[print-color-adjust:exact] [-webkit-print-color-adjust:exact]";
-const BAND = `bg-[#1a6b5a] text-white ${EXACT}`;
-const HEAD = `bg-[#dcefe9] text-black ${EXACT}`;
-const TINT = `bg-[#eef7f4] text-black ${EXACT}`;
-const CELL = "border border-[#1a6b5a]/60 px-1.5 py-1 align-middle break-words print:px-0.5 print:py-px";
+const BAND = `bg-neutral-700 text-white ${EXACT}`;
+const HEAD = `bg-neutral-200 text-black ${EXACT}`;
+const TINT = `bg-neutral-100 text-black ${EXACT}`;
+const CELL = "border border-black px-1 py-0.5 align-middle break-words print:px-0.5 print:py-0";
 
+const LEVEL: Record<TemplateLayout, string> = {
+  PRESCHOOL: "(Pre-school)",
+  BASIC: "Basic class (Grade 1-6)",
+  JUNIOR: "Junior secondary school (Year 7-9)",
+  SENIOR: "Senior secondary school (Year 10 - 12)",
+};
 const fmt = (n: number) => String(Math.round(n * 100) / 100);
 const ordinal = (n: number) => {
   const s = ["th", "st", "nd", "rd"];
@@ -34,7 +40,7 @@ const dash = (n: number | null | undefined) => (n === null || n === undefined ? 
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="flex min-w-0 gap-1.5 border-b border-[#1a6b5a]/40 py-0.5">
+    <div className="flex min-w-0 gap-1.5 border-b border-black py-0.5">
       <dt className="shrink-0 text-[10px] font-bold tracking-wide uppercase">{label}</dt>
       <dd className="min-w-0 font-semibold break-words">{children}</dd>
     </div>
@@ -62,6 +68,9 @@ export function TemplateReportCard({ card, origin }: { card: Card; origin: strin
   const code = card.layout?.code as TemplateLayout;
   const primary = code === "PRESCHOOL" || code === "BASIC";
   const secondary = !primary;
+  const m = /^\s*al[-\s]?e+man\b[\s.,-]*/i.exec(card.school.name);
+  const brand = (m ? m[0].trim() : "Al-Eeman").toUpperCase();
+  const rest = m ? card.school.name.slice(m[0].length) : card.school.name;
   const s = card.summary;
   const mark = (n: number) => (card.blank ? "" : fmt(n));
   const terms = card.subjects[0]?.termScores ?? [];
@@ -77,19 +86,45 @@ export function TemplateReportCard({ card, origin }: { card: Card; origin: strin
     <article
       aria-label={`Report card for ${card.student.name}`}
       data-report-template={code}
-      className="mx-auto max-w-[250mm] rounded-xl border border-[#1a6b5a]/50 bg-white p-4 text-[12px] leading-snug text-black print:max-w-none print:rounded-none print:border-0 print:p-0 print:text-[9px] print:leading-tight"
+      className="mx-auto flex aspect-[186/273] max-w-[210mm] flex-col rounded-xl border border-black bg-white p-4 text-[11px] leading-snug text-black print:h-[273mm] print:max-w-none print:aspect-auto print:overflow-hidden print:rounded-none print:border-0 print:p-0 print:text-[9px] print:leading-tight"
     >
-      <header className={`flex items-center gap-4 rounded-lg px-4 py-3 print:rounded-none print:px-3 print:py-2 ${BAND}`}>
-        <div className="shrink-0 rounded-lg bg-white p-1.5">
-          <SiteImage src="/school-site/aleeman-logo.png" alt="" width={72} height={49} className="h-12 w-auto print:h-10" loading="eager" />
+      <header className="print:break-inside-avoid">
+        <div className="flex items-center gap-3">
+          <div className="shrink-0 text-center">
+            <SiteImage
+              src="/school-site/aleeman-logo.png"
+              alt=""
+              width={72}
+              height={49}
+              className="mx-auto h-12 w-auto grayscale print:h-11"
+              loading="eager"
+            />
+            {card.school.motto && <p className="text-[7px] font-semibold uppercase">Motto: {card.school.motto}</p>}
+          </div>
+          <div className="min-w-0 flex-1">
+            {primary ? (
+              <div className="flex items-end gap-1.5">
+                <span className="text-[44px] leading-none font-black tracking-tight print:text-[34px]">{brand}</span>
+                <span className="pb-1 text-[15px] leading-tight font-extrabold uppercase print:text-[12px]">{rest}</span>
+              </div>
+            ) : (
+              <h2 className="text-[19px] leading-tight font-black uppercase print:text-[15px]">{card.school.name}.</h2>
+            )}
+            {card.school.address && (
+              <p className={`px-1.5 py-0.5 text-[10px] font-extrabold uppercase print:text-[8px] ${primary ? "" : BAND}`}>
+                {card.school.address}
+              </p>
+            )}
+          </div>
         </div>
-        <div className="min-w-0 flex-1 text-center">
-          <h2 className="text-xl font-extrabold tracking-wide uppercase print:text-base">{card.school.name}</h2>
-          {card.school.address && <p className="text-[11px] print:text-[9px]">{card.school.address}</p>}
-          {card.school.motto && <p className="text-[11px] italic print:text-[9px]">&ldquo;{card.school.motto}&rdquo;</p>}
-          <p className="mt-1 text-sm font-bold tracking-widest uppercase print:text-[11px]">Report card</p>
-          <p className="text-[11px] font-semibold uppercase print:text-[9px]">
-            {card.period.label} · Session {card.period.session}
+        <div className="mt-0.5 flex items-end justify-between gap-3">
+          <div className="text-center">
+            <h3 className="text-[15px] leading-none font-black uppercase print:text-[12px]">Report card</h3>
+            <p className="text-[8px] font-bold uppercase">{LEVEL[code]}</p>
+          </div>
+          <p className="text-[13px] font-extrabold uppercase print:text-[10px]">
+            Term <span className="font-semibold normal-case underline">{card.period.label}</span> &nbsp; Session{" "}
+            <span className="font-semibold normal-case underline">{card.period.session}</span>
           </p>
         </div>
       </header>
@@ -100,8 +135,10 @@ export function TemplateReportCard({ card, origin }: { card: Card; origin: strin
         </p>
       )}
 
-      <dl className="mt-2 grid grid-cols-2 gap-x-4 sm:grid-cols-3 print:grid-cols-3">
-        <Field label="Name">{card.student.name}</Field>
+      <dl className="mt-1 grid grid-cols-2 gap-x-4">
+        <div className="col-span-2">
+          <Field label="Name">{card.student.name}</Field>
+        </div>
         <Field label="Date of birth">{longDate(card.student.dateOfBirth)}</Field>
         <Field label="Sex">{card.blank ? "—" : card.student.gender === "FEMALE" ? "Female" : "Male"}</Field>
         <Field label="Class">{card.class ? classText(card.class, card.layout?.options?.classArm === true) : "—"}</Field>
@@ -159,9 +196,9 @@ export function TemplateReportCard({ card, origin }: { card: Card; origin: strin
           role="region"
           aria-label="Subjects"
           tabIndex={0}
-          className="mt-2 overflow-x-auto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1a6b5a] print:overflow-visible"
+          className="mt-1 min-h-0 flex-1 overflow-x-auto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black print:overflow-visible"
         >
-          <table className="w-full min-w-[640px] border-collapse text-center print:min-w-0 print:text-[8.5px]">
+          <table className="h-full w-full min-w-[640px] border-collapse text-center print:min-w-0 print:text-[8px]">
             <caption className="sr-only">Subjects, marks and grades</caption>
             <thead>
               <tr className={HEAD}>
@@ -169,16 +206,24 @@ export function TemplateReportCard({ card, origin }: { card: Card; origin: strin
                   Subject
                 </th>
                 <th scope="col" className={CELL}>
-                  Mark obtainable
+                  <span className="inline-block h-[22mm] [writing-mode:vertical-rl] rotate-180 whitespace-nowrap print:h-[20mm]">
+                    Mark obtainable
+                  </span>
                 </th>
                 <th scope="col" className={CELL}>
-                  Continuous assess. score
+                  <span className="inline-block h-[22mm] [writing-mode:vertical-rl] rotate-180 whitespace-nowrap print:h-[20mm]">
+                    Continuous assess. score
+                  </span>
                 </th>
                 <th scope="col" className={CELL}>
-                  Exam score
+                  <span className="inline-block h-[22mm] [writing-mode:vertical-rl] rotate-180 whitespace-nowrap print:h-[20mm]">
+                    Exam score
+                  </span>
                 </th>
                 <th scope="col" className={CELL}>
-                  Total ({card.period.label} score)
+                  <span className="inline-block h-[22mm] [writing-mode:vertical-rl] rotate-180 whitespace-nowrap print:h-[20mm]">
+                    Total ({card.period.label} score)
+                  </span>
                 </th>
                 {earlier.map((t) => (
                   <th key={t.ordinal} scope="col" className={CELL}>
@@ -188,19 +233,27 @@ export function TemplateReportCard({ card, origin }: { card: Card; origin: strin
                 {hasAnnual && earlier.length > 0 && (
                   <>
                     <th scope="col" className={CELL}>
-                      Annual score
+                      <span className="inline-block h-[22mm] [writing-mode:vertical-rl] rotate-180 whitespace-nowrap print:h-[20mm]">
+                        Annual score
+                      </span>
                     </th>
                     <th scope="col" className={CELL}>
-                      Annual average in %
+                      <span className="inline-block h-[22mm] [writing-mode:vertical-rl] rotate-180 whitespace-nowrap print:h-[20mm]">
+                        Annual average in %
+                      </span>
                     </th>
                   </>
                 )}
                 <th scope="col" className={CELL}>
-                  Position
+                  <span className="inline-block h-[22mm] [writing-mode:vertical-rl] rotate-180 whitespace-nowrap print:h-[20mm]">
+                    Position
+                  </span>
                 </th>
                 {secondary && (
                   <th scope="col" className={CELL}>
-                    Grade
+                    <span className="inline-block h-[22mm] [writing-mode:vertical-rl] rotate-180 whitespace-nowrap print:h-[20mm]">
+                      Grade
+                    </span>
                   </th>
                 )}
                 <th scope="col" className={CELL}>
@@ -277,17 +330,25 @@ export function TemplateReportCard({ card, origin }: { card: Card; origin: strin
         {card.traits?.map((g) => (
           <div key={g.id} className="print:break-inside-avoid">
             <table className="w-full border-collapse">
-              <caption className={`px-2 py-1 text-left font-bold tracking-wide uppercase ${BAND}`}>{g.title}</caption>
+              <caption className={`px-2 py-0.5 text-left font-bold tracking-wide uppercase ${BAND}`}>{g.title}</caption>
               <thead>
                 <tr className={HEAD}>
                   <th scope="col" className={`${CELL} text-left`}>
                     Trait
                   </th>
-                  <th scope="col" className={`${CELL} w-14 text-center`}>
-                    Rating
-                  </th>
+                  {primary ? (
+                    [5, 4, 3, 2, 1].map((n) => (
+                      <th key={n} scope="col" className={`${CELL} w-5 text-center`}>
+                        {n}
+                      </th>
+                    ))
+                  ) : (
+                    <th scope="col" className={`${CELL} w-12 text-center`}>
+                      Rating
+                    </th>
+                  )}
                   {g.showSign && (
-                    <th scope="col" className={`${CELL} w-14 text-center`}>
+                    <th scope="col" className={`${CELL} w-12 text-center`}>
                       Sign
                     </th>
                   )}
@@ -299,7 +360,15 @@ export function TemplateReportCard({ card, origin }: { card: Card; origin: strin
                     <th scope="row" className={`${CELL} text-left font-medium`}>
                       {t.name}
                     </th>
-                    <td className={`${CELL} text-center font-bold`}>{t.rating ?? "—"}</td>
+                    {primary ? (
+                      [5, 4, 3, 2, 1].map((n) => (
+                        <td key={n} className={`${CELL} text-center font-bold`}>
+                          {t.rating === n ? "✓" : ""}
+                        </td>
+                      ))
+                    ) : (
+                      <td className={`${CELL} text-center font-bold`}>{t.rating ?? ""}</td>
+                    )}
                     {g.showSign && <td className={CELL} />}
                   </tr>
                 ))}
@@ -321,14 +390,14 @@ export function TemplateReportCard({ card, origin }: { card: Card; origin: strin
       )}
 
       <section aria-label="Comments" className="mt-2 grid gap-2 sm:grid-cols-2 print:grid-cols-2">
-        <div className="rounded border border-[#1a6b5a]/60 p-2 print:break-inside-avoid print:p-1">
+        <div className="rounded border border-black p-2 print:break-inside-avoid print:p-1">
           <h3 className="font-bold uppercase">{primary ? "Class teacher's comment" : "Class teacher's report"}</h3>
           <p className="min-h-8 whitespace-pre-line print:min-h-5">{card.remarks.teacher ?? ""}</p>
           <SignLine label="Signature" note="Date">
             {card.signatures?.teacher && <SignatureImage kind="TEACHER" signature={card.signatures.teacher} />}
           </SignLine>
         </div>
-        <div className="rounded border border-[#1a6b5a]/60 p-2 print:break-inside-avoid print:p-1">
+        <div className="rounded border border-black p-2 print:break-inside-avoid print:p-1">
           <h3 className="font-bold uppercase">
             {primary ? "Headmaster / head mistress comment" : "Principal's report"}
             {card.school.principal ? ` (${card.school.principal})` : ""}
@@ -344,7 +413,7 @@ export function TemplateReportCard({ card, origin }: { card: Card; origin: strin
           </SignLine>
         </div>
         {primary && (
-          <div className="rounded border border-[#1a6b5a]/60 p-2 sm:col-span-2 print:col-span-2 print:break-inside-avoid print:p-1">
+          <div className="rounded border border-black p-2 sm:col-span-2 print:col-span-2 print:break-inside-avoid print:p-1">
             <h3 className="font-bold uppercase">Parent&apos;s / guardian&apos;s comment</h3>
             <div className="h-8 print:h-3" />
             <SignLine label="Signature" note="Date" />
