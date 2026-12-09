@@ -3,7 +3,8 @@
 import html2canvas from "html2canvas-pro";
 import { jsPDF } from "jspdf";
 
-const A4_PORTRAIT = { width: 210, height: 297, margin: 8 } as const;
+/// `marginX` is the left and right margin of a report card page: 9/10 of the top and bottom one (maintainer, 2026-12-09).
+const A4_PORTRAIT = { width: 210, height: 297, margin: 8, marginX: 7.2 } as const;
 const A4_LANDSCAPE = { width: 297, height: 210, margin: 8 } as const;
 
 export function safePdfFilename(name: string): string {
@@ -80,7 +81,7 @@ async function capturePng(element: HTMLElement): Promise<{ dataUrl: string; widt
 
 async function appendReportCardToPdf(pdf: jsPDF, element: HTMLElement, isFirstPage: boolean): Promise<void> {
   const { dataUrl, width, height, breaks } = await capturePng(element);
-  const contentW = A4_PORTRAIT.width - A4_PORTRAIT.margin * 2;
+  const contentW = A4_PORTRAIT.width - A4_PORTRAIT.marginX * 2;
   const contentH = A4_PORTRAIT.height - A4_PORTRAIT.margin * 2;
   const naturalPdfH = (height * contentW) / width;
 
@@ -117,7 +118,7 @@ async function appendReportCardToPdf(pdf: jsPDF, element: HTMLElement, isFirstPa
     ctx.drawImage(sourceImg, 0, offsetY, width, partH, 0, 0, width, partH);
     if (page > 0) pdf.addPage("a4", "portrait");
     const drawH = (partH * contentW) / width;
-    pdf.addImage(canvas.toDataURL("image/png"), "PNG", A4_PORTRAIT.margin, A4_PORTRAIT.margin, contentW, drawH, undefined, "FAST");
+    pdf.addImage(canvas.toDataURL("image/png"), "PNG", A4_PORTRAIT.marginX, A4_PORTRAIT.margin, contentW, drawH, undefined, "FAST");
     offsetY += partH;
     page += 1;
   }

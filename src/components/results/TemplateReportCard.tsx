@@ -26,7 +26,6 @@ const EXACT = "[print-color-adjust:exact] [-webkit-print-color-adjust:exact]";
 /// The colour, in one place. GREEN is the logo's; the others are lighter and darker steps of it.
 const GREEN = {
   band: `bg-[#1a6b5a] text-white ${EXACT}`, // header and table heads: white on the dark green
-  deep: `bg-[#124d41] text-white ${EXACT}`, // the address strip
   head: `bg-[#dcefe9] text-[#0b3b31] ${EXACT}`, // light heads: trait columns, the total row
   tint: `bg-[#f1f8f6] text-black ${EXACT}`, // very light: stripes and boxes
   ink: "text-[#124d41]", // titles and labels
@@ -40,7 +39,7 @@ const CELL = `border ${GREEN.rule} px-1 py-[2px] align-middle break-words print:
 const CELL_ROOMY = `border ${GREEN.rule} px-1 py-2 align-middle break-words print:px-0.5 print:py-1`;
 /// A column heading that reads upward (the paper's number columns). It wraps in two lines when the words are long, so nothing is cut off.
 const UP =
-  "mx-auto inline-block max-h-[23mm] [writing-mode:vertical-rl] rotate-180 text-left text-[9.5px] leading-[1.15] font-semibold whitespace-normal print:max-h-[21mm] print:text-[8px]";
+  "mx-auto inline-block max-h-[17mm] [writing-mode:vertical-rl] rotate-180 text-left text-[9.5px] leading-[1.15] font-semibold whitespace-normal print:max-h-[16mm] print:text-[8px]";
 
 const LEVEL: Record<TemplateLayout, string> = {
   PRESCHOOL: "(Pre-school)",
@@ -77,6 +76,16 @@ function Section({ n, children }: { n: number; children: ReactNode }) {
       {children}
       <span aria-hidden="true" className="h-px flex-1 bg-[#1a6b5a]/45" />
     </h3>
+  );
+}
+
+/// A remark: the label in capitals, a colon, and the text straight after it on the same line while there is room (maintainer, 2026-12-09); a longer text wraps under the label as a normal
+/// paragraph. With no text the box keeps a little height to write in.
+function Remark({ label, text }: { label: string; text: string | null | undefined }) {
+  return (
+    <p className="min-h-7 whitespace-pre-line print:min-h-4">
+      <strong className={`font-bold uppercase ${GREEN.ink}`}>{label}:</strong> {text ?? ""}
+    </p>
   );
 }
 
@@ -161,13 +170,14 @@ export function TemplateReportCard({ card, origin }: { card: Card; origin: strin
             ) : (
               <h2 className="text-[18px] leading-tight font-black uppercase print:text-[14px]">{card.school.name}.</h2>
             )}
+            {/* The address sits directly under the school's name, inside the band (maintainer, 2026-12-09). */}
+            {card.school.address && (
+              <p className="mt-1 text-[10px] leading-snug font-semibold tracking-wide uppercase print:text-[7.5px]">
+                {card.school.address}
+              </p>
+            )}
           </div>
         </div>
-        {card.school.address && (
-          <p className={`px-3 py-1 text-center text-[9.5px] font-bold tracking-wide uppercase print:text-[7.5px] ${GREEN.deep}`}>
-            {card.school.address}
-          </p>
-        )}
       </header>
 
       <div className="px-3 pb-3 print:px-0 print:pb-0">
@@ -198,7 +208,10 @@ export function TemplateReportCard({ card, origin }: { card: Card; origin: strin
           </p>
         )}
 
-        <dl data-pdf-keep className={`mt-1.5 grid grid-cols-1 gap-x-5 rounded-lg border ${GREEN.rule} ${TINT} px-3 py-1 @xl:grid-cols-2`}>
+        <dl
+          data-pdf-keep
+          className={`mt-1.5 grid grid-cols-1 gap-x-5 rounded-lg border ${GREEN.rule} ${TINT} px-3 py-1 @xl:grid-cols-2 @2xl:grid-cols-3`}
+        >
           <Field label="Name" wide>
             {card.student.name}
           </Field>
@@ -276,7 +289,7 @@ export function TemplateReportCard({ card, origin }: { card: Card; origin: strin
                     <span className={UP}>Mark obtainable</span>
                   </th>
                   <th scope="col" className={CELL}>
-                    <span className={UP}>Continuous assess. score</span>
+                    <span className={UP}>CA score</span>
                   </th>
                   <th scope="col" className={CELL}>
                     <span className={UP}>Exam score</span>
@@ -295,7 +308,13 @@ export function TemplateReportCard({ card, origin }: { card: Card; origin: strin
                         <span className={UP}>Annual score</span>
                       </th>
                       <th scope="col" className={CELL}>
-                        <span className={UP}>Annual average in %</span>
+                        <span className={UP}>
+                          Annual
+                          <br />
+                          average
+                          <br />
+                          in&nbsp;%
+                        </span>
                       </th>
                     </>
                   )}
@@ -458,18 +477,16 @@ export function TemplateReportCard({ card, origin }: { card: Card; origin: strin
           className={`mt-2.5 grid grid-cols-1 gap-2 print:mt-1.5 ${primary ? "@2xl:grid-cols-3" : "@xl:grid-cols-2"}`}
         >
           <div className={`rounded border border-l-4 ${GREEN.rule} border-l-[#1a6b5a] p-2 print:break-inside-avoid print:p-1`}>
-            <h3 className={`font-bold uppercase ${GREEN.ink}`}>{primary ? "Class teacher's comment" : "Class teacher's report"}</h3>
-            <p className="min-h-7 whitespace-pre-line print:min-h-4">{card.remarks.teacher ?? ""}</p>
+            <Remark label={primary ? "Class teacher's comment" : "Class teacher's report"} text={card.remarks.teacher} />
             <SignLine label="Signature" note="Date">
               {card.signatures?.teacher && <SignatureImage kind="TEACHER" signature={card.signatures.teacher} />}
             </SignLine>
           </div>
           <div className={`rounded border border-l-4 ${GREEN.rule} border-l-[#1a6b5a] p-2 print:break-inside-avoid print:p-1`}>
-            <h3 className={`font-bold uppercase ${GREEN.ink}`}>
-              {primary ? "Headmaster / head mistress comment" : "Principal's report"}
-              {card.school.principal ? ` (${card.school.principal})` : ""}
-            </h3>
-            <p className="min-h-7 whitespace-pre-line print:min-h-4">{card.remarks.principal ?? ""}</p>
+            <Remark
+              label={`${primary ? "Headmaster / head mistress comment" : "Principal's report"}${card.school.principal ? ` (${card.school.principal})` : ""}`}
+              text={card.remarks.principal}
+            />
             <SignLine label="Signature" note="Date">
               {(card.signatures?.principal || card.signatures?.stamp) && (
                 <>
@@ -481,8 +498,7 @@ export function TemplateReportCard({ card, origin }: { card: Card; origin: strin
           </div>
           {primary && (
             <div className={`rounded border border-l-4 ${GREEN.rule} border-l-[#1a6b5a] p-2 print:break-inside-avoid print:p-1`}>
-              <h3 className={`font-bold uppercase ${GREEN.ink}`}>Parent&apos;s / guardian&apos;s comment</h3>
-              <div className="h-5 print:h-3" />
+              <Remark label="Parent's / guardian's comment" text={null} />
               <SignLine label="Signature" note="Date" />
             </div>
           )}
