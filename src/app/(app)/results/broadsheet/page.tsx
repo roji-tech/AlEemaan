@@ -4,7 +4,7 @@ import { prisma } from "@/lib/db";
 import { requirePageSession } from "@/lib/auth/page-session";
 import { adminScope, branchIdsFor, mayAdminister } from "@/lib/auth/branch-access";
 import { PageHeader } from "@/components/shell/PageHeader";
-import { BroadsheetPanel } from "@/components/results/BroadsheetPanel";
+import { BroadsheetFullPage } from "@/components/results/BroadsheetFullPage";
 
 export const metadata: Metadata = { title: "Combined Result (Broadsheet)" };
 export const dynamic = "force-dynamic";
@@ -52,9 +52,9 @@ export default async function BroadsheetPage({ searchParams }: { searchParams: P
           You don&apos;t belong to a branch with staff access yet.
         </p>
       ) : (
-        <BroadsheetPanel
+        <BroadsheetFullPage
           branches={branchChoices}
-          selectedBranchId={initialBranch}
+          initialBranchId={initialBranch ?? branchChoices[0].id}
           initialSessionId={one(query.session)}
           initialPeriodId={one(query.period)}
           initialArmId={one(query.arm)}

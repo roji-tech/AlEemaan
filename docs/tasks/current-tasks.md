@@ -954,3 +954,7 @@
 ## TASK-0173: The right header on the report cards; the card PDF the same on a phone; several classes on the broadsheet, and nothing cut off its PDF (requested 2026-12-09)
 
 [Task file](0173-card-header-mobile-pdf-broadsheet.md). The card prints the school's paper header (name by level, address, motto) while the school's details are empty and the big word accepts "Eemaan"; the PDF is drawn from a full-width copy of the card so a phone's download equals a desktop's; the broadsheet takes several classes (checkboxes, one PDF), its PDF page is as wide as its table, margins 6 mm, A3 landscape when A4 would make the table smaller than 80%. No migration, no new route.
+
+## TASK-0174: No content-security-policy errors when a PDF is downloaded; the open tab of Results is in the address; the broadsheet page's branch selector works (requested 2026-12-09)
+
+[Task file](0174-pdf-csp-and-results-tab-in-address.md). html2canvas-pro now gets the page's CSP nonce (`cspNonce`), so its `<style>` elements are allowed and the console stays clean on every card and broadsheet download (the policy is not loosened). The Results page keeps its open tab in `?tab=` like Academics (shared `useTabParam`). The broadsheet's own page can change branch again (it had a fixed branch and no handler; now the shared `?branch=` choice). No migration.
