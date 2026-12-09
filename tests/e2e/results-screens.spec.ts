@@ -156,6 +156,20 @@ for (const theme of ["dark", "light"] as const) {
       .first();
     await expect(group).toContainText("Submitted · 1");
     await expectAccessible(page, `results, review (${theme})`);
+    // Task 0168: search, status filter, grouping.
+    const queue = page.getByRole("region", { name: "Results waiting for you" });
+    await queue.getByLabel("Search").fill("zzz-nothing");
+    await expect(queue.getByText("Nothing matches.")).toBeVisible();
+    await queue.getByLabel("Search").fill(w.subject.name);
+    await expect(group).toBeVisible();
+    await queue.getByLabel("Status").selectOption("PUBLISHED");
+    await expect(queue.getByText("Nothing matches.")).toBeVisible();
+    await queue.getByLabel("Status").selectOption("");
+    await queue.getByLabel("Group by").selectOption("class");
+    await expect(queue.getByText(armLabel, { exact: true }).first()).toBeVisible();
+    await expect(queue.getByText("1 subject ·")).toBeVisible();
+    await queue.getByLabel("Group by").selectOption("none");
+    await queue.getByLabel("Search").fill("");
     await group.getByRole("button", { name: /^Approve 1 submitted/ }).click();
     await expect(group).toContainText("Approved · 1");
 

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Alert } from "@/components/ui/Alert";
 import { Collection, Item, ItemTile, type ItemFact } from "@/components/ui/Collection";
@@ -8,7 +9,7 @@ import { Pager, paginate } from "@/components/ui/Pager";
 import { getJson } from "@/components/auth/postJson";
 import { say } from "@/components/academics/common";
 import { ROLE_LABELS } from "@/lib/roles";
-import { historyState, historyText, isDeletedDraft, type HistoricInvitation } from "./model-history";
+import { historyState, historyText, isDeletedDraft, profileHref, type HistoricInvitation } from "./model-history";
 
 /// The invitations that are no longer open (task 0117, the maintainer, 2026-11-20: "can we keep the record of revoked invites"): accepted, revoked (by whom, when, why) and run out.
 /// Read from `GET /api/v1/invitations/history` when it is opened; the API scopes it like the open list.
@@ -62,6 +63,7 @@ export function InvitationHistory() {
             { label: "Role", value: ROLE_LABELS[invitation.role] },
           ];
           if (invitation.branchName) facts.push({ label: "Branch", value: invitation.branchName });
+          const profile = profileHref(invitation);
           return (
             <Item
               key={invitation.id}
@@ -76,6 +78,14 @@ export function InvitationHistory() {
               facts={facts}
             >
               <p className={state === "revoked" ? "font-medium text-danger-text" : "text-fg-muted"}>{historyText(invitation)}</p>
+              {profile && (
+                <Link
+                  href={profile}
+                  className="mt-1 inline-flex min-h-11 items-center rounded-md text-sm font-semibold text-brand-fg hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                >
+                  View profile<span className="sr-only"> of {invitation.email}</span>
+                </Link>
+              )}
             </Item>
           );
         })}
