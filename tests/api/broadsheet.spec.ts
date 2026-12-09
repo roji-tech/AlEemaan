@@ -112,7 +112,7 @@ test.describe("combined broadsheet API", () => {
       ]),
     ).toEqual([
       ["Zainab Bello", 90, 1, "A"],
-      ["Amina Yusuf", 65, 2, "C"],
+      [`${w.student.firstName} ${w.student.lastName}`, 65, 2, "C"],
     ]);
 
     // Class teacher cannot preview unpublished results (403)

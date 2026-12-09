@@ -10,6 +10,8 @@
 2. Each sheet in the list says **who and when**: "Submitted by Name · date" for results past draft; "Marks entered by Name · last changed date" for drafts. Several people are listed separately, with the latest time for each.
 3. **Branch** and **Term** sit side by side and wrap when there is no room.
 
+2026-12-05, later: the names and times in those lines are bold (commit d05a14a8, #431).
+
 ## Decisions
 
 - The scores are read from the **saved results**, not from today's assessment scheme. A sheet can be reviewed even when its scheme has since been changed or archived (0158), and what is shown is exactly what would be approved.

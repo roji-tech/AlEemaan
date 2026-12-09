@@ -1,3 +1,4 @@
+import { readSnapshot } from "@/lib/academics/draft-snapshot";
 import { classLabel } from "@/lib/academics/class-label";
 import { enteredByNames } from "@/lib/academics/results";
 import { templateForClass } from "@/lib/results/templates";
@@ -279,8 +280,18 @@ export async function resultHistory(branchId: string, resultId: string) {
     include: { actor: { select: { name: true, email: true } } },
     orderBy: [{ createdAt: "asc" }, { id: "asc" }],
   });
+  // Task 0169: the snapshot kept with a save (what the mark was before, and after).
+  const kept = rows.length
+    ? await prisma.auditLog.findMany({
+        where: { action: "RESULT_SNAPSHOT", targetType: "ResultAudit", targetId: { in: rows.map((r) => r.id) } },
+        select: { targetId: true, beforeValue: true, afterValue: true },
+      })
+    : [];
+  const snapshots = new Map(kept.map((k) => [k.targetId, { before: readSnapshot(k.beforeValue), after: readSnapshot(k.afterValue) }]));
   return rows.map((h) => ({
     id: h.id,
+    snapshot: snapshots.get(h.id)?.after ?? null,
+    snapshotBefore: snapshots.get(h.id)?.before ?? null,
     action: h.action,
     actorUserId: h.actorUserId,
     actorName: h.actor?.name ?? (h.actorUserId ? "Staff" : "System"),

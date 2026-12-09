@@ -1,3 +1,4 @@
+import "../support/env";
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import sharp from "sharp";
@@ -5,6 +6,7 @@ import { test, expect } from "../support/fixtures";
 import { Role, createUser, db, resetDatabase, seedInstance } from "../support/db";
 import { signInThroughUi, toasts } from "./helpers";
 import { makeClassTeacher, resultsWorld } from "../support/results-world";
+import { ensureReportTemplates } from "@/lib/results/seed-branch";
 
 // Signatures and the stamp on report cards (task 0146), desktop and phone, with axe: an administrator uploads and sizes them in Settings, a class teacher uploads their own on Account,
 // and a published card shows them.
@@ -58,6 +60,27 @@ test("upload in Settings, size it, add the teacher's own, and see them on a publ
       return (row?.value as { principal?: number } | undefined)?.principal;
     })
     .toBe(7);
+  // Task 0171: where the stamp lies is the school's choice (automatic until it chooses).
+  await expect(school.getByRole("radio", { name: "Automatic", exact: true })).toBeChecked();
+  // Six choices: automatic and five equally spaced places (exact names: "Left" is also part of "Mid-left").
+  await expect(school.getByRole("radio")).toHaveCount(6);
+  // The radios are visually hidden behind their buttons, so click the visible label like a person does.
+  await school.locator("label", { hasText: /^Mid-right$/ }).click();
+  await expect(school.getByRole("radio", { name: "Mid-right", exact: true })).toBeChecked();
+  await expect
+    .poll(async () => {
+      const row = await db.settingValue.findFirst({ where: { branchId: branch.id, key: "report.signatures" } });
+      return (row?.value as { stampPosition?: string } | undefined)?.stampPosition;
+    })
+    .toBe("RIGHT_MIDDLE");
+  await school.locator("label", { hasText: /^Left$/ }).click();
+  await expect(school.getByRole("radio", { name: "Left", exact: true })).toBeChecked();
+  await expect
+    .poll(async () => {
+      const row = await db.settingValue.findFirst({ where: { branchId: branch.id, key: "report.signatures" } });
+      return (row?.value as { stampPosition?: string } | undefined)?.stampPosition;
+    })
+    .toBe("LEFT");
   await expectAccessible(page, "the report signatures settings");
   expect(await noSideScroll(page)).toBe(true);
 
@@ -104,6 +127,41 @@ test("upload in Settings, size it, add the teacher's own, and see them on a publ
   await expect(card.getByAltText("School stamp")).toBeVisible();
   await expect(card.getByAltText("Class teacher's signature")).toBeVisible();
   expect((await card.getByAltText("Principal's signature").boundingBox())!.height).toBeCloseTo(64, 0); // step 7
+
   await expectAccessible(page, "a signed report card");
   expect(await noSideScroll(page)).toBe(true);
+
+  // Task 0171: on the school's coloured template card the stamp lies over the foot of the comments, at the school's chosen side, and is never taller than the comments, so it cannot make
+  // the card longer. The plain card above keeps the stamp in the principal's signature block.
+  await ensureReportTemplates(branch.id);
+  const template = await db.resultTemplate.findFirstOrThrow({ where: { branchId: branch.id, layoutCode: "SENIOR" } });
+  await db.resultTemplateClass.create({ data: { branchId: branch.id, templateId: template.id, classGroupId: w.group.id } });
+  await page.goto(`/results?tab=cards&branch=${branch.id}&arm=${w.arm.id}&student=${w.student.id}`);
+  const coloured = page.getByRole("article", { name: new RegExp(w.student.lastName) });
+  await expect(coloured).toHaveAttribute("data-report-template", "SENIOR");
+  await expect(coloured.getByAltText("School stamp")).toBeVisible();
+  const comments = (await coloured.getByRole("region", { name: "Comments" }).boundingBox())!;
+  const stamp = (await coloured.getByAltText("School stamp").boundingBox())!;
+  expect(stamp.height).toBeLessThanOrEqual(comments.height);
+  expect(stamp.y + stamp.height).toBeLessThanOrEqual(comments.y + comments.height + 1);
+  // "Left" was chosen: the room on the left is no more than on the right (equal when a wide stamp on a phone fills the whole block), and the stamp never sticks out of the block.
+  expect(stamp.x - comments.x, "left").toBeLessThanOrEqual(comments.x + comments.width - (stamp.x + stamp.width));
+  expect(stamp.x, "inside, left").toBeGreaterThanOrEqual(comments.x);
+  expect(stamp.x + stamp.width, "inside, right").toBeLessThanOrEqual(comments.x + comments.width + 1);
+  await expectAccessible(page, "a signed coloured report card");
+  expect(await noSideScroll(page)).toBe(true);
+
+  // The stamp's own switch takes only the stamp off the card.
+  await page.goto("/settings?tab=signatures");
+  await page.getByRole("region", { name: branch.name }).getByRole("switch", { name: "Print the school stamp" }).uncheck();
+  await expect
+    .poll(async () => {
+      const row = await db.settingValue.findFirst({ where: { branchId: branch.id, key: "report.signatures" } });
+      return (row?.value as { stampEnabled?: boolean } | undefined)?.stampEnabled;
+    })
+    .toBe(false);
+  await page.goto(`/results?tab=cards&branch=${branch.id}&arm=${w.arm.id}&student=${w.student.id}`);
+  const unstamped = page.getByRole("article", { name: new RegExp(w.student.lastName) });
+  await expect(unstamped.getByAltText("Principal's signature")).toBeVisible();
+  await expect(unstamped.getByAltText("School stamp")).toHaveCount(0);
 });

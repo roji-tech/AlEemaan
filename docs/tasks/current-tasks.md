@@ -915,3 +915,38 @@
 
 [Task file](0162-class-categories.md). A branch's own categories (Science, Art, Commercial, anything) on class arms; class subjects for every arm or for chosen categories; quicker choosing of pupils' optional subjects, in grid and list. Three releases: database (migration 20261207090000), categories, choosing.
 
+## TASK-0163: Class teachers write their remark; the class broadsheet (built 2026-12-08, documented 2026-12-09)
+
+[Task file](0163-class-teacher-remarks-and-broadsheet.md). A class teacher writes the teacher's remark; a combined results table for a class (one term or all terms) with print and PDF. Three switches, on by default. Live. No migration.
+
+## TASK-0164: Report card edit history, PDF downloads, a class PDF (built 2026-12-08, documented 2026-12-09)
+
+[Task file](0164-report-card-history-and-pdf.md). History of remark, trait and attendance edits; PDF instead of the HTML file; one PDF for a whole class. Live. No migration. One duplicated effect found, to be fixed.
+
+## TASK-0165: The four report cards drawn like the paper ones (built 2026-12-09, documented the same day)
+
+[Task file](0165-report-card-paper-layout.md). Live, not yet looked at in a browser; the maintainer wants it redesigned (0166).
+
+## TASK-0166: Redesign the four report cards, with the formal colour back (requested 2026-12-09)
+
+[Task file](0166-report-card-redesign.md). Built (green header band, no clipping, the PDF cuts between rows, the class PDF no longer built twice); in a pull request into dev, waiting for the maintainer's comparison with the paper cards.
+
+## TASK-0167: Invitation history links to the person's profile (requested 2026-12-05)
+
+[Task file](0167-invitation-history-profile-link.md). An accepted invitation has "View profile": the staff file, or Users searched for the address. No migration.
+
+## TASK-0168: Results > Review: search, status filter, grouping (requested 2026-12-05)
+
+[Task file](0168-review-search-and-grouping.md). Search, status, group by class or subject, each group folds. No migration.
+
+## TASK-0169: Snapshots of each saved draft (requested 2026-12-05)
+
+[Task file](0169-draft-snapshots.md). Every save that changes a mark keeps what it said and what it changed, shown in the Review history. Kept in the audit log: no migration.
+
+## TASK-0170: The stamp photograph is cleaned and trimmed properly (requested 2026-12-09)
+
+[Task file](0170-stamp-cleanup.md). The upload kept the desk a stamp was photographed on, so nothing was trimmed. It now judges the paper's shade where the paper is, leaves out what lies beyond it, takes the paper's colour out of the ink's edges and trims at full detail. No migration; upload the stamp again to get the cleaned one.
+
+## TASK-0171: The stamp lies over the card in one of five places; foolscap or Legal when A4 is too short; smaller margins; attendance, next term and the section title redrawn (requested 2026-12-09)
+
+[Task file](0171-card-stamp-overlay-and-sheet.md). The stamp is laid over the foot of the comments (never makes the card longer), with an administrator's choice of Automatic or one of five equally spaced places (Left, Mid-left, Middle, Mid-right, Right) and its own on/off switch; the Signature/Date line stays at the foot of each comment box; the PDF margins are a little smaller; a card that A4 cannot hold goes on one foolscap (210 x 330 mm) or US Legal (216 x 356 mm) sheet, also inside a class download, after the top and bottom margin has given up to 2 mm each; a colon after each label in the pupil details; "1 Attendance" level with its table; "Next term starts on" moved from the attendance table to the pupil block as a one-line tag (nursery/primary cards); the section title "2 Cognitive ability" on a white tab whose lowest third overlaps the green table header. No migration.

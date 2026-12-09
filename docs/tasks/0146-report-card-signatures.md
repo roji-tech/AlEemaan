@@ -28,7 +28,7 @@ The class teacher's signature is that of the class teacher of the arm on the car
 ## 3. How
 
 - **Storage:** a new table `ReportSignature` (one additive migration). `slot` is unique: `PRINCIPAL:<branch>`, `STAMP:<branch>` or `TEACHER:<staff record>`. Files go to the private image store (the one photographs use).
-- **The image:** JPEG, PNG or WebP up to 4 MB, judged by its bytes, decoded and drawn again as a PNG with no metadata. White paper becomes transparent (judged against the paper's own shade, so a phone photo of a signature works), and the empty margin is trimmed. A picture with no ink, or mostly dark, is refused with advice.
+- **The image:** JPEG, PNG or WebP up to 4 MB, judged by its bytes, decoded and drawn again as a PNG with no metadata. White paper becomes transparent (judged against the paper's own shade, so a phone photo of a signature works), and the empty margin is trimmed. (Improved in [0170](0170-stamp-cleanup.md): the shade is judged where the paper is, a desk beyond the paper is left out, dust is dropped.) A picture with no ink, or mostly dark, is refused with advice.
 - **Delivery:** the images travel **inside the card** as `data:` addresses. So they are covered by the card's own access check (staff, family portal), print without waiting for a second request, and are in the downloaded card. No new public or image address.
 - **Sizes:** fixed CSS classes per step (the content-security policy allows no inline styles).
 - **Where drawn:** the standard card, the four printed school cards, the Arabic sheet (principal's signature and stamp only: its other two lines are other offices) and the downloaded file.

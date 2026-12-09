@@ -29,6 +29,7 @@ const PUBLIC_SELECT = {
   expiresAt: true,
   acceptedAt: true,
   revokedAt: true,
+  staffRecordId: true,
   branch: { select: { name: true } },
   invitedBy: { select: { name: true } },
 } satisfies Prisma.InvitationSelect;
@@ -585,6 +586,8 @@ export async function listInvitationHistory(
       return {
         ...toPublic(row, now),
         acceptedAt: row.acceptedAt,
+        // Task 0167: an accepted invitation sent from a staff record links to that person's file; the history page links the rest to the Users search.
+        staffRecordId: row.acceptedAt ? row.staffRecordId : null,
         revokedAt: row.revokedAt,
         revokedByName: audit ? (nameOf.get(audit.actorUserId) ?? null) : null,
         revokedWhy: audit?.reason ?? null,
