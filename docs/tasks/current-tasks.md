@@ -915,3 +915,19 @@
 
 [Task file](0162-class-categories.md). A branch's own categories (Science, Art, Commercial, anything) on class arms; class subjects for every arm or for chosen categories; quicker choosing of pupils' optional subjects, in grid and list. Three releases: database (migration 20261207090000), categories, choosing.
 
+## TASK-0163: Class teachers write their remark; the class broadsheet (built 2026-12-08, documented 2026-12-09)
+
+[Task file](0163-class-teacher-remarks-and-broadsheet.md). A class teacher writes the teacher's remark; a combined results table for a class (one term or all terms) with print and PDF. Three switches, on by default. Live. No migration.
+
+## TASK-0164: Report card edit history, PDF downloads, a class PDF (built 2026-12-08, documented 2026-12-09)
+
+[Task file](0164-report-card-history-and-pdf.md). History of remark, trait and attendance edits; PDF instead of the HTML file; one PDF for a whole class. Live. No migration. One duplicated effect found, to be fixed.
+
+## TASK-0165: The four report cards drawn like the paper ones (built 2026-12-09, documented the same day)
+
+[Task file](0165-report-card-paper-layout.md). Live, not yet looked at in a browser; the maintainer wants it redesigned (0166).
+
+## TASK-0166: Redesign the four report cards, with the formal colour back (requested 2026-12-09)
+
+[Task file](0166-report-card-redesign.md). Built (green header band, no clipping, the PDF cuts between rows, the class PDF no longer built twice); in a pull request into dev, waiting for the maintainer's comparison with the paper cards.
+

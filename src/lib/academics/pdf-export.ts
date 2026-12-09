@@ -46,7 +46,23 @@ function loadImage(src: string): Promise<HTMLImageElement> {
   });
 }
 
-async function capturePng(element: HTMLElement): Promise<{ dataUrl: string; width: number; height: number }> {
+/// Where a page of a tall card may end without cutting through a row or through a block the card marks `data-pdf-keep` (its header, the trait tables, the comment boxes): the bottom of each
+/// body row and of each such block, except those inside another block. In canvas pixels, from the top, sorted. (Task 0166: before this a long card was cut at a fixed height, mid-row.)
+function safeBreaks(element: HTMLElement, pxPerCss: number): number[] {
+  const top = element.getBoundingClientRect().top;
+  const keeps = Array.from(element.querySelectorAll<HTMLElement>("[data-pdf-keep]")).map((e) => {
+    const r = e.getBoundingClientRect();
+    return [r.top - top, r.bottom - top] as const;
+  });
+  return Array.from(element.querySelectorAll<HTMLElement>("tbody tr, [data-pdf-keep]"))
+    .map((e) => e.getBoundingClientRect().bottom - top)
+    .filter((y) => !keeps.some(([a, b]) => y > a + 1 && y < b - 1))
+    .map((y) => Math.round(y * pxPerCss))
+    .sort((a, b) => a - b);
+}
+
+async function capturePng(element: HTMLElement): Promise<{ dataUrl: string; width: number; height: number; breaks: number[] }> {
+  const cssWidth = element.getBoundingClientRect().width;
   const canvas = await html2canvas(element, {
     scale: 2,
     backgroundColor: "#ffffff",
@@ -58,11 +74,12 @@ async function capturePng(element: HTMLElement): Promise<{ dataUrl: string; widt
     dataUrl: canvas.toDataURL("image/png"),
     width: canvas.width,
     height: canvas.height,
+    breaks: cssWidth > 0 ? safeBreaks(element, canvas.width / cssWidth) : [],
   };
 }
 
 async function appendReportCardToPdf(pdf: jsPDF, element: HTMLElement, isFirstPage: boolean): Promise<void> {
-  const { dataUrl, width, height } = await capturePng(element);
+  const { dataUrl, width, height, breaks } = await capturePng(element);
   const contentW = A4_PORTRAIT.width - A4_PORTRAIT.margin * 2;
   const contentH = A4_PORTRAIT.height - A4_PORTRAIT.margin * 2;
   const naturalPdfH = (height * contentW) / width;
@@ -83,7 +100,13 @@ async function appendReportCardToPdf(pdf: jsPDF, element: HTMLElement, isFirstPa
   let offsetY = 0;
   let page = 0;
   while (offsetY < height) {
-    const partH = Math.min(slicePxH, height - offsetY);
+    // End the page at the last safe line that still fills most of it; with none, at the full height.
+    let end = Math.min(offsetY + slicePxH, height);
+    if (end < height) {
+      const safe = breaks.filter((b) => b > offsetY + slicePxH * 0.4 && b <= end);
+      if (safe.length > 0) end = safe[safe.length - 1];
+    }
+    const partH = end - offsetY;
     const canvas = document.createElement("canvas");
     canvas.width = width;
     canvas.height = partH;

@@ -95,6 +95,6 @@ test.describe("broadsheet rules", () => {
       20,
     );
     expect(pages.map((p) => p.length)).toEqual([16, 20, 4]);
-    expect(REMARK_MAX_LENGTH).toBe(200);
+    expect(REMARK_MAX_LENGTH).toBe(120);
   });
 });
