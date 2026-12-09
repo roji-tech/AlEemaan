@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { isWebLink } from "@/lib/lms/attachments";
+import { DEFAULT_SCHOOL_NAME } from "@/lib/settings/school-defaults";
 
 /// The six details a school (and, since task 0115, a branch) prints about itself, with their rules: ONE definition, so the school's form and a branch's cannot drift apart.
 export const contactFields = {
@@ -20,7 +21,7 @@ export const contactFields = {
     .or(z.literal("")),
 };
 
-export const DEFAULT_SCHOOL_NAME = "Al-Eemaan Schools";
+export { DEFAULT_SCHOOL_NAME };
 
 export const schoolSettingsUpdateSchema = z.object({
   name: z.string().trim().min(2, "School name must be at least 2 characters").max(120),

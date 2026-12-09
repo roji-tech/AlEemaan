@@ -128,7 +128,7 @@ export function BroadsheetSheet({ data }: { data: BroadsheetData }) {
     <article
       aria-label={`Broadsheet for ${data.class.label}`}
       data-broadsheet-sheet
-      className={`${naskh.variable} rounded-2xl border border-[#cbd5e1] bg-white p-4 text-slate-900 shadow-card sm:p-6 print:rounded-none print:border-0 print:p-0 print:shadow-none`}
+      className={`${naskh.variable} rounded-2xl border border-[#cbd5e1] bg-white p-4 text-slate-900 shadow-card sm:p-6 print:break-after-page print:rounded-none print:border-0 print:p-0 print:shadow-none print:last:break-after-auto`}
     >
       <BroadsheetHeader data={data} />
       <BroadsheetBanner data={data} />
@@ -144,6 +144,13 @@ export function BroadsheetSheet({ data }: { data: BroadsheetData }) {
   );
 }
 
+const PDF_FIRST_PAGE_ROWS = 16;
+const PDF_NEXT_PAGE_ROWS = 20;
+
+/// How many pages a class takes in the PDF (the panel numbers the pages of several classes one after another with it).
+export const broadsheetPdfPageCount = (rows: readonly BroadsheetRow[]) =>
+  paginateBroadsheetRows(rows, PDF_FIRST_PAGE_ROWS, PDF_NEXT_PAGE_ROWS).length;
+
 export function BroadsheetPdfPages({
   data,
   setPageRef,
@@ -151,11 +158,12 @@ export function BroadsheetPdfPages({
   data: BroadsheetData;
   setPageRef: (index: number, el: HTMLDivElement | null) => void;
 }) {
-  const pages = paginateBroadsheetRows(data.rows, 16, 20);
+  const pages = paginateBroadsheetRows(data.rows, PDF_FIRST_PAGE_ROWS, PDF_NEXT_PAGE_ROWS);
+  // Each page is at least 1060 px wide and as wide as its table needs when the class has many subjects: a fixed width cut the right-hand columns off the PDF (task 0173).
   return (
     <div data-theme="light" aria-hidden="true" className={`${naskh.variable} pointer-events-none fixed top-0 -left-[99999px] z-[-1]`}>
       {pages.map((chunk, index) => (
-        <div key={index} ref={(el) => setPageRef(index, el)} className="w-[1060px] bg-white p-5 text-[#0f172a]">
+        <div key={index} ref={(el) => setPageRef(index, el)} className="w-max min-w-[1060px] bg-white p-5 text-[#0f172a]">
           {index === 0 ? (
             <>
               <BroadsheetHeader data={data} />

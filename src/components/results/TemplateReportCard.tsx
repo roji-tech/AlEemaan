@@ -5,6 +5,7 @@ import { legendLine } from "@/lib/results/grade-legend";
 import type { Card } from "@/components/results/ReportCard";
 import { SignatureImage } from "@/components/signatures/SignatureImage";
 import { classText } from "@/lib/academics/report-card-rules";
+import { cardHeader, splitBrand } from "@/lib/results/card-header";
 
 // The school's four printed report cards (task 0116, redrawn in 0165 and 0166): pre-school, basic, junior secondary and senior secondary. One component draws all four from the card's data, so the
 // subjects, the trait groups, the grade legend and the dates come from the class's template and the pupil's results, never from a list written here. The order and the wording follow the paper
@@ -159,9 +160,8 @@ export function TemplateReportCard({ card, origin }: { card: Card; origin: strin
   const code = card.layout?.code as TemplateLayout;
   const primary = code === "PRESCHOOL" || code === "BASIC";
   const secondary = !primary;
-  const m = /^\s*al[-\s]?e+man\b[\s.,-]*/i.exec(card.school.name);
-  const brand = (m ? m[0].trim() : "Al-Eeman").toUpperCase();
-  const rest = m ? card.school.name.slice(m[0].length) : card.school.name;
+  const header = cardHeader(card.school, primary);
+  const { brand, rest } = splitBrand(header.name);
   const s = card.summary;
   const mark = (n: number) => (card.blank ? "" : fmt(n));
   const terms = card.subjects[0]?.termScores ?? [];
@@ -206,7 +206,7 @@ export function TemplateReportCard({ card, origin }: { card: Card; origin: strin
               className="mx-auto h-11 w-auto print:h-10"
               loading="eager"
             />
-            {card.school.motto && <p className="text-[6.5px] leading-tight font-bold uppercase">Motto: {card.school.motto}</p>}
+            <p className="text-[6.5px] leading-tight font-bold uppercase">Motto: {header.motto}</p>
           </div>
           <div className="min-w-0 flex-1">
             {primary ? (
@@ -215,14 +215,10 @@ export function TemplateReportCard({ card, origin }: { card: Card; origin: strin
                 <span className="pb-0.5 text-[14px] leading-tight font-extrabold uppercase print:text-[11px]">{rest}</span>
               </div>
             ) : (
-              <h2 className="text-[18px] leading-tight font-black uppercase print:text-[14px]">{card.school.name}.</h2>
+              <h2 className="text-[18px] leading-tight font-black uppercase print:text-[14px]">{header.name}.</h2>
             )}
             {/* The address sits directly under the school's name, inside the band (maintainer, 2026-12-09). */}
-            {card.school.address && (
-              <p className="mt-1 text-[10px] leading-snug font-semibold tracking-wide uppercase print:text-[7.5px]">
-                {card.school.address}
-              </p>
-            )}
+            <p className="mt-1 text-[10px] leading-snug font-semibold tracking-wide uppercase print:text-[7.5px]">{header.address}</p>
           </div>
         </div>
       </header>
