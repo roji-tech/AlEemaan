@@ -5,7 +5,6 @@ import { jsPDF } from "jspdf";
 
 /// `margin` is the top and bottom of a report card page and `marginX` the left and right: 9/10 of it. All four were made a little smaller on 2026-12-09 (maintainer: from 8 and 7.2 mm).
 const A4_PORTRAIT = { width: 210, height: 297, margin: 7, marginX: 6.3 } as const;
-const A4_LANDSCAPE = { width: 297, height: 210, margin: 8 } as const;
 
 /// The sheet used when a card no longer fits one A4 page (task 0171): foolscap, also called F4. It is as wide as A4 (210 mm), so the card is drawn at exactly the same size and only the length
 /// differs (330 mm instead of 297); every school printer with a legal or foolscap tray takes it, and an A4-only printer scales it down. Used only when one A4 page cannot hold the card and one
@@ -97,8 +96,34 @@ async function capturePng(element: HTMLElement): Promise<{ dataUrl: string; widt
   };
 }
 
+/// The width a report card has on a large screen: its own largest width, A4's 210 mm (the card is `max-w-[210mm]`).
+const CARD_FULL_WIDTH_PX = 794;
+
+/// The card as the PDF should show it, whatever the screen the person is on (task 0173, maintainer 2026-12-09: "the download on mobile remains the same as large screens"). The card on a phone is
+/// laid out for a phone (one column, wrapped facts), and drawing THAT onto the page gave a phone's card in the PDF. So the PDF is drawn from a copy of the card laid out at the full width: the
+/// copy stands out of sight (far to the left, where it adds nothing to the page's width and cannot be scrolled to) for the moment the picture takes, then it is removed. Its width is set through
+/// the style object, which the page's content security policy allows (an inline style attribute is not).
+async function captureAtFullWidth(element: HTMLElement): Promise<Awaited<ReturnType<typeof capturePng>>> {
+  const host = document.createElement("div");
+  host.setAttribute("aria-hidden", "true");
+  host.style.position = "absolute";
+  host.style.top = "0";
+  host.style.left = "-100000px";
+  host.style.width = `${CARD_FULL_WIDTH_PX}px`;
+  host.style.pointerEvents = "none";
+  const copy = element.cloneNode(true) as HTMLElement;
+  host.appendChild(copy);
+  document.body.appendChild(host);
+  try {
+    await waitForAssets([copy]);
+    return await capturePng(copy);
+  } finally {
+    host.remove();
+  }
+}
+
 async function appendReportCardToPdf(pdf: jsPDF, element: HTMLElement, isFirstPage: boolean): Promise<void> {
-  const { dataUrl, width, height, breaks } = await capturePng(element);
+  const { dataUrl, width, height, breaks } = await captureAtFullWidth(element);
   const contentW = A4_PORTRAIT.width - A4_PORTRAIT.marginX * 2;
   const contentH = A4_PORTRAIT.height - A4_PORTRAIT.margin * 2;
 
@@ -176,24 +201,45 @@ export async function downloadBulkReportCardsPdf(elements: readonly HTMLElement[
   pdf.save(safePdfFilename(filename));
 }
 
+/// The landscape sheets a broadsheet page may be drawn on, smallest first (task 0173). A4 is used while the table can stay at 80% of its on-screen size or more; a wider table (many subjects) goes
+/// on A3, which a school's printer may also scale down to A4 when it prints "fit to page". Margins are 6 mm all round, so the table has as much of the sheet as the printer's own margin allows.
+const BROADSHEET_SHEETS = [
+  { width: 297, height: 210 },
+  { width: 420, height: 297 },
+] as const;
+const BROADSHEET_MARGIN = 6;
+const BROADSHEET_MIN_SCALE = 0.8;
+const MM_PER_CSS_PX = 25.4 / 96;
+
 /**
- * Exports pre-paginated broadsheet page elements to a landscape A4 PDF file.
+ * Exports pre-paginated broadsheet page elements to a landscape PDF file: one sheet per page element, in order (several classes make one file). The elements are drawn at their own full width
+ * (the page host does not cut them off), then each is fitted onto the smallest sheet that keeps the table at least 80% of its on-screen size.
  */
 export async function downloadBroadsheetPdf(pageElements: readonly HTMLElement[], filename: string): Promise<void> {
   if (pageElements.length === 0) return;
   await waitForAssets(pageElements);
-  const contentW = A4_LANDSCAPE.width - A4_LANDSCAPE.margin * 2;
-  const contentH = A4_LANDSCAPE.height - A4_LANDSCAPE.margin * 2;
   const pdf = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4", compress: true });
 
   for (let i = 0; i < pageElements.length; i++) {
-    if (i > 0) pdf.addPage("a4", "landscape");
     const { dataUrl, width, height } = await capturePng(pageElements[i]);
-    const scale = Math.min(contentW / width, contentH / height);
+    // The picture is taken at twice the screen's size, so one of its pixels is half a CSS pixel.
+    const fit = (sheet: (typeof BROADSHEET_SHEETS)[number]) =>
+      Math.min((sheet.width - BROADSHEET_MARGIN * 2) / width, (sheet.height - BROADSHEET_MARGIN * 2) / height);
+    const sheet =
+      BROADSHEET_SHEETS.find((s) => (fit(s) * 2) / MM_PER_CSS_PX >= BROADSHEET_MIN_SCALE) ??
+      BROADSHEET_SHEETS[BROADSHEET_SHEETS.length - 1];
+    if (i === 0) {
+      if (sheet !== BROADSHEET_SHEETS[0]) {
+        pdf.addPage([sheet.width, sheet.height], "landscape");
+        pdf.deletePage(1); // the document starts with an empty A4 page
+      }
+    } else {
+      pdf.addPage([sheet.width, sheet.height], "landscape");
+    }
+    const scale = fit(sheet);
     const drawW = width * scale;
     const drawH = height * scale;
-    const x = (A4_LANDSCAPE.width - drawW) / 2;
-    pdf.addImage(dataUrl, "PNG", x, A4_LANDSCAPE.margin, drawW, drawH, undefined, "FAST");
+    pdf.addImage(dataUrl, "PNG", (sheet.width - drawW) / 2, BROADSHEET_MARGIN, drawW, drawH, undefined, "FAST");
   }
 
   pdf.save(safePdfFilename(filename));

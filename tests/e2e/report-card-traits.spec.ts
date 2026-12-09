@@ -87,6 +87,7 @@ test("a senior card shows the template's trait sections, the dates and its colou
   await seedResult(w, branch.id, "DRAFT");
   const card = await openCard(page, w, true);
   await expect(card).toHaveAttribute("data-report-template", "SENIOR");
+  await expect(card.getByRole("heading", { level: 2 })).toHaveText("Al-Eeman School of Science and Arabic Studies.");
   await expect(card.getByRole("table", { name: "Character development" })).toBeVisible();
   await expect(card.getByRole("table", { name: "Practical skills" })).toBeVisible();
   await expect(card.getByRole("columnheader", { name: "Sign", exact: true })).toHaveCount(2); // the secondary cards print a SIGN column beside the rating
@@ -128,6 +129,11 @@ test("a pre-school card has the psychomotor and affective sections and the term'
   await seedResult(w, branch.id, "DRAFT");
   const card = await openCard(page, w, true);
   await expect(card).toHaveAttribute("data-report-template", "PRESCHOOL");
+  // Task 0173: a school that has not filled in its details prints the header of its paper cards, not its generic name twice.
+  await expect(card.getByText("Nursery and Primary School", { exact: true })).toBeVisible();
+  await expect(card.getByText("Kamjat Bus-Stop, Opeyemi Street, Off Gbagi Market, New Ife Road, Ibadan.")).toBeVisible();
+  await expect(card.getByText("Motto: Second to none")).toBeVisible();
+  await expect(card.getByText("Al-Eemaan Schools")).toHaveCount(0);
   await expect(card.getByRole("table", { name: "Psychomotor skill" })).toBeVisible();
   await expect(card.getByRole("table", { name: "Affective domain" })).toBeVisible();
   await expect(card.getByRole("row", { name: /^Verbal fluency/ })).toBeVisible();
