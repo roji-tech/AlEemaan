@@ -79,6 +79,19 @@ function safeBreaks(element: HTMLElement, pxPerCss: number): number[] {
     .sort((a, b) => a - b);
 }
 
+/// The page's content-security-policy nonce (the policy is `style-src 'self' 'nonce-…'`, a fresh nonce per response). html2canvas draws from a copy of the page and puts `<style>` elements in it; without
+/// the nonce the browser blocks each one and logs "Applying inline style violates the following Content Security Policy" (maintainer 2026-12-09, seen on every PDF download). Next stamps the nonce on its own
+/// scripts, and a script's `nonce` property still returns it (the attribute itself is hidden from the page). Nothing is read from the user's data, and nothing is sent anywhere: the value is handed to the
+/// library running in this same page. Only a value shaped like a nonce is passed on, so a missing or odd one just means the old behaviour.
+function pageCspNonce(): string | undefined {
+  try {
+    const nonce = document.querySelector<HTMLScriptElement>("script[nonce]")?.nonce;
+    return nonce && nonce.length >= 16 && /^[A-Za-z0-9+/=_-]+$/.test(nonce) ? nonce : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 async function capturePng(element: HTMLElement): Promise<{ dataUrl: string; width: number; height: number; breaks: number[] }> {
   const cssWidth = element.getBoundingClientRect().width;
   const canvas = await html2canvas(element, {
@@ -86,6 +99,7 @@ async function capturePng(element: HTMLElement): Promise<{ dataUrl: string; widt
     backgroundColor: "#ffffff",
     useCORS: true,
     logging: false,
+    cspNonce: pageCspNonce(),
     ignoreElements: (el) => el.classList.contains("print:hidden"),
   });
   return {

@@ -23,6 +23,16 @@ const SHOTS = path.resolve(__dirname, "../../out/screenshots");
 fs.mkdirSync(SHOTS, { recursive: true });
 const dialog = (page: Page) => page.getByRole("dialog");
 
+/// Content-security-policy complaints the browser prints to the console (task 0174: "Applying inline style violates the following Content Security Policy", seen on every PDF download).
+/// Start it before the page does the work, read it after; it must stay empty.
+function watchCspViolations(page: Page): string[] {
+  const seen: string[] = [];
+  page.on("console", (message) => {
+    if (/Content Security Policy/i.test(message.text())) seen.push(message.text().slice(0, 300));
+  });
+  return seen;
+}
+
 test.afterAll(async () => {
   await resetDatabase(); // published results cannot be deleted row by row, and a later screen spec expects an empty branch
 });
@@ -208,12 +218,14 @@ for (const theme of ["dark", "light"] as const) {
     await expect(page.getByLabel("Teacher's remark")).toBeDisabled();
     await expectAccessible(page, `results, report card (${theme})`);
     await page.screenshot({ path: `${SHOTS}/aleemaan-results-card-${theme}.png`, fullPage: true });
+    const cardCsp = watchCspViolations(page);
     const cardPdfDownload = page.waitForEvent("download");
     await page.getByRole("button", { name: "Download report card" }).click();
     const cardPdf = await cardPdfDownload;
     expect(cardPdf.suggestedFilename()).toMatch(/^ReportCard_.+\.pdf$/);
     const cardPdfBytes = fs.readFileSync(await cardPdf.path());
     expect(cardPdfBytes.subarray(0, 4).toString("ascii")).toBe("%PDF");
+    expect(cardCsp, "drawing the card's PDF must not make the browser report a content security policy violation").toEqual([]);
 
     // print: only the card remains
     await page.emulateMedia({ media: "print" });
@@ -404,6 +416,7 @@ test("the broadsheet shows several classes and downloads them in one PDF; a wide
     await db.subjectOffering.create({ data: { branchId: branch.id, classGroupId: w.group.id, subjectId: subject.id } });
   }
 
+  const cspViolations = watchCspViolations(page);
   await signInThroughUi(page, admin);
   await page.goto(`/results/broadsheet?branch=${branch.id}`);
   await expect(page.getByRole("article")).toHaveCount(0); // nothing is chosen yet
@@ -423,10 +436,80 @@ test("the broadsheet shows several classes and downloads them in one PDF; a wide
   expect((text.match(/\/Type \/Page\b(?!s)/g) ?? []).length).toBe(2); // one page for each class
   // 17 subjects: wider than an A4 sheet holds at a readable size, so both pages are A3 landscape (420 x 297 mm = 1190.55 x 841.89 pt).
   expect((text.match(/\/MediaBox \[0 0 1190\.\d+ 841\.\d+\]/g) ?? []).length).toBe(2);
+  expect(cspViolations, "drawing the PDF must not make the browser report a content security policy violation").toEqual([]);
 
   // Clear empties the page; Select all brings every class back.
   await page.getByRole("button", { name: "Clear" }).click();
   await expect(page.getByRole("article")).toHaveCount(0);
   await page.getByRole("button", { name: "Select all" }).click();
   await expect(page.getByRole("article", { name: /^Broadsheet for/ })).toHaveCount(2);
+});
+
+test("the open tab of Results is in the address, like Academics: choosing one rewrites it, a reload keeps it, a name nobody has opens the first (task 0174)", async ({
+  page,
+}) => {
+  const branch = await seedInstance();
+  await resultsWorld(branch.id, "TABS");
+  const admin = await createUser({ role: Role.ADMIN, superAdmin: false, name: "Admin Tabs" });
+  await signInThroughUi(page, admin);
+
+  await page.goto("/results");
+  const tab = (name: string) => page.getByRole("tab", { name, exact: true });
+  await expect(tab("Enter marks")).toHaveAttribute("aria-selected", "true");
+
+  await tab("Report cards").click();
+  await expect(page).toHaveURL(/[?&]tab=cards(&|$)/);
+  await expect(tab("Report cards")).toHaveAttribute("aria-selected", "true");
+  await tab("Broadsheet").click();
+  await expect(page).toHaveURL(/[?&]tab=broadsheet(&|$)/);
+
+  // A reload, or a link sent to a colleague, opens the same tab.
+  await page.reload();
+  await expect(tab("Broadsheet")).toHaveAttribute("aria-selected", "true");
+  await page.goto("/results?tab=review");
+  await expect(tab("Review")).toHaveAttribute("aria-selected", "true");
+
+  // The keyboard moves between tabs and the address follows.
+  await tab("Review").focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(page).toHaveURL(/[?&]tab=cards(&|$)/);
+
+  // A tab nobody has (an old link, a guess) is never trusted: the first tab opens.
+  await page.goto("/results?tab=does-not-exist");
+  await expect(tab("Enter marks")).toHaveAttribute("aria-selected", "true");
+});
+
+test("the broadsheet's own page changes branch and the address follows; the new branch starts from its own session and classes (task 0174)", async ({
+  page,
+}) => {
+  const first = await seedInstance();
+  const a = await resultsWorld(first.id, "BRA");
+  const second = await db.branch.create({ data: { name: "Second Branch" } });
+  const b = await resultsWorld(second.id, "BRB");
+  const admin = await createUser({ role: Role.ADMIN, superAdmin: true, name: "Admin Branches" });
+  await signInThroughUi(page, admin);
+
+  // Opened from a link that names the first branch and one of its classes.
+  await page.goto(`/results/broadsheet?branch=${first.id}&arm=${a.arm.id}`);
+  const classA = page.getByRole("checkbox", { name: `${a.group.name} A`, exact: true });
+  await expect(classA).toBeChecked();
+  await expect(page.getByRole("article", { name: `Broadsheet for ${a.group.name} A` })).toBeVisible();
+
+  // Choosing the other branch rewrites the address, drops the first branch's class from it, and loads the other branch's classes.
+  await page.getByRole("combobox", { name: "Branch" }).selectOption(second.id);
+  await expect(page).toHaveURL(new RegExp(`[?&]branch=${second.id}(&|$)`));
+  expect(new URL(page.url()).searchParams.has("arm")).toBe(false);
+  const classB = page.getByRole("checkbox", { name: `${b.group.name} A`, exact: true });
+  await expect(classB).toBeVisible();
+  await expect(classA).toHaveCount(0);
+  await classB.check();
+  await expect(page.getByRole("article", { name: `Broadsheet for ${b.group.name} A` })).toContainText(`Amina Yusuf${"BRB"}`);
+
+  // A reload opens the branch the address names; going back to the first one works too.
+  await page.reload();
+  await expect(page.getByRole("combobox", { name: "Branch" })).toHaveValue(second.id);
+  await expect(page.getByRole("checkbox", { name: `${b.group.name} A`, exact: true })).toBeVisible();
+  await page.getByRole("combobox", { name: "Branch" }).selectOption(first.id);
+  await expect(page).toHaveURL(new RegExp(`[?&]branch=${first.id}(&|$)`));
+  await expect(page.getByRole("checkbox", { name: `${a.group.name} A`, exact: true })).toBeVisible();
 });
