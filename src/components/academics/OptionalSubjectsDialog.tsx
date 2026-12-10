@@ -15,7 +15,7 @@ import { armLabel } from "@/lib/academics/class-label";
 type Data = {
   session: string | null;
   arms: { id: string; name: string; isDefault: boolean }[];
-  subjects: { id: string; name: string; optional: boolean; chosen: number }[];
+  subjects: { id: string; name: string; optional: boolean; byCategory?: boolean; chosen: number }[];
 };
 
 export function OptionalSubjectsDialog({ classGroup, onClose }: { classGroup: { id: string; name: string } | null; onClose: () => void }) {
@@ -87,51 +87,62 @@ function Body({ classGroup, onClose }: { classGroup: { id: string; name: string 
       ) : (
         <>
           <ul className="divide-y divide-line">
-            {data.subjects.map((s) => (
-              <li key={s.id} className="py-2">
-                <SwitchField
-                  label={
-                    <span>
-                      {s.name}
-                      <span className="sr-only"> is optional</span>
-                    </span>
-                  }
-                  checked={s.optional || asking === s.id}
-                  disabled={busy}
-                  onChange={(e) => {
-                    setDone(null);
-                    if (!e.target.checked) {
-                      if (asking === s.id) setAsking(null);
-                      else void set(s, false);
-                    } else setAsking(s.id);
-                  }}
-                />
-                <p className="pl-14 text-xs text-fg-muted">
-                  {s.optional ? `Optional · ${s.chosen === 1 ? "1 pupil chosen" : `${s.chosen} pupils chosen`}` : "Required"}
-                </p>
-                {asking === s.id && !s.optional && (
-                  <div className="mt-2 ml-14 space-y-2 rounded-xl border border-line bg-surface-2 p-3">
-                    <p className="text-sm text-fg">
-                      Who takes {s.name} to start with? Pupils who already have marks in it are ticked either way.
-                      {s.chosen > 0 ? ` The ${s.chosen} chosen before stay.` : ""}
-                    </p>
-                    <div className="flex flex-wrap gap-2">
-                      <Button variant="secondary" loading={busy} onClick={() => void set(s, true, "everyone")}>
-                        Every pupil
-                      </Button>
-                      <Button variant="secondary" disabled={busy} onClick={() => void set(s, true, "marked")}>
-                        Only pupils with marks
-                      </Button>
-                      <Button variant="ghost" disabled={busy} onClick={() => setAsking(null)}>
-                        Cancel
-                      </Button>
+            {data.subjects.map((s) =>
+              s.byCategory ? (
+                // Who studies it, and whether it is optional, is set per category (task 0162): this switch does not apply.
+                <li key={s.id} className="py-2">
+                  <p className="text-sm font-semibold text-fg">{s.name}</p>
+                  <p className="text-xs text-fg-muted">
+                    Set by category: change it under Subjects by category.
+                    {s.chosen > 0 ? ` ${s.chosen === 1 ? "1 pupil" : `${s.chosen} pupils`} chosen.` : ""}
+                  </p>
+                </li>
+              ) : (
+                <li key={s.id} className="py-2">
+                  <SwitchField
+                    label={
+                      <span>
+                        {s.name}
+                        <span className="sr-only"> is optional</span>
+                      </span>
+                    }
+                    checked={s.optional || asking === s.id}
+                    disabled={busy}
+                    onChange={(e) => {
+                      setDone(null);
+                      if (!e.target.checked) {
+                        if (asking === s.id) setAsking(null);
+                        else void set(s, false);
+                      } else setAsking(s.id);
+                    }}
+                  />
+                  <p className="pl-14 text-xs text-fg-muted">
+                    {s.optional ? `Optional · ${s.chosen === 1 ? "1 pupil chosen" : `${s.chosen} pupils chosen`}` : "Required"}
+                  </p>
+                  {asking === s.id && !s.optional && (
+                    <div className="mt-2 ml-14 space-y-2 rounded-xl border border-line bg-surface-2 p-3">
+                      <p className="text-sm text-fg">
+                        Who takes {s.name} to start with? Pupils who already have marks in it are ticked either way.
+                        {s.chosen > 0 ? ` The ${s.chosen} chosen before stay.` : ""}
+                      </p>
+                      <div className="flex flex-wrap gap-2">
+                        <Button variant="secondary" loading={busy} onClick={() => void set(s, true, "everyone")}>
+                          Every pupil
+                        </Button>
+                        <Button variant="secondary" disabled={busy} onClick={() => void set(s, true, "marked")}>
+                          Only pupils with marks
+                        </Button>
+                        <Button variant="ghost" disabled={busy} onClick={() => setAsking(null)}>
+                          Cancel
+                        </Button>
+                      </div>
                     </div>
-                  </div>
-                )}
-              </li>
-            ))}
+                  )}
+                </li>
+              ),
+            )}
           </ul>
-          {data.subjects.some((s) => s.optional) && data.arms.length > 0 && (
+          {data.subjects.some((s) => s.optional || s.byCategory) && data.arms.length > 0 && (
             <div>
               <p className="text-sm font-semibold text-fg">Choose the pupils on each class page</p>
               <ul className="flex flex-wrap gap-2 pt-1">

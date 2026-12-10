@@ -8,6 +8,7 @@ import { DEFAULT_ARM_NAME, armLabel } from "@/lib/academics/class-label";
 import { CLASS_TAKEN, SUBJECT_TAKEN, armName, structureName, subjectCode } from "@/lib/academics/structure-rules";
 import { NOT_DRAFT } from "@/lib/drafts/live";
 import { catalogIdForName } from "@/lib/academics/subject-catalog-link";
+import { checkArmCategoryChange, liveCategoryOrRefuse, keepTakers, type TakingChange } from "@/lib/academics/class-categories";
 
 // Academic structure (Slice P1a): the classes, arms, subjects and "this class studies this subject" of ONE branch. Every function here takes the branch (or an
 // entity that has one) and the caller's authority has ALREADY been checked by `withBranch` in the route (ADR 0015) - this module never decides who may act.
@@ -49,6 +50,8 @@ export const armInput = z.strictObject({
   name: armName,
   capacity: z.number().int().min(1).max(500).nullable().optional(),
   arabicText: arabicText.optional(),
+  /// Task 0162: the arm's category (a branch's own kind of arm), or none.
+  categoryId: z.string().min(1).nullable().optional(),
 });
 export const armPatch = z
   .strictObject({
@@ -56,6 +59,7 @@ export const armPatch = z
     capacity: z.number().int().min(1).max(500).nullable().optional(),
     archived: z.boolean().optional(),
     arabicText: arabicText.optional(),
+    categoryId: z.string().min(1).nullable().optional(),
   })
   .refine((v) => Object.keys(v).length > 0, "Nothing to change.");
 const code = subjectCode;
@@ -125,7 +129,7 @@ export async function listClassGroups(branchId: string, includeArchived = false)
       // made every save refuse ("do not exist in this branch (or are archived)").
       offerings: {
         where: { subject: { archivedAt: null } },
-        select: { subjectId: true },
+        select: { subjectId: true, isOptional: true, categories: { select: { categoryId: true, isOptional: true } } },
         orderBy: [{ sortOrder: { sort: "asc", nulls: "last" } }, { createdAt: "asc" }],
       },
     },
@@ -139,8 +143,11 @@ export async function listClassGroups(branchId: string, includeArchived = false)
     arabicText: g.arabicText,
     archivedAt: g.archivedAt,
     subjectIds: g.offerings.map((o) => o.subjectId),
+    /// Task 0162: for each subject, whether it is optional and which categories of arm it is for (none = every arm).
+    subjectRules: g.offerings.map((o) => ({ subjectId: o.subjectId, isOptional: o.isOptional, categories: o.categories })),
     arms: g.arms.map((a) => ({
       id: a.id,
+      categoryId: a.categoryId,
       name: a.name,
       arabicText: a.arabicText,
       capacity: a.capacity,
@@ -239,6 +246,7 @@ export async function createArm(actorUserId: string, input: z.infer<typeof armIn
   const group = await prisma.classGroup.findUnique({ where: { id: input.classGroupId } });
   if (!group) return null;
   if (group.archivedAt) throw new ConflictError("That class is archived. Restore it before adding an arm.");
+  const categoryId = await liveCategoryOrRefuse(group.branchId, input.categoryId);
   try {
     const created = await prisma.classArm.create({
       data: {
@@ -247,6 +255,7 @@ export async function createArm(actorUserId: string, input: z.infer<typeof armIn
         name: input.name,
         capacity: input.capacity ?? null,
         arabicText: input.arabicText ?? null,
+        categoryId,
       },
     });
     await audit(actorUserId, "CLASS_ARM_CREATED", "ClassArm", created.id, {
@@ -254,6 +263,7 @@ export async function createArm(actorUserId: string, input: z.infer<typeof armIn
       arabicText: created.arabicText,
       classGroupId: group.id,
       branchId: group.branchId,
+      categoryId,
     });
     return created;
   } catch (error) {
@@ -411,23 +421,47 @@ export async function updateArm(actorUserId: string, id: string, patch: z.infer<
         `${placed} ${placed === 1 ? "pupil is" : "pupils are"} in this arm this session. Move ${placed === 1 ? "them" : "them all"} first, then archive it.`,
       );
   }
+  // Task 0162: a new category must be a live one of this branch, and no mark that is not published yet may be left outside what the arm then studies.
+  const categoryChanged = patch.categoryId !== undefined && patch.categoryId !== before.categoryId;
+  let taking: TakingChange[] = [];
+  if (categoryChanged) {
+    await liveCategoryOrRefuse(before.branchId, patch.categoryId);
+    taking = await checkArmCategoryChange(id, patch.categoryId ?? null);
+  }
   try {
-    const updated = await prisma.classArm.update({
-      where: { id },
-      data: {
-        ...(patch.name !== undefined ? { name: patch.name } : {}),
-        ...(patch.capacity !== undefined ? { capacity: patch.capacity } : {}),
-        ...(patch.arabicText !== undefined ? { arabicText: patch.arabicText } : {}),
-        ...(patch.archived !== undefined ? { archivedAt: patch.archived ? (before.archivedAt ?? new Date()) : null } : {}),
-      },
+    const updated = await prisma.$transaction(async (tx) => {
+      const saved = await tx.classArm.update({
+        where: { id },
+        data: {
+          ...(patch.categoryId !== undefined ? { categoryId: patch.categoryId } : {}),
+          ...(patch.name !== undefined ? { name: patch.name } : {}),
+          ...(patch.capacity !== undefined ? { capacity: patch.capacity } : {}),
+          ...(patch.arabicText !== undefined ? { arabicText: patch.arabicText } : {}),
+          ...(patch.archived !== undefined ? { archivedAt: patch.archived ? (before.archivedAt ?? new Date()) : null } : {}),
+        },
+      });
+      await keepTakers(tx, actorUserId, before.branchId, taking);
+      return saved;
     });
     await audit(
       actorUserId,
       patch.archived === true ? "CLASS_ARM_ARCHIVED" : patch.archived === false ? "CLASS_ARM_RESTORED" : "CLASS_ARM_UPDATED",
       "ClassArm",
       id,
-      { name: updated.name, capacity: updated.capacity, arabicText: updated.arabicText, archived: updated.archivedAt !== null },
-      { name: before.name, capacity: before.capacity, arabicText: before.arabicText, archived: before.archivedAt !== null },
+      {
+        name: updated.name,
+        capacity: updated.capacity,
+        arabicText: updated.arabicText,
+        archived: updated.archivedAt !== null,
+        categoryId: updated.categoryId,
+      },
+      {
+        name: before.name,
+        capacity: before.capacity,
+        arabicText: before.arabicText,
+        archived: before.archivedAt !== null,
+        categoryId: before.categoryId,
+      },
     );
     return updated;
   } catch (error) {

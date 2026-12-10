@@ -810,3 +810,26 @@ Tasks 0045 and 0046. Every route is `withAuth` with the administrator role as th
 
 Existing routes changed by these tasks: `GET /api/v1/students` takes `standing=suspended|expelled` and every pupil carries `standing` and `standingUntil` (what applies today); `GET /api/v1/members` carries `standing` and `standingUntil`, and `POST /members/[id]/reactivate` answers `409 UNDER_STANDING` for a suspended or terminated person; `POST /staff/[id]/restore` refuses a terminated record; `GET /attendance` marks `suspended` on the roll for today and later days; `GET /api/v1/finance/invoices/[id]` carries `payInFull` and `partPayment`; the record-payment and pay routes return the code `PAY_IN_FULL` or `BELOW_MINIMUM`; the portal session and sign-in carry the pupil's standing for today (never the reason) and apply it to what a sign-in may open.
 
+
+## Class categories (task 0162)
+
+| Method | Path | File | Who | What |
+| --- | --- | --- | --- | --- |
+| GET, POST | `/api/v1/academics/class-categories` | `academics/class-categories/route.ts` | GET: staff of the branch; POST: its administrators | The branch's categories; a live name is unique ignoring case (409). |
+| PATCH | `/api/v1/academics/class-categories/[id]` | `academics/class-categories/[id]/route.ts` | Administrators of the category's branch | Change, archive or restore; archiving is refused (409) while an arm or class subject uses it. |
+| PUT | `/api/v1/academics/class-groups/[id]/subject-categories` | `academics/class-groups/[id]/subject-categories/route.ts` | Administrators of the class's branch | `{ subjectId, categories: [{ categoryId, isOptional }] }`; empty = every arm. 409 while marks not published yet would be left outside. Answers `ticked`. |
+
+`PATCH /api/v1/academics/arms/[id]` takes `categoryId` (a live category of the branch, or null), with the same marks guard.
+
+- `lib/academics/arm-subjects-rules.ts`: `offeredTo(offering, categoryId)` and `studiedByArm`, the one rule, with no database so screens use it too.
+- `lib/academics/arm-subjects.ts`: `offeringRule` (what to read), `subjectsOfArms`, `subjectsOfArm`.
+- `lib/academics/class-categories.ts`: the categories; `checkArmCategoryChange` and `setSubjectCategories` (guards); `keepTakers` (a subject that becomes optional for an arm keeps its pupils ticked; one the arm did not study ticks only pupils with marks).
+- `lib/academics/assignment-rules.ts`: `NOT_FOR_ARM`, so a teacher is not given a subject an arm does not study (staff page and invitations).
+- `lib/academics/choice-rules.ts` (release 3, no database): `limitWarning` (a pupil's count against the category's fewest and most; a warning only), `copyChoices` (one pupil's optional subjects to others; saved choices that marks hold stay), `addPrevious`.
+- `GET /api/v1/academics/arms/[id]/optional-subjects` also answers `required` (subjects every pupil of the arm takes), `category` (name, fewest, most, or null) and each pupil's `previous` choices (their latest earlier enrolment, only subjects still optional here). Saving is unchanged.
+
+## Notice link, stamp on previews, announcement rules (task 0181)
+
+- `lib/email/messages.ts` `pupilChangesEmail` links to `/dashboard?notices=1`; `shell/NotificationsBell.tsx` opens its panel for that address and takes the word out of it.
+- `lib/signatures/service.ts` `signaturesForCard(branchId, classTeacherId, preview)`: a preview carries the stamp alone, only while the school asks (`stampOnPreview`).
+- `lib/announcements/viewers.ts` `viewersOf(userId)`: the person as they are in each branch. `service.ts` judges every create, edit and delete by the announcement's own branch.

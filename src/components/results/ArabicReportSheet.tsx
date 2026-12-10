@@ -174,7 +174,10 @@ export function ArabicReportSheet({ card, origin }: { card: Card; origin: string
       </header>
 
       {card.preview && !card.allPublished && (
-        <p role="note" className="mt-2 border border-black p-1.5 text-center text-xs font-semibold print:hidden">
+        <p
+          role="note"
+          className={`mt-2 border border-black p-1.5 text-center text-xs font-semibold ${card.signatures?.stamp ? "" : "print:hidden"}`}
+        >
           Preview: some of these results are not published yet, so this is not the card parents will see.
         </p>
       )}
