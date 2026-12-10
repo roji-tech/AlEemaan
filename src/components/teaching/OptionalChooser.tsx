@@ -1,24 +1,35 @@
 "use client";
 
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useState, type ReactNode } from "react";
 import { getJson, sendJson } from "@/components/auth/postJson";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
 import { CheckboxField } from "@/components/ui/CheckboxField";
 import { Dialog } from "@/components/ui/Dialog";
+import { SegmentedField } from "@/components/ui/SegmentedField";
 import { SelectField } from "@/components/ui/SelectField";
 import { TextField } from "@/components/ui/TextField";
 import { useToast } from "@/components/ui/Toaster";
+import { ChoiceGrid, PupilCards, type ChooserPupil, type ViewProps } from "@/components/teaching/OptionalViews";
+import { addPrevious, copyChoices, type CategoryLimits } from "@/lib/academics/choice-rules";
 
 // Who takes an arm's optional subjects (task 0148), from the class page, the mark sheet and a pupil's file. Only what changed is saved, one choice at a time, so two people working at once
-// do not undo each other. With `pupilId`, the one pupil's subjects; otherwise one subject's pupils. Presentation only: the API decides.
+// do not undo each other. With `pupilId`, the one pupil's subjects; otherwise the whole class, by subject, by pupil or as a grid (task 0162). Presentation only: the API decides.
 
 type Data = {
   session: string | null;
   mayChoose: boolean;
   subjects: { id: string; name: string }[];
-  pupils: { id: string; name: string; admissionNo: string; chosen: string[]; held: string[] }[];
+  required: number;
+  category: CategoryLimits | null;
+  pupils: ChooserPupil[];
 };
+type View = "subject" | "pupil" | "grid";
+const VIEWS = [
+  { value: "subject", label: "By subject" },
+  { value: "pupil", label: "By pupil" },
+  { value: "grid", label: "Grid" },
+];
 const key = (studentId: string, subjectId: string) => `${studentId}|${subjectId}`;
 
 export function OptionalChooser({
@@ -44,6 +55,8 @@ export function OptionalChooser({
   const [data, setData] = useState<Data | null>(null);
   const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
   const [subjectId, setSubjectId] = useState("");
+  const [view, setView] = useState<View>("subject");
+  const viewName = useId();
   const [find, setFind] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -65,6 +78,7 @@ export function OptionalChooser({
     if (open) {
       setData(null);
       setSubjectId("");
+      setView("subject");
       setFind("");
       setError(null);
     }
@@ -112,6 +126,19 @@ export function OptionalChooser({
   const listed = (data?.pupils ?? []).filter((p) => `${p.name} ${p.admissionNo}`.toLowerCase().includes(find.trim().toLowerCase()));
   const may = data?.mayChoose ?? false;
   const held = "has marks not published yet";
+  const lastSession = !!data && chosen.size < addPrevious(chosen, data.pupils).size;
+  const search = <TextField label="Find a pupil" type="search" value={find} onChange={(e) => setFind(e.target.value)} autoComplete="off" />;
+  const views: ViewProps | null = data && {
+    subjects: data.subjects,
+    listed,
+    required: data.required,
+    category: data.category,
+    chosen,
+    saved,
+    may,
+    busy,
+    toggle,
+  };
 
   const row = (k: string, label: ReactNode, locked: boolean) => (
     <li key={k}>
@@ -135,6 +162,8 @@ export function OptionalChooser({
       onClose={onClose}
       title="Optional subjects"
       description={pupil ? `${pupil.name} · ${armLabel}` : `${armLabel}${data?.session ? ` · ${data.session}` : ""}`}
+      wide={!pupilId && view === "pupil"}
+      extraWide={!pupilId && view === "grid"}
     >
       <div className="space-y-4">
         {error && <Alert variant="error">{error}</Alert>}
@@ -159,61 +188,91 @@ export function OptionalChooser({
           )
         ) : (
           <>
-            {data.subjects.length > 1 && (
-              <SelectField
-                label="Subject"
-                value={subjectId}
-                onChange={(e) => setSubjectId(e.target.value)}
-                options={data.subjects.map((s) => ({ value: s.id, label: s.name }))}
+            {data.pupils.length > 0 && (
+              <SegmentedField label="View" name={viewName} value={view} options={VIEWS} onChange={(v) => setView(v as View)} />
+            )}
+            {may && lastSession && (
+              <Button variant="secondary" onClick={() => setChosen((was) => addPrevious(was, data.pupils))} disabled={busy}>
+                Add last session&apos;s choices
+              </Button>
+            )}
+            {view !== "subject" && search}
+            {view === "pupil" && (
+              <PupilCards
+                {...views!}
+                everyone={data.pupils}
+                copy={(sourceId, targetIds) =>
+                  setChosen((was) =>
+                    copyChoices(
+                      was,
+                      sourceId,
+                      data.pupils.filter((p) => targetIds.includes(p.id)),
+                      data.subjects.map((s) => s.id),
+                    ),
+                  )
+                }
               />
             )}
-            <TextField label="Find a pupil" type="search" value={find} onChange={(e) => setFind(e.target.value)} autoComplete="off" />
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-sm text-fg-muted" role="status">
-                {data.pupils.filter((p) => chosen.has(key(p.id, subjectId))).length} of {data.pupils.length} take {subject?.name}
-              </p>
-              {may && (
-                <div className="flex gap-2">
-                  <Button
-                    variant="ghost"
-                    onClick={() =>
-                      toggle(
-                        listed.map((p) => key(p.id, subjectId)),
-                        true,
-                      )
-                    }
-                  >
-                    Tick all shown
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    onClick={() =>
-                      toggle(
-                        listed.filter((p) => !p.held.includes(subjectId)).map((p) => key(p.id, subjectId)),
-                        false,
-                      )
-                    }
-                  >
-                    Clear shown
-                  </Button>
-                </div>
-              )}
-            </div>
-            <fieldset className="min-w-0">
-              <legend className="sr-only">Pupils who take {subject?.name}</legend>
-              <ul className="max-h-72 overflow-y-auto rounded-xl border border-line px-3">
-                {listed.length === 0 && <li className="py-3 text-sm text-fg-muted">No pupil matches.</li>}
-                {listed.map((p) =>
-                  row(
-                    key(p.id, subjectId),
-                    <>
-                      {p.name} <span className="text-xs text-fg-muted">{p.admissionNo}</span>
-                    </>,
-                    p.held.includes(subjectId),
-                  ),
+            {view === "grid" && <ChoiceGrid {...views!} />}
+            {view === "subject" && (
+              <>
+                {data.subjects.length > 1 && (
+                  <SelectField
+                    label="Subject"
+                    value={subjectId}
+                    onChange={(e) => setSubjectId(e.target.value)}
+                    options={data.subjects.map((s) => ({ value: s.id, label: s.name }))}
+                  />
                 )}
-              </ul>
-            </fieldset>
+                {search}
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-sm text-fg-muted" role="status">
+                    {data.pupils.filter((p) => chosen.has(key(p.id, subjectId))).length} of {data.pupils.length} take {subject?.name}
+                  </p>
+                  {may && (
+                    <div className="flex gap-2">
+                      <Button
+                        variant="ghost"
+                        onClick={() =>
+                          toggle(
+                            listed.map((p) => key(p.id, subjectId)),
+                            true,
+                          )
+                        }
+                      >
+                        Tick all shown
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        onClick={() =>
+                          toggle(
+                            listed.filter((p) => !p.held.includes(subjectId)).map((p) => key(p.id, subjectId)),
+                            false,
+                          )
+                        }
+                      >
+                        Clear shown
+                      </Button>
+                    </div>
+                  )}
+                </div>
+                <fieldset className="min-w-0">
+                  <legend className="sr-only">Pupils who take {subject?.name}</legend>
+                  <ul className="max-h-72 overflow-y-auto rounded-xl border border-line px-3">
+                    {listed.length === 0 && <li className="py-3 text-sm text-fg-muted">No pupil matches.</li>}
+                    {listed.map((p) =>
+                      row(
+                        key(p.id, subjectId),
+                        <>
+                          {p.name} <span className="text-xs text-fg-muted">{p.admissionNo}</span>
+                        </>,
+                        p.held.includes(subjectId),
+                      ),
+                    )}
+                  </ul>
+                </fieldset>
+              </>
+            )}
           </>
         )}
         <div className="flex flex-wrap items-center justify-end gap-2">

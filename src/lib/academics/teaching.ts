@@ -1,6 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { classLabel } from "@/lib/academics/class-label";
+import { subjectsOfArms } from "@/lib/academics/arm-subjects";
 
 // Who teaches what (task 0139): the ONE place that answers it, from the staff record linked to the person's account. An arm is theirs when they are one of its class teachers or are assigned a
 // subject in it. Live records only: an archived staff record, arm, class or subject gives nothing. The caller decides which branches count (the person's staff branches), so a membership
@@ -58,7 +59,12 @@ export async function teachingArms(userId: string, branches: "all" | readonly st
     return made;
   };
   for (const arm of own) at(arm).isClassTeacher = true;
-  for (const row of assigned) at(row.classArm).subjects.push(row.subject);
+  // Task 0162: an assignment left behind on a subject the arm's category no longer studies gives no subject to mark.
+  const rules = await subjectsOfArms([...new Set(assigned.map((row) => row.classArm.id))]);
+  for (const row of assigned) {
+    const arm = at(row.classArm);
+    if (!rules.get(row.classArm.id)?.excluded.has(row.subject.id)) arm.subjects.push(row.subject);
+  }
   return [...found.values()]
     .sort((a, b) => a.order - b.order || a.label.localeCompare(b.label))
     .map(({ order, ...arm }) => {

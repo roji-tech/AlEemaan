@@ -7,6 +7,7 @@ import { SelectField } from "@/components/ui/SelectField";
 import { getJson } from "@/components/auth/postJson";
 import { classLabel } from "@/lib/academics/class-label";
 import { MAX_PRESET_ARMS, type TeachingPreset } from "@/lib/invitations/teaching-rules";
+import { studiedByArm, type SubjectRule } from "@/lib/academics/arm-subjects-rules";
 
 // "Classes and subjects" on the Invite someone dialog (task 0172): the classes a teacher will be class teacher of and the subjects they will teach there, set up when they accept. Only what can be
 // given is ever offered: the lists come from the branch's LIVE classes and arms (an archived one is not in the answer) and the subjects each class studies (live subjects only), so a class or a
@@ -39,7 +40,12 @@ export function presetProblem(rows: readonly PresetRow[]): string | null {
 type Arm = { id: string; label: string; subjectIds: string[] };
 type Loaded = { branchId: string; arms: Arm[]; subjectNames: ReadonlyMap<string, string> } | { branchId: string; failed: true };
 
-type ClassGroupAnswer = { name: string; subjectIds: string[]; arms: { id: string; name: string; isDefault?: boolean }[] };
+type ClassGroupAnswer = {
+  name: string;
+  subjectIds: string[];
+  subjectRules?: SubjectRule[];
+  arms: { id: string; name: string; isDefault?: boolean; categoryId?: string | null }[];
+};
 
 export function TeachingPresetFields({
   branchId,
@@ -75,7 +81,8 @@ export function TeachingPresetFields({
           id: a.id,
           label: classLabel(c.name, a),
           // Only subjects that are live (known to the subjects list), in the order of their names.
-          subjectIds: c.subjectIds
+          // ...and only those the arm studies: a subject can be set for some categories of arm only (task 0162).
+          subjectIds: studiedByArm(c.subjectIds, c.subjectRules, a.categoryId)
             .filter((id) => subjectNames.has(id))
             .sort((x, y) => subjectNames.get(x)!.localeCompare(subjectNames.get(y)!)),
         })),

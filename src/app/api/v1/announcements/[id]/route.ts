@@ -1,39 +1,15 @@
 import { NextRequest } from "next/server";
 import { Role } from "@prisma/client";
-import { prisma } from "@/lib/db";
 import { withAuthGated } from "@/lib/auth/branch-gate";
 import { type AuthContext } from "@/lib/auth/with-auth";
 import { ok, fail } from "@/lib/api/envelope";
 import { updateAnnouncementSchema } from "@/lib/announcements/validation";
 import { getAnnouncement, updateAnnouncement, deleteAnnouncement, AnnouncementPermissionError } from "@/lib/announcements/service";
-import type { ViewerProfile } from "@/lib/announcements/rules";
+import { viewersOf } from "@/lib/announcements/viewers";
 import { readJsonBody } from "@/lib/api/validate";
 
 interface RouteParams {
   params: Promise<{ id: string }>;
-}
-
-async function resolveViewer(userId: string): Promise<ViewerProfile> {
-  const user = await prisma.user.findUnique({
-    where: { id: userId },
-    select: {
-      isSuperAdmin: true,
-      memberships: {
-        where: { deactivatedAt: null },
-        select: { role: true, branchId: true },
-      },
-    },
-  });
-
-  const isSuper = Boolean(user?.isSuperAdmin);
-  const membership = user?.memberships[0];
-
-  return {
-    userId,
-    role: isSuper ? Role.ADMIN : (membership?.role ?? Role.STUDENT),
-    isSuperAdmin: isSuper,
-    branchId: membership?.branchId ?? null,
-  };
 }
 
 /**
@@ -44,8 +20,7 @@ export const GET = withAuthGated<RouteParams>(
   async (_req: NextRequest, auth: AuthContext, { params }) => {
     try {
       const { id } = await params;
-      const viewer = await resolveViewer(auth.userId);
-      const item = await getAnnouncement(id, viewer);
+      const item = await getAnnouncement(id, (await viewersOf(auth.userId)).all);
 
       if (!item) {
         return fail("Announcement not found", 404, "NOT_FOUND");
@@ -82,8 +57,7 @@ export const PATCH = withAuthGated<RouteParams>(
         );
       }
 
-      const viewer = await resolveViewer(auth.userId);
-      const updated = await updateAnnouncement(id, viewer, parsed.data);
+      const updated = await updateAnnouncement(id, (await viewersOf(auth.userId)).in, parsed.data);
 
       if (!updated) {
         return fail("Announcement not found", 404, "NOT_FOUND");
@@ -109,8 +83,7 @@ export const DELETE = withAuthGated<RouteParams>(
   async (_req: NextRequest, auth: AuthContext, { params }) => {
     try {
       const { id } = await params;
-      const viewer = await resolveViewer(auth.userId);
-      const deleted = await deleteAnnouncement(id, viewer);
+      const deleted = await deleteAnnouncement(id, (await viewersOf(auth.userId)).in);
 
       if (!deleted) {
         return fail("Announcement not found", 404, "NOT_FOUND");

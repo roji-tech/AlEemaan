@@ -1,3 +1,4 @@
+import { offeredTo, offeringRule } from "@/lib/academics/arm-subjects";
 import { Role } from "@prisma/client";
 import { adminScope, branchIdsFor, resolveBranchRole } from "@/lib/auth/branch-access";
 import { prisma } from "@/lib/db";
@@ -81,18 +82,24 @@ async function subjectsTaken(branchId: string, studentId: string) {
   const none = { subjects: [] as { id: string; name: string; optional: boolean }[], hasOptional: false };
   const place = await prisma.studentEnrollment.findFirst({
     where: { branchId, studentId, ...CURRENT_PLACE },
-    select: { classArm: { select: { classGroupId: true } }, optionalSubjects: { select: { subjectId: true } } },
+    select: { classArm: { select: { classGroupId: true, categoryId: true } }, optionalSubjects: { select: { subjectId: true } } },
   });
   if (!place?.classArm) return none;
   const offerings = await prisma.subjectOffering.findMany({
     where: { branchId, classGroupId: place.classArm.classGroupId, subject: { archivedAt: null } },
     orderBy: [{ sortOrder: { sort: "asc", nulls: "last" } }, { createdAt: "asc" }, { id: "asc" }],
-    select: { isOptional: true, subject: { select: { id: true, name: true } } },
+    select: { ...offeringRule, subject: { select: { id: true, name: true } } },
   });
   const chosen = new Set(place.optionalSubjects.map((c) => c.subjectId));
+  const categoryId = place.classArm.categoryId;
+  // Task 0162: only what the pupil's arm studies, optional as it is for that arm.
+  const studied = offerings.flatMap((o) => {
+    const how = offeredTo(o, categoryId);
+    return how ? [{ ...o.subject, optional: how.optional }] : [];
+  });
   return {
-    subjects: offerings.filter((o) => !o.isOptional || chosen.has(o.subject.id)).map((o) => ({ ...o.subject, optional: o.isOptional })),
-    hasOptional: offerings.some((o) => o.isOptional),
+    subjects: studied.filter((s) => !s.optional || chosen.has(s.id)),
+    hasOptional: studied.some((s) => s.optional),
   };
 }
 

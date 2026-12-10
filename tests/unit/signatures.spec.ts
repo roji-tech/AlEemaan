@@ -118,6 +118,7 @@ test("settings: the defaults without a row; a damaged row can only take the imag
   expect(readSettings({ enabled: true, principal: 9, stamp: 0, teacher: 2.5 })).toEqual({
     enabled: true,
     stampEnabled: true,
+    stampOnPreview: false,
     principal: 9,
     stamp: 4,
     teacher: 4,
@@ -125,6 +126,12 @@ test("settings: the defaults without a row; a damaged row can only take the imag
   });
   // Task 0171: the stamp has its own switch. A row from before it existed keeps its stamp; a stored `false` takes it away; so does a value that is not a boolean.
   expect(readSettings({ enabled: true }).stampEnabled).toBe(true);
+  // Task 0181: the stamp goes on previews only where the school said so.
+  expect([readSettings({ enabled: true }).stampOnPreview, readSettings({ enabled: true, stampOnPreview: "true" }).stampOnPreview]).toEqual([
+    false,
+    false,
+  ]);
+  expect(readSettings({ enabled: true, stampOnPreview: true }).stampOnPreview).toBe(true);
   expect(readSettings({ enabled: true, stampEnabled: false }).stampEnabled).toBe(false);
   for (const bad of ["true", 1, null]) expect(readSettings({ enabled: true, stampEnabled: bad }).stampEnabled, String(bad)).toBe(false);
   // Task 0171: where the stamp lies is one of five equally spaced places, or automatic; anything else is the default (automatic), and a stored choice is kept.

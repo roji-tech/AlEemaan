@@ -11,7 +11,7 @@ import { saveSignatureSettings, schoolSignatures, signatureSettingsOf } from "@/
 // Signatures and the stamp on report cards (task 0146), one school at a time. Administrators of the branch and superadmins.
 //
 // GET /api/v1/settings/report-signatures?branchId=   the switch, the stamp's own switch, the three sizes, where the stamp lies, and the school's two pictures (as data: addresses, null where none).
-// PUT /api/v1/settings/report-signatures { branchId, enabled?, stampEnabled?, principal?, stamp?, teacher?, stampPosition? }   changes the named ones (sizes 1 to 9; the position LEFT, MIDDLE or RIGHT).
+// PUT /api/v1/settings/report-signatures { branchId, enabled?, stampEnabled?, stampOnPreview?, principal?, stamp?, teacher?, stampPosition? }   changes the named ones (sizes 1 to 9; the position LEFT, MIDDLE or RIGHT).
 const query = z.object({ branchId: z.string().min(1, "branchId is required") });
 const size = z.number().int().min(1).max(SIZE_STEPS).optional();
 const body = z
@@ -19,6 +19,7 @@ const body = z
     branchId: z.string().min(1, "branchId is required"),
     enabled: z.boolean().optional(),
     stampEnabled: z.boolean().optional(),
+    stampOnPreview: z.boolean().optional(),
     principal: size,
     stamp: size,
     teacher: size,

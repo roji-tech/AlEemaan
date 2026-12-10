@@ -80,6 +80,16 @@ export function NotificationsBell() {
     return () => clearInterval(timer);
   }, [load]);
   useOutsideClick(rootRef, () => setOpen(false), open, false);
+  // The link in the e-mail ends `?notices=1`: arrive with the panel open, and take the word out of the address so a reload does not open it again.
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("notices") !== "1") return;
+    url.searchParams.delete("notices");
+    window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the address is only known once on screen
+    setOpen(true);
+    buttonRef.current?.focus();
+  }, []);
 
   const unread = data?.unread ?? 0;
 
