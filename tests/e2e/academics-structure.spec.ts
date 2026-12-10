@@ -179,7 +179,10 @@ test("the subjects window: search, Close stays in reach, outside closes only whi
   await clickAction(page, `Archive ${names[0]}`);
   await expect(page.getByText(`${names[0]} archived.`)).toBeVisible();
   const archived = page.getByRole("list", { name: "Archived subjects" });
-  if (!(await archived.isVisible())) await page.getByRole("button", { name: /^Archived \(/ }).click();
+  // The list is read again after the notice and keeps whether it was open: wait for its button before deciding to press it, or the press can shut it.
+  const fold = page.getByRole("button", { name: /^Archived \(/ });
+  await expect(fold).toBeVisible();
+  if ((await fold.getAttribute("aria-expanded")) === "false") await fold.click();
   await expect(archived).toContainText(`On 1 class: ${tag} Basic 1`);
   await expect(archived.getByRole("button", { name: `Restore ${names[0]}` })).toBeVisible();
   await expect(archived.getByRole("button", { name: `Delete ${names[0]}` })).toHaveCount(0);

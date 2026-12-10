@@ -15,7 +15,7 @@ import { BulkImportDialog } from "@/components/bulk/BulkImportDialog";
 import { InfoTip } from "@/components/ui/InfoTip";
 import type { InfoTipKey } from "@/components/ui/info-tips";
 import { Collection, Item, ItemTile } from "@/components/ui/Collection";
-import { BookOpenIcon, GraduationCapIcon, LayersIcon, PencilIcon, UserIcon, UsersIcon } from "@/components/ui/icons";
+import { BookOpenIcon, GraduationCapIcon, LayersIcon, PencilIcon, PlusIcon, UserIcon, UsersIcon } from "@/components/ui/icons";
 import { TONE } from "@/components/ui/tone";
 import { BranchPicker } from "@/components/ui/BranchPicker";
 import { ListToolbar } from "@/components/ui/ListToolbar";
@@ -35,6 +35,7 @@ import { AddFromCatalogDialog, TagChips } from "@/components/academics/SubjectCa
 import { SwitchField } from "@/components/ui/SwitchField";
 import { armLabel, classLabel, isHiddenArm } from "@/lib/academics/class-label";
 import { ArchivedItems } from "@/components/academics/ArchivedItems";
+import { AddToClassesDialog, type AddTarget } from "@/components/academics/AddToClassesDialog";
 import { SubjectClassesDialog, type SubjectClasses } from "@/components/academics/SubjectClassesDialog";
 import { SubjectTeachersDialog, type TeacherTarget } from "@/components/academics/SubjectTeachersDialog";
 import { CategoriesDialog } from "@/components/academics/CategoriesDialog";
@@ -126,6 +127,8 @@ export function ClassesPanel({
   const [templateOf, setTemplateOf] = useState<ClassGroup | null>(null);
   // Whose subject teachers are being set (task 0139): an arm (Classes tab) or a subject (Subjects tab).
   const [teachersOf, setTeachersOf] = useState<TeacherTarget | null>(null);
+  // The subject being put on classes from its row (task 0179).
+  const [addingTo, setAddingTo] = useState<AddTarget | null>(null);
   // A class that has one real arm, asked to be used without arms (task 0135): confirmed first, because the arm's name stops being shown.
   const [converting, setConverting] = useState<ClassGroup | null>(null);
   // A class asked to be deleted (task 0135): confirmed first; the server refuses a class anything is connected to and says what.
@@ -759,8 +762,16 @@ export function ClassesPanel({
                     { label: "Studied by", value: classes === 0 ? "No class yet" : `${classes} ${classes === 1 ? "class" : "classes"}` },
                   ]}
                   below={
-                    branch.canEdit && classes > 0 ? (
-                      <SubjectTeachersButton label={s.name} onClick={() => setTeachersOf({ kind: "subject", id: s.id, label: s.name })} />
+                    branch.canEdit ? (
+                      <div className="flex flex-wrap items-center gap-x-4">
+                        <AddToClassesButton label={s.name} onClick={() => setAddingTo({ id: s.id, name: s.name })} />
+                        {classes > 0 && (
+                          <SubjectTeachersButton
+                            label={s.name}
+                            onClick={() => setTeachersOf({ kind: "subject", id: s.id, label: s.name })}
+                          />
+                        )}
+                      </div>
                     ) : undefined
                   }
                   actions={
@@ -852,6 +863,16 @@ export function ClassesPanel({
         />
       )}
       <SubjectTeachersDialog target={teachersOf} onClose={() => (setTeachersOf(null), void load())} />
+      <AddToClassesDialog
+        target={addingTo}
+        classes={(groups ?? []).filter((g) => !g.archivedAt)}
+        onClose={() => setAddingTo(null)}
+        onAdded={(text) => {
+          setAddingTo(null);
+          setNotice({ variant: "success", text });
+          void load();
+        }}
+      />
       {templateOf && (
         <ClassTemplateDialog
           key={templateOf.id}
@@ -1449,6 +1470,21 @@ type StaffChoice = {
   isDraft: boolean;
   standing: string;
 };
+
+/// "Add to classes" under a subject's row (task 0179).
+function AddToClassesButton({ label, onClick }: { label: string; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={`Add ${label} to classes`}
+      className="relative z-10 inline-flex min-h-11 items-center gap-1.5 rounded-lg text-xs font-semibold text-brand-fg hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+    >
+      <PlusIcon aria-hidden="true" className="h-3.5 w-3.5" />
+      Add to classes
+    </button>
+  );
+}
 
 /// Opens "Subject teachers" for one arm (task 0139), beside its class teacher.
 function SubjectTeachersButton({ label, onClick }: { label: string; onClick: () => void }) {
