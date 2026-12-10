@@ -1,7 +1,8 @@
 "use client";
 
-import { useState, useId } from "react";
+import { useState, useId, useEffect } from "react";
 import { Role, AnnouncementStatus } from "@prisma/client";
+import { classLabel } from "@/lib/academics/class-label";
 
 export interface AnnouncementItem {
   id: string;
@@ -15,7 +16,7 @@ export interface AnnouncementItem {
   publishedAt: string;
   expiresAt?: string | null;
   branch?: { id: string; name: string } | null;
-  classArm?: { id: string; name: string } | null;
+  classArm?: { id: string; name: string; isDefault?: boolean; classGroup?: { name: string } } | null;
   author?: { id: string; name: string | null; email: string | null } | null;
 }
 
@@ -24,10 +25,9 @@ export interface AnnouncementComposerModalProps {
   onClose: () => void;
   onSaved: () => void;
   initialAnnouncement?: AnnouncementItem | null;
+  /// The branches this person may publish in.
   branches: { id: string; name: string }[];
   isSuperAdmin?: boolean;
-  userBranchId?: string | null;
-  classArms: { id: string; name: string }[];
 }
 
 const TARGETABLE_ROLES: { role: Role; label: string }[] = [
@@ -45,16 +45,12 @@ export function AnnouncementComposerModal({
   initialAnnouncement,
   branches,
   isSuperAdmin = false,
-  userBranchId,
-  classArms,
 }: AnnouncementComposerModalProps) {
   const formId = useId();
   const [title, setTitle] = useState(initialAnnouncement?.title ?? "");
   const [body, setBody] = useState(initialAnnouncement?.body ?? "");
   const [targetRoles, setTargetRoles] = useState<Role[]>(initialAnnouncement?.targetRoles ?? []);
-  const [branchId, setBranchId] = useState<string>(
-    initialAnnouncement?.branchId ?? (isSuperAdmin ? "" : (userBranchId ?? branches[0]?.id ?? "")),
-  );
+  const [branchId, setBranchId] = useState<string>(initialAnnouncement?.branchId ?? (isSuperAdmin ? "" : (branches[0]?.id ?? "")));
   const [classArmId, setClassArmId] = useState<string>(initialAnnouncement?.classArmId ?? "");
   const [status, setStatus] = useState<AnnouncementStatus>(initialAnnouncement?.status ?? AnnouncementStatus.PUBLISHED);
   const [isPinned, setIsPinned] = useState<boolean>(initialAnnouncement?.isPinned ?? false);
@@ -63,6 +59,25 @@ export function AnnouncementComposerModal({
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // The classes of the branch picked, for aiming it at one of them. GET /academics/arms does not exist: the arms come with their class from the class-groups list.
+  const [loadedArms, setLoadedArms] = useState<{ branchId: string; arms: { id: string; name: string }[] }>({ branchId: "", arms: [] });
+  useEffect(() => {
+    if (!isOpen || !branchId) return;
+    let gone = false;
+    void fetch(`/api/v1/academics/class-groups?branchId=${encodeURIComponent(branchId)}`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (gone || !json) return;
+        const groups: { name: string; arms: { id: string; name: string; isDefault?: boolean }[] }[] = json.data?.classGroups ?? [];
+        setLoadedArms({ branchId, arms: groups.flatMap((g) => g.arms.map((a) => ({ id: a.id, name: classLabel(g.name, a) }))) });
+      })
+      .catch(() => {});
+    return () => {
+      gone = true;
+    };
+  }, [isOpen, branchId]);
+  const classArms = loadedArms.branchId === branchId ? loadedArms.arms : [];
 
   if (!isOpen) return null;
 
@@ -232,8 +247,11 @@ export function AnnouncementComposerModal({
               <select
                 id={`${formId}-branch`}
                 value={branchId}
-                onChange={(e) => setBranchId(e.target.value)}
-                disabled={!isSuperAdmin && !!userBranchId}
+                onChange={(e) => {
+                  setBranchId(e.target.value);
+                  setClassArmId("");
+                }}
+                disabled={!isSuperAdmin && branches.length < 2}
                 className="w-full rounded-xl border border-line bg-field px-3 py-2 text-sm text-fg focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-60"
               >
                 {isSuperAdmin && <option value="">All Branches (School-Wide)</option>}

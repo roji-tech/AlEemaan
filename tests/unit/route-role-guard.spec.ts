@@ -135,6 +135,8 @@ const NAMES_A_BRANCH = /branchId|studentId|students?\/\[id\]|membershipId/;
 
 /// "METHOD path-under-api" -> why it needs no helper call in its own source.
 const BRANCH_CHECKED_ELSEWHERE: Record<string, string> = {
+  "GET v1/members/[id]/branches/route.ts":
+    "superadmin only (withAuth superAdmin), and the match is the PUT's body schema below this GET: the PUT sets a role in SEVERAL branches at once, each named in the body and checked to exist; no one branch to resolve a grant for",
   "GET v1/academics/promotion/batches/[id]/route.ts":
     "gated by withAuthGated (lib/auth/branch-gate): the branch named in the query or body must be the caller's",
   "GET v1/academics/promotion/batches/route.ts":
@@ -325,6 +327,8 @@ const BRANCH_CHECKED_ELSEWHERE: Record<string, string> = {
 /// join this list without someone writing why; the aim is for it to shrink.
 const STRUCTURE = /withBranch[(<]/;
 const NOT_WRAPPED: Record<string, string> = {
+  "GET v1/members/[id]/branches/route.ts":
+    "superadmin only (withAuth superAdmin), and the match is the PUT's body schema below this GET: the PUT sets a role in SEVERAL branches at once, each named in the body and checked to exist; no one branch to resolve a grant for",
   "PUT v1/account/branch/route.ts":
     "the caller's own preference (which branch their pages open on), not an action on a branch: the handler stores it only for a branch the caller holds an active membership in (a superadmin: any) and answers 404 otherwise",
   "POST v1/subject-catalog/[id]/branches/route.ts":

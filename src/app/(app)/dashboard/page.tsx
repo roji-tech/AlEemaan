@@ -4,7 +4,7 @@ import type { ComponentType, SVGProps } from "react";
 import { listPending } from "@/lib/academics/subject-catalog-pending";
 import { prisma } from "@/lib/db";
 import { requirePageSession } from "@/lib/auth/page-session";
-import { adminScope, branchIdsFor, mayAdminister } from "@/lib/auth/branch-access";
+import { adminScope, mayAdminister } from "@/lib/auth/branch-access";
 import { ROLE_LABELS } from "@/lib/roles";
 import { memberLabel } from "@/lib/branches/labels";
 import { PageHeader } from "@/components/shell/PageHeader";
@@ -152,13 +152,14 @@ export default async function OverviewPage() {
     );
   }
 
-  // Everything below is scoped to the branches this person belongs to (a superadmin: all). The page used to count every branch for a branch administrator.
-  const visible = await branchIdsFor(session.userId);
+  // Every figure below is of the branches this person ADMINISTERS (a superadmin: all). Where they are only staff (task 0180) they are named further down, with no totals.
   const scope = await adminScope(session.userId);
-  const inScope = visible === "all" ? {} : { branchId: { in: visible } };
+  const administered = scope.superAdmin ? null : [...scope.branchIds];
+  const inScope = administered ? { branchId: { in: administered } } : {};
+  const elsewhere = administered ? memberships.filter((m) => !administered.includes(m.branchId)) : [];
   const [branches, peopleCount, pupilRows, classRows, subjectRows, activeSessions] = await Promise.all([
     prisma.branch.findMany({
-      where: visible === "all" ? {} : { id: { in: visible } },
+      where: administered ? { id: { in: administered } } : {},
       orderBy: { createdAt: "asc" },
       select: { id: true, name: true, _count: { select: { memberships: { where: { deactivatedAt: null } } } } },
     }),
@@ -406,6 +407,30 @@ export default async function OverviewPage() {
           </ul>
         )}
       </section>
+
+      {elsewhere.length > 0 && (
+        <section aria-labelledby="elsewhere-heading">
+          <h2 id="elsewhere-heading" className="text-sm font-semibold tracking-wider text-fg-muted uppercase">
+            Also in
+          </h2>
+          <ul className="mt-4 grid gap-3 sm:grid-cols-2">
+            {elsewhere.map((m) => (
+              <li key={m.branchId} className={`${TILE} flex items-start gap-4`}>
+                <span
+                  aria-hidden="true"
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-tint text-brand-fg"
+                >
+                  <GraduationCapIcon className="h-5 w-5" />
+                </span>
+                <div className="min-w-0">
+                  <p className="truncate font-semibold text-fg">{m.branchName}</p>
+                  <p className="mt-0.5 text-sm text-fg-muted">{ROLE_LABELS[m.role]}</p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </div>
   );
 }

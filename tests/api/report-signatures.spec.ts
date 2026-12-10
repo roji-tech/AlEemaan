@@ -123,6 +123,7 @@ test("the school's two pictures and settings are its administrators' alone", asy
     stampPosition: "AUTO",
   });
   expect(read.json.data.images.principal).toMatch(/^data:image\/png/);
+  expect(read.json.data.defaultStamp).toMatch(/^data:image\/png;base64,/); // what a card prints while no stamp is uploaded
   expect(read.text).not.toContain("aleemaan/signatures");
   const changed = await api(settings.split("?")[0], { method: "PUT", cookie: admin.cookie, body: { branchId: home.id, stamp: 7 } });
   expect(changed.json.data.settings).toMatchObject({ stamp: 7, principal: 4 });

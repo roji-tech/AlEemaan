@@ -14,21 +14,15 @@ import { FINANCE_TAB_IDS } from "@/lib/finance/tabs";
 
 export interface FinancePanelProps {
   branches: { id: string; name: string }[];
-  isSuperAdmin?: boolean;
   canManage?: boolean;
   userBranchId?: string | null;
   /// The invoice search a link opens with (the top-bar search, task 0113).
   initialQuery?: string;
 }
 
-export function FinancePanel({ branches, isSuperAdmin = false, canManage = true, userBranchId, initialQuery }: FinancePanelProps) {
-  // The branch is kept in the address and remembered (task 0117); a person tied to one branch (not a superadmin) can only ever have that one.
-  const [selectedBranchId, setSelectedBranchId] = useBranchSelection(
-    isSuperAdmin || !userBranchId ? branches : branches.filter((b) => b.id === userBranchId),
-    {
-      fallback: userBranchId || branches[0]?.id || "",
-    },
-  );
+export function FinancePanel({ branches, canManage = true, userBranchId, initialQuery }: FinancePanelProps) {
+  // The branch is kept in the address and remembered (task 0117). `branches` are the ones this person administers (task 0180: that may be several).
+  const [selectedBranchId, setSelectedBranchId] = useBranchSelection(branches, { fallback: userBranchId || branches[0]?.id || "" });
   // The open tab is in the address (`?tab=`, task 0100). Overview is the first tab and opens by default (task 0106); the old tab names are kept as they were in the page's own state.
   const [openTab, chooseTab] = useTabParam(FINANCE_TAB_IDS, "overview");
   const activeTab = openTab === "fees" ? "fee_structures" : openTab === "rules" ? "payment_rules" : openTab;
@@ -100,12 +94,11 @@ export function FinancePanel({ branches, isSuperAdmin = false, canManage = true,
   }, [selectedBranchId, loadData]);
 
   // A person who may not change branch (not a superadmin, tied to one) sees their branch's name only.
-  const pickable = isSuperAdmin || !userBranchId ? branches : branches.filter((b) => b.id === selectedBranchId);
 
   return (
     <div className="space-y-6">
       {/* Branch selector for multi-branch environments */}
-      {branches.length > 1 && <BranchPicker branches={pickable} value={selectedBranchId} onChange={setSelectedBranchId} />}
+      {branches.length > 1 && <BranchPicker branches={branches} value={selectedBranchId} onChange={setSelectedBranchId} />}
 
       {/* Tabs */}
       <div

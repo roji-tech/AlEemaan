@@ -16,7 +16,8 @@ import type { AuthorizedAttendanceArm } from "@/lib/attendance/access";
 import { AttendanceGrantModal } from "./AttendanceGrantModal";
 import { StandingBadge } from "@/components/standing/StandingBadge";
 
-export type BranchOption = { id: string; name: string };
+/// `canEdit`: the person administers that branch (task 0180: they may in one and not in another).
+export type BranchOption = { id: string; name: string; canEdit?: boolean };
 
 type StudentEntry = {
   studentId: string;
@@ -35,13 +36,11 @@ type OverrideMap = Record<string, { status?: AttendanceStatus; remarks?: string 
 export function AttendancePanel({
   branches,
   readOnly = false,
-  isAdmin: isAdminProp,
   initialBranchId,
   initialArmId,
 }: {
   branches: BranchOption[];
   readOnly?: boolean;
-  isAdmin?: boolean;
   /// From a class page's link (task 0139): used only when they are among what this person may see.
   initialBranchId?: string;
   initialArmId?: string;
@@ -49,6 +48,7 @@ export function AttendancePanel({
   const today = useMemo(() => new Date().toISOString().slice(0, 10), []);
   const [date, setDate] = useState(today);
   const [branchId, setBranchId] = useBranchSelection(branches, { initial: initialBranchId });
+  const isAdminHere = branches.some((b) => b.id === branchId && b.canEdit);
   const [className, setClassName] = useState("Primary 1");
   const [arm, setArm] = useState("");
   const [overrides, setOverrides] = useState<OverrideMap>({});
@@ -87,7 +87,7 @@ export function AttendancePanel({
     };
   }, [branchId, initialArmId]);
 
-  const isAdmin = useMemo(() => Boolean(isAdminProp || authorizedArms.some((a) => a.grantType === "ADMIN")), [isAdminProp, authorizedArms]);
+  const isAdmin = useMemo(() => Boolean(isAdminHere || authorizedArms.some((a) => a.grantType === "ADMIN")), [isAdminHere, authorizedArms]);
   const currentArmObj = useMemo(() => authorizedArms.find((a) => a.id === selectedArmId), [authorizedArms, selectedArmId]);
 
   // Someone who keeps no register here has nothing to ask for: the notice below says so.
