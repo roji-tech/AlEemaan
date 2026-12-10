@@ -59,5 +59,7 @@ Each screen above asks "may this person administer **this** branch?" instead of 
 
 ## 5. Verification
 
-- [ ] Type check, lint, format, build
-- [ ] Unit, API, integration and the affected browser tests
+- [x] Type check, lint, format, build
+- [x] Unit, API, integration and the affected browser tests
+
+Results (2026-12-10): unit tests in CI; API files for the screens touched, 232 passed; integration, 368 passed; browser files for the screens touched on desktop and phone, 181 passed, 6 skipped and 10 failed. All 10 were faults in the tests (an assumed list order, an unpublished result the database does not allow, a tab clicked before the page was interactive); the three files were corrected and re-run, 33 passed.

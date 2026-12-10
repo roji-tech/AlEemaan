@@ -70,5 +70,6 @@ test("administrator in two branches, teacher in a third: set in one window, and 
   await page.goto("/finance");
   await page.getByRole("button", { name: "Switch branch" }).click();
   const offered = page.getByRole("list", { name: "Branches" }).getByRole("button");
-  await expect(offered).toHaveText([a.name, b.name].sort());
+  await expect(offered).toHaveCount(2);
+  expect((await offered.allTextContents()).sort()).toEqual([a.name, b.name].sort()); // which branches, in whatever order the screen lists them
 });

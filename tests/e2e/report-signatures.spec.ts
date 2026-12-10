@@ -178,7 +178,11 @@ test("upload in Settings, size it, add the teacher's own, and see them on a publ
       return (row?.value as { stampOnPreview?: boolean } | undefined)?.stampOnPreview;
     })
     .toBe(true);
-  await db.result.updateMany({ where: { studentId: w.student.id }, data: { status: "APPROVED", publishedAt: null } });
+  // back to approved: a result that is not published has no check code (the database holds the two together)
+  await db.result.updateMany({
+    where: { studentId: w.student.id },
+    data: { status: "APPROVED", publishedAt: null, verificationToken: null, verificationHash: null },
+  });
   await page.goto(`/results?tab=cards&branch=${branch.id}&arm=${w.arm.id}&student=${w.student.id}`);
   await page.getByLabel("Preview with results that are not published yet").check();
   const preview = page.getByRole("article", { name: new RegExp(w.student.lastName) });
