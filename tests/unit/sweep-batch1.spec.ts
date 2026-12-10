@@ -165,6 +165,9 @@ test.describe("search and staff", () => {
     expect((actionLook({ id: "invite" }).icon as { type?: { name?: string } }).type?.name).toBe("MailIcon");
     expect((actionLook({ id: "transfer" }).icon as { type?: { name?: string } }).type?.name).toBe("BuildingIcon");
   });
+  test("menu looks: Branches and roles is a building", () => {
+    expect((actionLook({ id: "branch-roles" }).icon as { type?: { name?: string } } | null)?.type?.name).toBe("BuildingIcon");
+  });
   test("menu looks: every row-menu action that had no icon has one (pupils, staff, templates, requests, invitations)", () => {
     const name = (id: string) => (actionLook({ id }).icon as { type?: { name?: string } } | null)?.type?.name;
     expect(
