@@ -825,3 +825,11 @@ Existing routes changed by these tasks: `GET /api/v1/students` takes `standing=s
 - `lib/academics/arm-subjects.ts`: `offeringRule` (what to read), `subjectsOfArms`, `subjectsOfArm`.
 - `lib/academics/class-categories.ts`: the categories; `checkArmCategoryChange` and `setSubjectCategories` (guards); `keepTakers` (a subject that becomes optional for an arm keeps its pupils ticked; one the arm did not study ticks only pupils with marks).
 - `lib/academics/assignment-rules.ts`: `NOT_FOR_ARM`, so a teacher is not given a subject an arm does not study (staff page and invitations).
+- `lib/academics/choice-rules.ts` (release 3, no database): `limitWarning` (a pupil's count against the category's fewest and most; a warning only), `copyChoices` (one pupil's optional subjects to others; saved choices that marks hold stay), `addPrevious`.
+- `GET /api/v1/academics/arms/[id]/optional-subjects` also answers `required` (subjects every pupil of the arm takes), `category` (name, fewest, most, or null) and each pupil's `previous` choices (their latest earlier enrolment, only subjects still optional here). Saving is unchanged.
+
+## Notice link, stamp on previews, announcement rules (task 0181)
+
+- `lib/email/messages.ts` `pupilChangesEmail` links to `/dashboard?notices=1`; `shell/NotificationsBell.tsx` opens its panel for that address and takes the word out of it.
+- `lib/signatures/service.ts` `signaturesForCard(branchId, classTeacherId, preview)`: a preview carries the stamp alone, only while the school asks (`stampOnPreview`).
+- `lib/announcements/viewers.ts` `viewersOf(userId)`: the person as they are in each branch. `service.ts` judges every create, edit and delete by the announcement's own branch.
