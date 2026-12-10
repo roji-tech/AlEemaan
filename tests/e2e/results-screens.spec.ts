@@ -160,9 +160,17 @@ for (const theme of ["dark", "light"] as const) {
     await signInThroughUi(page, admin);
     await page.goto("/results");
     await page.getByRole("tab", { name: "Review" }).click();
+    // Task 0175: the queue opens grouped by class; "Submission Order" is the flat list the next lines read.
+    const sortBy = page.getByRole("region", { name: "Results waiting for you" }).getByLabel("Group by");
+    await expect(sortBy).toHaveValue("class");
+    await expect(sortBy.locator("option")).toHaveText(["Class, then subjects", "Submission Order", "Subject, then classes"]);
+    await sortBy.selectOption("order");
+    await expect(page.getByText(`${armLabel} · ${w.subject.name}`, { exact: true })).toBeVisible(); // the flat list names both
+    await sortBy.selectOption("class");
+    // The card is found by its own buttons, so it is the same card in every view (Review opens grouped by class again after another tab).
     const group = page
       .getByRole("listitem")
-      .filter({ hasText: `${armLabel} · ${w.subject.name}` })
+      .filter({ has: page.getByRole("button", { name: `View scores for ${armLabel} ${w.subject.name}` }) })
       .first();
     await expect(group).toContainText("Submitted · 1");
     await expectAccessible(page, `results, review (${theme})`);
@@ -178,7 +186,8 @@ for (const theme of ["dark", "light"] as const) {
     await queue.getByLabel("Group by").selectOption("class");
     await expect(queue.getByText(armLabel, { exact: true }).first()).toBeVisible();
     await expect(queue.getByText("1 subject ·")).toBeVisible();
-    await queue.getByLabel("Group by").selectOption("none");
+    await queue.getByLabel("Group by").selectOption("subject");
+    await expect(queue.getByText("1 class ·")).toBeVisible();
     await queue.getByLabel("Search").fill("");
     await group.getByRole("button", { name: /^Approve 1 submitted/ }).click();
     await expect(group).toContainText("Approved · 1");

@@ -9,7 +9,7 @@ import { SelectField } from "@/components/ui/SelectField";
 import { TextField } from "@/components/ui/TextField";
 import { getJson, sendJson } from "@/components/auth/postJson";
 import { say, type BranchChoice } from "@/components/academics/common";
-import { filterQueue, groupQueue, type GroupBy } from "./review-view";
+import { filterQueue, groupQueue, orderBySubmission, type GroupBy } from "./review-view";
 import { snapshotLines, type DraftSnapshot } from "@/lib/academics/draft-snapshot";
 
 // Review (Slice P2d, administrators): the term's queue - each arm and subject with how many results are in each status - and the actions for a whole group. The
@@ -137,12 +137,12 @@ export function ReviewPanel({
     await load();
   }
 
-  // Task 0168: search, status filter and grouping (class → subjects, or subject → classes; each group folds).
+  // Task 0168: search, status filter and grouping (class → subjects by default, or subject → classes; each group folds). "Submission Order" is the flat list, longest-waiting first.
   const [text, setText] = useState("");
   const [status, setStatus] = useState("");
-  const [groupBy, setGroupBy] = useState<GroupBy>("none");
+  const [groupBy, setGroupBy] = useState<GroupBy>("class");
   const shown = filterQueue(queue ?? [], text, status);
-  const groups = groupBy === "none" ? null : groupQueue(shown, groupBy);
+  const groups = groupBy === "order" ? null : groupQueue(shown, groupBy);
 
   const card = (g: Group, heading: string) => (
     <li key={`${g.classArmId}|${g.subjectId}`} className="rounded-2xl border border-line bg-surface p-4">
@@ -267,8 +267,8 @@ export function ReviewPanel({
                   value={groupBy}
                   onChange={(e) => setGroupBy(e.target.value as GroupBy)}
                   options={[
-                    { value: "none", label: "No grouping" },
                     { value: "class", label: "Class, then subjects" },
+                    { value: "order", label: "Submission Order" },
                     { value: "subject", label: "Subject, then classes" },
                   ]}
                 />
@@ -309,7 +309,7 @@ export function ReviewPanel({
                 ))}
               </div>
             ) : (
-              <ul className="mt-3 space-y-3">{shown.map((g) => card(g, `${g.armName} · ${g.subjectName}`))}</ul>
+              <ul className="mt-3 space-y-3">{orderBySubmission(shown).map((g) => card(g, `${g.armName} · ${g.subjectName}`))}</ul>
             )}
           </>
         )}

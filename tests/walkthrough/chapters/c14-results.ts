@@ -199,6 +199,7 @@ export async function c14Results(walk: Walk, page: Page): Promise<void> {
       await expect(tabs(page).getByRole("tab")).toHaveCount(3);
       await walk.click(tab(page, "Review"));
       await expect(page.getByRole("heading", { level: 2, name: "Results waiting for you" })).toBeVisible();
+      await page.getByLabel("Group by").selectOption("order"); // the queue opens grouped by class; the flat list names "class · subject"
       await expect(page.getByText(r.group, { exact: true })).toBeVisible();
       await expect(page.getByText("Submitted · 2")).toBeVisible();
       await walk.click(reviewActions(page, "Approve", 2, "submitted"));
