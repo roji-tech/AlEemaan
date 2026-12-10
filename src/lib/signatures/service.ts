@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { Prisma, SettingScope, SettingStatus } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { adminScope, mayAdminister, resolveBranchRole } from "@/lib/auth/branch-access";
+import { DEFAULT_STAMP_DATA_URI } from "@/lib/signatures/default-stamp";
 import { processSignature, SignatureRejectedError } from "@/lib/signatures/image";
 import { readSettings, type CardSignatures, type SignatureKind, type SignatureSettings } from "@/lib/signatures/rules";
 import { getImageStore, StorageError, StorageNotConfiguredError, STORE_NAMES, type ImageStore, type StoreName } from "@/lib/storage";
@@ -267,7 +268,8 @@ export async function signingRecords(userId: string) {
   }
 }
 
-/// What a card carries: only when the school's switch is on. Whether the card may be signed at all (published, current session) is the card builder's question.
+/// What a card carries: only when the school's switch is on. A branch that has uploaded no stamp prints the school's own default stamp (task 0178); one that has uploaded a stamp prints that, and
+/// if that picture cannot be read the card is printed without a stamp rather than with the wrong one. Whether the card may be signed at all (published, current session) is the card builder's question.
 export async function signaturesForCard(branchId: string, classTeacherId: string | null): Promise<CardSignatures | null> {
   try {
     const settings = await signatureSettingsOf(branchId);
@@ -278,7 +280,6 @@ export async function signaturesForCard(branchId: string, classTeacherId: string
       where: { branchId, slot: { in: slots } },
       select: { id: true, kind: true, store: true, storageKey: true },
     });
-    if (rows.length === 0) return null;
     const of = async (kind: SignatureKind, size: number) => {
       const row = rows.find((r) => r.kind === kind);
       const src = row ? await dataUri(row) : null;
@@ -286,7 +287,11 @@ export async function signaturesForCard(branchId: string, classTeacherId: string
     };
     return {
       principal: await of("PRINCIPAL", settings.principal),
-      stamp: settings.stampEnabled ? await of("STAMP", settings.stamp) : null,
+      stamp: !settings.stampEnabled
+        ? null
+        : rows.some((r) => r.kind === "STAMP")
+          ? await of("STAMP", settings.stamp)
+          : { src: DEFAULT_STAMP_DATA_URI, size: settings.stamp },
       teacher: await of("TEACHER", settings.teacher),
       stampPosition: settings.stampPosition,
     };

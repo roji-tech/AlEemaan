@@ -16,7 +16,7 @@ import { REMARK_MAX_LENGTH, classText } from "@/lib/academics/report-card-rules"
 import { classLabel } from "@/lib/academics/class-label";
 
 // Report cards (Slice P2d, over P2c): pick a term, a class arm and a student, read the card, print it. Administrators may preview with unpublished results and write
-// the two remarks (frozen by the server once a result is published). Everything outside the card itself is hidden when printing.
+// the two remarks (open until a result of the pupil's term is locked, task 0176; the server decides). Everything outside the card itself is hidden when printing.
 
 type Term = { id: string; label: string; session: string; isCurrent: boolean };
 type Group = { id: string; name: string; arms: { id: string; name: string; isDefault?: boolean }[] };
@@ -154,7 +154,7 @@ export function CardsPanel({
   const armOptions = groups.flatMap((g) =>
     g.arms.filter((a) => !viewable || viewable.includes(a.id)).map((a) => ({ value: a.id, label: classLabel(g.name, a) })),
   );
-  const published = card?.subjects.some((s) => s.status === "PUBLISHED" || s.status === "LOCKED") ?? false;
+  const locked = card?.subjects.some((s) => s.status === "LOCKED") ?? false;
   const origin = typeof window === "undefined" ? "" : window.location.origin;
 
   const cardDocumentStem = (c: Card) => {
@@ -339,7 +339,7 @@ export function CardsPanel({
               studentId={card.student.id}
               periodId={card.period.id}
               initial={card.remarks}
-              frozen={published}
+              frozen={locked}
               canWritePrincipal={branch.canEdit}
               onSaved={async (text) => {
                 setNotice({ variant: "success", text });
@@ -428,7 +428,11 @@ function RemarksForm({
       aria-label="Remarks"
     >
       <h3 className="text-sm font-semibold text-fg">Remarks</h3>
-      {frozen && <p className="text-sm text-fg-muted">This student&apos;s results are published, so the remarks can no longer change.</p>}
+      {frozen && (
+        <p className="text-sm text-fg-muted">
+          This student&apos;s results are locked, so the remarks can no longer change. An administrator can unlock them in Review.
+        </p>
+      )}
       <div>
         <div className="mb-1.5 flex items-center justify-between gap-2">
           <label htmlFor="teacher-remark" className="block text-xs font-semibold tracking-wide text-fg-2 uppercase">

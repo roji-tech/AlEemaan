@@ -64,8 +64,11 @@ const dialog = (page: Page) => page.getByRole("dialog", { name: "Confirm it's yo
 async function openTab(page: Page) {
   await signInThroughUi(page, admin);
   await page.goto("/settings");
-  await page.getByRole("tab", { name: "Results approval" }).click();
-  await expect(page.getByRole("heading", { name: "Sections" })).toBeVisible();
+  // The tabs are in the server's HTML before the page's script is ready, and a click made then is lost (seen on the phone project): click until the panel opens.
+  await expect(async () => {
+    await page.getByRole("tab", { name: "Results approval" }).click();
+    await expect(page.getByRole("heading", { name: "Sections" })).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 30_000 });
 }
 async function confirm(page: Page) {
   await expect(dialog(page)).toBeVisible();

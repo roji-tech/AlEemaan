@@ -299,7 +299,8 @@ export async function getReportCard(branchId: string, studentId: string, periodI
 }
 
 /// Saves the remarks for one student and term. Administrators write both; a class teacher of the pupil's enrolled arm writes only the teacher's remark while the branch
-/// permission is on. Refused (409) once any of the student's results for that term is published - the card is then a record.
+/// permission is on. Refused (409) once any of the student's results for that term is LOCKED (task 0176); a published card's remarks can still be written, and an administrator
+/// closes the term's editing by locking (Review) or reopens it by unlocking.
 export async function saveRemarks(
   actor: { userId: string; role: Role },
   branchId: string,
@@ -321,8 +322,11 @@ export async function saveRemarks(
     if (!arm || !(await isClassTeacherOf(actor.userId, branchId, arm.id)))
       throw new ForbiddenError("Only an administrator or this pupil's class teacher can write the teacher's remark.");
   }
-  const published = await prisma.result.count({ where: { branchId, studentId, periodId: input.periodId, status: { in: [...PUBLISHED] } } });
-  if (published > 0) throw new ConflictError("This student's results for the term are already published, so the remarks can't change.");
+  const locked = await prisma.result.count({ where: { branchId, studentId, periodId: input.periodId, status: "LOCKED" } });
+  if (locked > 0)
+    throw new ConflictError(
+      "This student's results for the term are locked, so the remarks can't change. An administrator can unlock them in Review.",
+    );
   const teacherRemark = input.teacherRemark ?? null;
   const saved =
     actor.role === Role.ADMIN

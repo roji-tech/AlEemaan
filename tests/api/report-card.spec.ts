@@ -166,11 +166,23 @@ test.describe("remarks", () => {
     expect((await api(CARD(w.student.id, w.period.id, "&preview=true"), { cookie: a.cookie })).json.data.card.remarks.teacher).toBe(
       "Final words.",
     );
-    await run(w, a, b, [[w.student.id, 40]]);
+    const ids = await run(w, a, b, [[w.student.id, 40]]);
+    // Task 0176: PUBLISHED is not LOCKED, so the remarks can still be written (and are audited); only a lock closes them.
+    const afterPublish = await put(a.cookie, { periodId: w.period.id, teacherRemark: "Added after publishing." });
+    expect(afterPublish.status).toBe(200);
+    expect((await db.reportRemark.findFirstOrThrow({})).teacherRemark).toBe("Added after publishing.");
+    expect(await db.auditLog.count({ where: { action: "REPORT_REMARKS_SAVED" } })).toBe(4);
+    expect((await api(TRANSITION, { method: "POST", cookie: b.cookie, body: { action: "lock", resultIds: ids } })).status).toBe(200);
     const frozen = await put(a.cookie, { periodId: w.period.id, teacherRemark: "Too late" });
     expect([frozen.status, frozen.json.error.code]).toEqual([409, "CONFLICT"]);
-    expect((await db.reportRemark.findFirstOrThrow({})).teacherRemark).toBe("Final words.");
-    expect(await db.auditLog.count({ where: { action: "REPORT_REMARKS_SAVED" } })).toBe(3); // set, clear, final: the two refused (400) and the frozen one (409) wrote nothing
+    expect((await db.reportRemark.findFirstOrThrow({})).teacherRemark).toBe("Added after publishing.");
+    expect(await db.auditLog.count({ where: { action: "REPORT_REMARKS_SAVED" } })).toBe(4); // set, clear, final, after publishing: the two refused (400) and the locked one (409) wrote nothing
+    // Unlocking reopens them.
+    expect(
+      (await api(TRANSITION, { method: "POST", cookie: a.cookie, body: { action: "unlock", resultIds: ids, reason: "Fix a remark" } }))
+        .status,
+    ).toBe(200);
+    expect((await put(a.cookie, { periodId: w.period.id, teacherRemark: "After the unlock." })).status).toBe(200);
   });
 
   test("the pupil's class teacher writes and clears the teacher's remark by default without touching the principal's remark, and respects the branch setting", async () => {
@@ -211,7 +223,7 @@ test.describe("remarks", () => {
       (await put(a.cookie, { periodId: w.period.id, teacherRemark: "Admin still can.", principalRemark: "Keep shining." })).status,
     ).toBe(200);
 
-    // Turning it back on restores access until results are published.
+    // Turning it back on restores access until results are locked.
     await api("/api/v1/settings/staff-permissions", {
       method: "PUT",
       cookie: a.cookie,
@@ -223,7 +235,10 @@ test.describe("remarks", () => {
       principal: "Keep shining.",
     });
 
-    await run(w, a, b, [[w.student.id, 40]]);
+    // Published is still open to the class teacher too (task 0176); a lock closes it.
+    const ids = await run(w, a, b, [[w.student.id, 40]]);
+    expect((await put(ct.cookie, { periodId: w.period.id, teacherRemark: "After publishing." })).status).toBe(200);
+    expect((await api(TRANSITION, { method: "POST", cookie: a.cookie, body: { action: "lock", resultIds: ids } })).status).toBe(200);
     expect((await put(ct.cookie, { periodId: w.period.id, teacherRemark: "Too late" })).status).toBe(409);
   });
 });

@@ -179,7 +179,8 @@ test.describe("the Review tab", () => {
     await expect(page.getByRole("heading", { level: 1, name: "Results" })).toBeVisible();
     await page.getByRole("tab", { name: "Review" }).click();
     const queue = page.getByRole("region").or(page.locator("section[aria-labelledby=queue-heading]")).first();
-    await expect(page.getByText(`${w.group.name} A · ${w.subject.name}`)).toBeVisible();
+    // Task 0175: the queue opens grouped by class, so the card is found by its own button.
+    await expect(page.getByRole("button", { name: `View scores for ${w.group.name} A ${w.subject.name}` })).toBeVisible();
     await expect(page.getByRole("button", { name: /^Approve 1 submitted results of/ })).toBeVisible();
     await expect(queue).toBeVisible();
     await expectAccessible(page, "the review tab of an approver");
@@ -191,6 +192,10 @@ test.describe("the Review tab", () => {
     await expect(page.getByText(/publish done\./)).toBeVisible();
     await expect(page.getByRole("button", { name: /^Lock 1 published results of/ })).toBeVisible();
     await expect(page.getByRole("button", { name: /^Unlock/ })).toHaveCount(0); // an administrator's alone
+    // the class heading's menu (task 0177) offers the approver Lock, never Unlock
+    await page.getByRole("button", { name: `Actions for ${w.group.name} A` }).click();
+    await expect(page.getByRole("button", { name: `Lock 1 published results of ${w.group.name} A`, exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: /^Unlock/ })).toHaveCount(0);
     expect((await db.result.findUniqueOrThrow({ where: { id: result.id } })).status).toBe("PUBLISHED");
   });
 
