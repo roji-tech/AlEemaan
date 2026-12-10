@@ -75,7 +75,8 @@ Live category names are unique per branch, ignoring case. Fewest and most are ch
 ### 3.7 Screens
 
 - Academics > Classes (already list and grid): a **Categories** window; the arm form gets a Category field; arms show their category colour; filter by category.
-- Class **Subjects** window: a grid of subjects against "Every arm" and each category (Required, Optional, not offered), or a list with one subject per row. "Copy from another class".
+- Class **Subjects by category** window: one row per subject, for every arm or Required / Optional / Not offered for each category. "Copy from another class". Built as the list only: a subject-by-category grid did not fit a phone and added nothing the list does not do.
+- A change that makes a subject optional for an arm never takes it from anyone: pupils who took it as required stay ticked; where the arm did not study it, only pupils who already have marks are ticked.
 - Arm page: **Choose subjects**, grid and list.
 
 ## 4. Releases

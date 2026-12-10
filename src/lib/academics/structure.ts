@@ -8,7 +8,7 @@ import { DEFAULT_ARM_NAME, armLabel } from "@/lib/academics/class-label";
 import { CLASS_TAKEN, SUBJECT_TAKEN, armName, structureName, subjectCode } from "@/lib/academics/structure-rules";
 import { NOT_DRAFT } from "@/lib/drafts/live";
 import { catalogIdForName } from "@/lib/academics/subject-catalog-link";
-import { checkArmCategoryChange, liveCategoryOrRefuse } from "@/lib/academics/class-categories";
+import { checkArmCategoryChange, liveCategoryOrRefuse, keepTakers, type TakingChange } from "@/lib/academics/class-categories";
 
 // Academic structure (Slice P1a): the classes, arms, subjects and "this class studies this subject" of ONE branch. Every function here takes the branch (or an
 // entity that has one) and the caller's authority has ALREADY been checked by `withBranch` in the route (ADR 0015) - this module never decides who may act.
@@ -422,20 +422,25 @@ export async function updateArm(actorUserId: string, id: string, patch: z.infer<
   }
   // Task 0162: a new category must be a live one of this branch, and no mark that is not published yet may be left outside what the arm then studies.
   const categoryChanged = patch.categoryId !== undefined && patch.categoryId !== before.categoryId;
+  let taking: TakingChange[] = [];
   if (categoryChanged) {
     await liveCategoryOrRefuse(before.branchId, patch.categoryId);
-    await checkArmCategoryChange(id, patch.categoryId ?? null);
+    taking = await checkArmCategoryChange(id, patch.categoryId ?? null);
   }
   try {
-    const updated = await prisma.classArm.update({
-      where: { id },
-      data: {
-        ...(patch.categoryId !== undefined ? { categoryId: patch.categoryId } : {}),
-        ...(patch.name !== undefined ? { name: patch.name } : {}),
-        ...(patch.capacity !== undefined ? { capacity: patch.capacity } : {}),
-        ...(patch.arabicText !== undefined ? { arabicText: patch.arabicText } : {}),
-        ...(patch.archived !== undefined ? { archivedAt: patch.archived ? (before.archivedAt ?? new Date()) : null } : {}),
-      },
+    const updated = await prisma.$transaction(async (tx) => {
+      const saved = await tx.classArm.update({
+        where: { id },
+        data: {
+          ...(patch.categoryId !== undefined ? { categoryId: patch.categoryId } : {}),
+          ...(patch.name !== undefined ? { name: patch.name } : {}),
+          ...(patch.capacity !== undefined ? { capacity: patch.capacity } : {}),
+          ...(patch.arabicText !== undefined ? { arabicText: patch.arabicText } : {}),
+          ...(patch.archived !== undefined ? { archivedAt: patch.archived ? (before.archivedAt ?? new Date()) : null } : {}),
+        },
+      });
+      await keepTakers(tx, actorUserId, before.branchId, taking);
+      return saved;
     });
     await audit(
       actorUserId,

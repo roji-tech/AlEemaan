@@ -8,21 +8,25 @@ import { Button } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
 import { SelectField } from "@/components/ui/SelectField";
 import type { Category } from "@/components/academics/class-category-types";
+import type { SubjectRule } from "@/lib/academics/arm-subjects-rules";
 
 // Which categories of arm each subject of a class is for (task 0162). "Every arm" is the usual (and what a school with no categories has); "Chosen categories" shows, for each live category, whether the
 // subject is Not offered, Required or Optional to arms of it. One save per subject, so a refusal ("marks not published yet would be left outside") names that subject and nothing else changes.
 
-export type SubjectRule = { subjectId: string; isOptional: boolean; categories: { categoryId: string; isOptional: boolean }[] };
+type ClassRules = { id: string; name: string; subjectRules: SubjectRule[] };
 type Choice = "off" | "required" | "optional";
 
 export function SubjectCategoriesDialog({
   classGroup,
+  others,
   subjects,
   categories,
   onClose,
   onChanged,
 }: {
-  classGroup: { id: string; name: string; subjectRules: SubjectRule[] } | null;
+  classGroup: ClassRules | null;
+  /// The branch's other classes, to copy from.
+  others: ClassRules[];
   subjects: { id: string; name: string }[];
   categories: Category[];
   onClose: () => void;
@@ -39,6 +43,7 @@ export function SubjectCategoriesDialog({
         <Body
           key={classGroup.id}
           classGroup={classGroup}
+          others={others}
           subjects={subjects}
           categories={categories}
           onClose={onClose}
@@ -49,6 +54,9 @@ export function SubjectCategoriesDialog({
   );
 }
 
+const sameChoices = (a: SubjectRule["categories"], b: SubjectRule["categories"]) =>
+  a.length === b.length && a.every((x) => b.some((y) => y.categoryId === x.categoryId && y.isOptional === x.isOptional));
+
 const choiceOf = (rule: SubjectRule, categoryId: string): Choice => {
   const link = rule.categories.find((c) => c.categoryId === categoryId);
   return !link ? "off" : link.isOptional ? "optional" : "required";
@@ -56,12 +64,14 @@ const choiceOf = (rule: SubjectRule, categoryId: string): Choice => {
 
 function Body({
   classGroup,
+  others,
   subjects,
   categories,
   onClose,
   onChanged,
 }: {
-  classGroup: { id: string; name: string; subjectRules: SubjectRule[] };
+  classGroup: ClassRules;
+  others: ClassRules[];
   subjects: { id: string; name: string }[];
   categories: Category[];
   onClose: () => void;
@@ -72,21 +82,68 @@ function Body({
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
+  const [from, setFrom] = useState("");
+  // "Choose categories" only shows the boxes: nothing is saved until a category is picked, so opening them cannot take a subject from anyone.
+  const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
+  const show = (subjectId: string, on: boolean) =>
+    setOpened((before) => {
+      const next = new Set(before);
+      if (on) next.add(subjectId);
+      else next.delete(subjectId);
+      return next;
+    });
   const nameOf = (id: string) => subjects.find((s) => s.id === id)?.name ?? "Subject";
+  // Only a class that has something set by category is worth copying.
+  const sources = others.filter((o) => o.subjectRules.some((r) => r.categories.length > 0));
+  const put = (subjectId: string, categories: SubjectRule["categories"]) =>
+    sendJson(`/api/v1/academics/class-groups/${classGroup.id}/subject-categories`, "PUT", { subjectId, categories });
+  const kept = (subjectId: string, categories: SubjectRule["categories"]) =>
+    setRules((before) => before.map((r) => (r.subjectId === subjectId ? { ...r, categories } : r)));
+  const tickedText = (n: number) => (n === 0 ? "" : ` ${n === 1 ? "1 pupil stays" : `${n} pupils stay`} ticked for it.`);
+  const tickedIn = (reply: { data?: unknown }) => (reply.data as { ticked?: number } | undefined)?.ticked ?? 0;
+
+  /// The subjects both classes study are set the way the other class has them, one save each: a refused subject is named and left as it was.
+  async function copy() {
+    const source = sources.find((o) => o.id === from);
+    if (!source || busy) return;
+    setBusy("copy");
+    setError(null);
+    setDone(null);
+    const refused: string[] = [];
+    let copied = 0;
+    let ticked = 0;
+    for (const rule of rules) {
+      const theirs = source.subjectRules.find((r) => r.subjectId === rule.subjectId);
+      if (!theirs || sameChoices(rule.categories, theirs.categories)) continue;
+      const reply = await put(rule.subjectId, theirs.categories);
+      if (!reply.ok) refused.push(`${nameOf(rule.subjectId)}: ${say(reply, "That didn't work.")}`);
+      else {
+        kept(rule.subjectId, theirs.categories);
+        copied += 1;
+        ticked += tickedIn(reply);
+      }
+    }
+    setBusy(null);
+    if (refused.length > 0) setError(refused.join(" "));
+    if (copied > 0)
+      setDone(
+        `${copied} ${copied === 1 ? "subject" : "subjects"} copied from ${source.name}.${ticked ? ` Pupils who were taking them stay ticked.` : ""}`,
+      );
+    else if (refused.length === 0) setDone(`Nothing to change: the subjects both classes study are already set as in ${source.name}.`);
+    if (copied > 0) onChanged();
+  }
 
   async function save(subjectId: string, next: { categoryId: string; isOptional: boolean }[]) {
     if (busy) return;
     setBusy(subjectId);
     setError(null);
     setDone(null);
-    const reply = await sendJson(`/api/v1/academics/class-groups/${classGroup.id}/subject-categories`, "PUT", {
-      subjectId,
-      categories: next,
-    });
+    const reply = await put(subjectId, next);
     setBusy(null);
     if (!reply.ok) return setError(`${nameOf(subjectId)}: ${say(reply, "That didn't work.")}`);
-    setRules((before) => before.map((r) => (r.subjectId === subjectId ? { ...r, categories: next } : r)));
-    setDone(next.length === 0 ? `${nameOf(subjectId)} is for every arm.` : `${nameOf(subjectId)} is set by category.`);
+    kept(subjectId, next);
+    const said = next.length === 0 ? `${nameOf(subjectId)} is for every arm.` : `${nameOf(subjectId)} is set by category.`;
+    setDone(said + tickedText(tickedIn(reply)));
     onChanged();
   }
   const setCategory = (rule: SubjectRule, categoryId: string, choice: Choice) => {
@@ -102,12 +159,28 @@ function Body({
     <div className="space-y-4">
       <p className="text-sm text-fg-muted">
         A subject is for every arm of {classGroup.name} unless you choose categories. For a chosen category it is Required or Optional; arms
-        of other categories do not study it, and it is left off their report cards.
+        of other categories, and arms with no category, do not study it, and it is left off their report cards.
       </p>
       {error && <Alert variant="error">{error}</Alert>}
       <div aria-live="polite" className="empty:hidden">
         {done && <Alert variant="success">{done}</Alert>}
       </div>
+      {live.length > 0 && rules.length > 0 && sources.length > 0 && (
+        <div className="flex flex-wrap items-end gap-2">
+          <div className="min-w-48 flex-1">
+            <SelectField
+              label="Copy from another class"
+              value={from}
+              disabled={busy !== null}
+              onChange={(e) => setFrom(e.target.value)}
+              options={[{ value: "", label: "Choose a class" }, ...sources.map((o) => ({ value: o.id, label: o.name }))]}
+            />
+          </div>
+          <Button variant="secondary" disabled={busy !== null || from === ""} loading={busy === "copy"} onClick={() => void copy()}>
+            Copy
+          </Button>
+        </div>
+      )}
       {live.length === 0 ? (
         <p className="text-sm text-fg-muted">Make a category first (Classes, Categories).</p>
       ) : rules.length === 0 ? (
@@ -115,7 +188,8 @@ function Body({
       ) : (
         <ul className="divide-y divide-line rounded-2xl border border-line">
           {rules.map((rule) => {
-            const byCategory = rule.categories.length > 0;
+            const saved = rule.categories.length > 0;
+            const byCategory = saved || opened.has(rule.subjectId);
             return (
               <li key={rule.subjectId} className="space-y-2 px-3 py-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -125,7 +199,10 @@ function Body({
                     disabled={busy !== null}
                     loading={busy === rule.subjectId}
                     aria-pressed={!byCategory}
-                    onClick={() => void save(rule.subjectId, byCategory ? [] : [{ categoryId: live[0].id, isOptional: rule.isOptional }])}
+                    onClick={() => {
+                      show(rule.subjectId, !byCategory);
+                      if (saved) void save(rule.subjectId, []);
+                    }}
                     aria-label={`${nameOf(rule.subjectId)}: ${byCategory ? "make it for every arm" : "choose categories"}`}
                   >
                     {byCategory ? "Make it for every arm" : "Choose categories"}
@@ -151,6 +228,7 @@ function Body({
                 ) : (
                   <p className="text-xs text-fg-muted">Every arm · {rule.isOptional ? "Optional" : "Required"}</p>
                 )}
+                {byCategory && !saved && <p className="text-xs text-fg-muted">Every arm still studies it until you pick a category.</p>}
               </li>
             );
           })}

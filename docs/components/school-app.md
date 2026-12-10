@@ -405,3 +405,14 @@ A teacher's own subject scheme (`lib/academics/subject-schemes.ts`) marks that t
 
 Who may read which pupil is one rule (`lib/students/visibility.ts`; `placedIn` also counts an older record that only names the class and arm). Both attendance endpoints AND `attendancePlaces` (`lib/attendance/access.ts`) into what they read and write for anyone who does not administer the branch, so a request cannot reach another arm. Coursework hand-ins and quiz attempts pass through `handInsFor` (`lib/lms/audience.ts`): administrators and whoever set the work see all, others the pupils they may read; `SpeedGraderModal` says how many are left out.
 
+
+## Class categories (task 0162)
+
+| File | Description |
+| --- | --- |
+| `academics/CategoriesDialog.tsx` | The branch's categories (name, Arabic name, colour, fewest and most subjects): add, change, archive, restore. Opened by "Categories" on Academics > Classes. |
+| `academics/SubjectCategoriesDialog.tsx` | A class's subjects, one row each: for every arm, or set by category (Not offered, Required, Optional for each). "Choose categories" only shows the boxes; nothing is saved until one is picked. "Copy from another class" sets the subjects both classes study the way the other class has them, one save each, naming any refused. Says how many pupils stay ticked when a subject became optional. |
+| `academics/class-category-types.ts` | The category shape, the colour choices and `limitsText`. |
+| `academics/ClassesPanel.tsx` | Category button, filter by category, arm chips in the category's colour, a Category field on the arm form (and on the class form for a class without arms), "Subjects by category" on a class. |
+| `academics/OptionalSubjectsDialog.tsx` | A subject set by category has no switch here; it says where it is changed. |
+| `academics/StaffPanel.tsx`, `users/TeachingPresetFields.tsx` | An arm offers only the subjects it studies (`studiedByArm`). |

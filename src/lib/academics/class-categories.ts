@@ -5,6 +5,7 @@ import { arabicText } from "@/lib/arabic-text";
 import { ConflictError, audit } from "@/lib/academics/structure";
 import { offeredTo, type OfferingRule } from "@/lib/academics/arm-subjects";
 import { classLabel } from "@/lib/academics/class-label";
+import { NOT_DRAFT } from "@/lib/drafts/live";
 
 // Class categories (task 0162, release 2): a branch's own kinds of arm ("Science", "Art", anything). Nothing here decides WHO may act: the route does (administrators of the branch).
 // Archived, never deleted. The rule for which subjects an arm studies is `arm-subjects.ts`; this file keeps the categories, sets them on arms and class subjects, and refuses a change that
@@ -171,6 +172,63 @@ export async function liveCategoryOrRefuse(
   return found.id;
 }
 
+type How = ReturnType<typeof offeredTo>;
+export type TakingChange = { classArmId: string; subjectId: string; was: How; now: How };
+
+/// Nobody silently stops taking a subject: where a change makes a subject optional for an arm, the pupils who took it as a required one stay ticked, and a pupil who already has a mark in a subject the
+/// arm did not study is ticked. Everyone else is chosen on the class page. Only ever ADDS choices, in the branch's active session. Returns how many were added.
+export async function keepTakers(tx: Prisma.TransactionClient, actorUserId: string, branchId: string, changes: readonly TakingChange[]) {
+  const turned = changes.filter((c) => c.now?.optional && !c.was?.optional);
+  if (turned.length === 0) return 0;
+  const session = await tx.academicSession.findFirst({ where: { branchId, status: "ACTIVE", archivedAt: null }, select: { id: true } });
+  if (!session) return 0;
+  const enrolments = await tx.studentEnrollment.findMany({
+    where: {
+      branchId,
+      sessionId: session.id,
+      status: "ACTIVE",
+      classArmId: { in: [...new Set(turned.map((c) => c.classArmId))] },
+      student: NOT_DRAFT,
+    },
+    select: { id: true, studentId: true, classArmId: true },
+  });
+  if (enrolments.length === 0) return 0;
+  const marks = await tx.result.findMany({
+    where: {
+      branchId,
+      subjectId: { in: [...new Set(turned.map((c) => c.subjectId))] },
+      studentId: { in: enrolments.map((e) => e.studentId) },
+      period: { sessionId: session.id },
+    },
+    select: { studentId: true, subjectId: true },
+  });
+  const marked = new Set(marks.map((m) => `${m.studentId}|${m.subjectId}`));
+  let added = 0;
+  for (const classArmId of new Set(turned.map((c) => c.classArmId))) {
+    const data = turned
+      .filter((c) => c.classArmId === classArmId)
+      .flatMap((c) =>
+        enrolments
+          .filter((e) => e.classArmId === classArmId && (c.was !== null || marked.has(`${e.studentId}|${c.subjectId}`)))
+          .map((e) => ({ branchId, enrollmentId: e.id, subjectId: c.subjectId, byUserId: actorUserId })),
+      );
+    if (data.length === 0) continue;
+    const { count } = await tx.enrollmentOptionalSubject.createMany({ data, skipDuplicates: true });
+    if (count === 0) continue;
+    added += count;
+    await tx.auditLog.create({
+      data: {
+        actorUserId,
+        action: "OPTIONAL_SUBJECTS_CHANGED",
+        targetType: "ClassArm",
+        targetId: classArmId,
+        afterValue: { sessionId: session.id, keptTaking: data.map((d) => ({ enrollmentId: d.enrollmentId, subjectId: d.subjectId })) },
+      },
+    });
+  }
+  return added;
+}
+
 /// The marks that are not published yet that would sit outside what an arm studies, named for the refusal. Published and locked marks are history and are never in the way.
 async function strandedMarks(
   arms: { classArmId: string; label: string; categoryId: string | null }[],
@@ -197,13 +255,13 @@ const refuseWith = (stranded: string[]): never => {
   );
 };
 
-/// Sets or clears an arm's category. Refused while unpublished marks would be left outside the arm's subjects. `db` is a transaction when the caller is changing the arm at the same time.
-export async function checkArmCategoryChange(armId: string, newCategoryId: string | null) {
+/// Before an arm's category is set or cleared: refused while unpublished marks would be left outside the arm's subjects. Returns what changes for the arm's subjects, for `keepTakers`.
+export async function checkArmCategoryChange(armId: string, newCategoryId: string | null): Promise<TakingChange[]> {
   const arm = await prisma.classArm.findUnique({
     where: { id: armId },
-    select: { id: true, name: true, classGroupId: true, classGroup: { select: { name: true } } },
+    select: { id: true, name: true, categoryId: true, classGroupId: true, classGroup: { select: { name: true } } },
   });
-  if (!arm) return;
+  if (!arm) return [];
   const offerings = await prisma.subjectOffering.findMany({
     where: { classGroupId: arm.classGroupId },
     select: {
@@ -221,6 +279,12 @@ export async function checkArmCategoryChange(armId: string, newCategoryId: strin
     rules,
   );
   if (stranded.length > 0) refuseWith(stranded);
+  return [...rules].map(([subjectId, { rule }]) => ({
+    classArmId: arm.id,
+    subjectId,
+    was: offeredTo(rule, arm.categoryId),
+    now: offeredTo(rule, newCategoryId),
+  }));
 }
 
 /// Sets which categories of arm a class subject is for. Empty = every arm. Refused while unpublished marks would be left outside the arms' subjects.
@@ -250,7 +314,14 @@ export async function setSubjectCategories(actorUserId: string, classGroupId: st
     new Map([[input.subjectId, { name: offering.subject.name, rule }]]),
   );
   if (stranded.length > 0) refuseWith(stranded);
-  await prisma.$transaction(async (tx) => {
+  const before: OfferingRule = { isOptional: offering.isOptional, categories: offering.categories };
+  const changes = offering.classGroup.arms.map((a) => ({
+    classArmId: a.id,
+    subjectId: input.subjectId,
+    was: offeredTo(before, a.categoryId),
+    now: offeredTo(rule, a.categoryId),
+  }));
+  const ticked = await prisma.$transaction(async (tx) => {
     await tx.subjectOfferingCategory.deleteMany({ where: { offeringId: offering.id } });
     if (input.categories.length > 0)
       await tx.subjectOfferingCategory.createMany({
@@ -271,6 +342,7 @@ export async function setSubjectCategories(actorUserId: string, classGroupId: st
         beforeValue: { subjectId: input.subjectId, categories: offering.categories },
       },
     });
+    return keepTakers(tx, actorUserId, offering.branchId, changes);
   });
-  return input.categories;
+  return { categories: input.categories, ticked };
 }

@@ -38,7 +38,8 @@ import { ArchivedItems } from "@/components/academics/ArchivedItems";
 import { SubjectClassesDialog, type SubjectClasses } from "@/components/academics/SubjectClassesDialog";
 import { SubjectTeachersDialog, type TeacherTarget } from "@/components/academics/SubjectTeachersDialog";
 import { CategoriesDialog } from "@/components/academics/CategoriesDialog";
-import { SubjectCategoriesDialog, type SubjectRule } from "@/components/academics/SubjectCategoriesDialog";
+import { SubjectCategoriesDialog } from "@/components/academics/SubjectCategoriesDialog";
+import type { SubjectRule } from "@/lib/academics/arm-subjects-rules";
 import { toneOf, type Category } from "@/components/academics/class-category-types";
 
 // The Academics page's lists and dialogs (Slice P1): classes with their arms and subjects, and the branch's subjects. Presentation only - the academics API
@@ -273,6 +274,21 @@ export function ClassesPanel({
   const filtered = search.trim() !== "" || gap !== "" || tagFilter !== "" || categoryFilter !== "";
   const liveCategories = categories.filter((c) => !c.archivedAt);
   const categoryOf = (id: string | null | undefined) => categories.find((c) => c.id === id);
+  const onlyHiddenArm = (g: ClassGroup) => (g.arms.length > 0 && g.arms.every((a) => a.isDefault) ? g.arms[0] : undefined);
+  /// The "Category" box of a form that edits an arm (or a class used without arms). Not drawn while the branch has no category to pick or to take off.
+  const categoryChoice = (arm: { categoryId?: string | null } | undefined) =>
+    arm && (liveCategories.length > 0 || arm.categoryId)
+      ? {
+          label: "Category",
+          initial: arm.categoryId ?? "",
+          options: [
+            { value: "", label: "No category" },
+            ...categories
+              .filter((c) => !c.archivedAt || c.id === arm.categoryId)
+              .map((c) => ({ value: c.id, label: c.archivedAt ? `${c.name} (archived)` : c.name })),
+          ],
+        }
+      : undefined;
 
   const shownGroups = (groups ?? []).filter(
     (g) =>
@@ -864,10 +880,17 @@ export function ClassesPanel({
           initial: editing?.kind === "class" ? (editing.item?.gradeLabel ?? "") : "",
         }}
         arabic={{ initial: editing?.kind === "class" ? (editing.item?.arabicText ?? "") : "" }}
+        choice={categoryChoice(editing?.kind === "class" && editing.item ? onlyHiddenArm(editing.item) : undefined)}
         submitLabel={editing?.kind === "class" && editing.item ? "Save" : "Create class"}
         onClose={() => setEditing(null)}
-        onSubmit={async (name, gradeLabel, noArms, arabicText) => {
+        onSubmit={async (name, gradeLabel, noArms, arabicText, chosen) => {
           const item = editing?.kind === "class" ? editing.item : null;
+          // A class used without arms keeps its category on the one arm the screen does not show.
+          const hidden = item ? onlyHiddenArm(item) : undefined;
+          if (hidden && (hidden.categoryId ?? "") !== chosen) {
+            const moved = await sendJson(`/api/v1/academics/arms/${hidden.id}`, "PATCH", { categoryId: chosen === "" ? null : chosen });
+            if (!moved.ok) return moved;
+          }
           const reply = item
             ? await sendJson(`/api/v1/academics/class-groups/${item.id}`, "PATCH", { name, gradeLabel: gradeLabel || null, arabicText })
             : await sendJson("/api/v1/academics/class-groups", "POST", {
@@ -889,20 +912,7 @@ export function ClassesPanel({
         label="Arm name"
         initial={editing?.kind === "arm" ? (editing.item?.name ?? "") : ""}
         arabic={{ initial: editing?.kind === "arm" ? (editing.item?.arabicText ?? "") : "" }}
-        choice={
-          editing?.kind === "arm" && (liveCategories.length > 0 || editing.item?.categoryId)
-            ? {
-                label: "Category",
-                initial: editing.item?.categoryId ?? "",
-                options: [
-                  { value: "", label: "No category" },
-                  ...categories
-                    .filter((c) => !c.archivedAt || c.id === editing.item?.categoryId)
-                    .map((c) => ({ value: c.id, label: c.archivedAt ? `${c.name} (archived)` : c.name })),
-                ],
-              }
-            : undefined
-        }
+        choice={editing?.kind === "arm" ? categoryChoice(editing.item ?? {}) : undefined}
         submitLabel={editing?.kind === "arm" && editing.item ? "Save" : "Add arm"}
         // Archive takes a named arm out of use and can be undone under "Archived" (task 0139); the server refuses while pupils sit in it.
         onArchive={
@@ -1080,6 +1090,9 @@ export function ClassesPanel({
         classGroup={
           subjectCatsOf ? { id: subjectCatsOf.id, name: subjectCatsOf.name, subjectRules: subjectCatsOf.subjectRules ?? [] } : null
         }
+        others={(groups ?? [])
+          .filter((g) => !g.archivedAt && g.id !== subjectCatsOf?.id)
+          .map((g) => ({ id: g.id, name: g.name, subjectRules: g.subjectRules ?? [] }))}
         subjects={(subjects ?? []).map((s) => ({ id: s.id, name: s.name }))}
         categories={categories}
         onClose={() => setSubjectCatsOf(null)}

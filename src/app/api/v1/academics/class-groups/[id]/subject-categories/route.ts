@@ -11,7 +11,7 @@ import { notFound, structureCall } from "@/lib/academics/structure-http";
 type Context = { params: Promise<{ id: string }> };
 
 // PUT /api/v1/academics/class-groups/[id]/subject-categories { subjectId, categories: [{ categoryId, isOptional }] }   (task 0162) Sets which categories of arm a class subject is for; an empty
-// list = every arm, as before. Administrators of the class's branch. 409 for a category of another branch or an archived one, and while marks that are not published yet would be left outside.
+// list = every arm, as before. `ticked`: pupils kept on the subject because it became optional for their arm. Administrators of the class's branch. 409 for a category of another branch or an archived one, and while marks that are not published yet would be left outside.
 export const PUT = withAuth<Context>(
   validate(
     { body: subjectCategoriesInput },
@@ -19,8 +19,8 @@ export const PUT = withAuth<Context>(
       { of: async (_input, _req, ctx) => classGroupBranchId((await ctx.params).id), as: "administer", refuse: () => notFound("Class") },
       async (_req, auth, ctx, { body }) =>
         structureCall("SUBJECT_CATEGORIES_SET", async () => {
-          const categories = await setSubjectCategories(auth.userId, (await ctx.params).id, body);
-          return categories ? ok({ subjectId: body.subjectId, categories }) : notFound("Class subject");
+          const saved = await setSubjectCategories(auth.userId, (await ctx.params).id, body);
+          return saved ? ok({ subjectId: body.subjectId, ...saved }) : notFound("Class subject");
         }),
     ),
   ),

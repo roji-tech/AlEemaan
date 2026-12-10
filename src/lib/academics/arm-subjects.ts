@@ -1,8 +1,9 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
+import { offeredTo, type OfferingRule } from "@/lib/academics/arm-subjects-rules";
 
-// Which of a class's subjects an arm studies (task 0162). This is the ONE rule: a class subject with no categories is for every arm, required or optional as the offering says; one with
-// categories is for the arms of those categories only, required or optional as each link says. An arm with no category studies the subjects that are for every arm.
+// Which of a class's subjects an arm studies (task 0162): the ONE rule (`arm-subjects-rules.ts`) applied to what the database holds. An arm with no category studies the subjects that are
+// for every arm.
 
 type Db = Prisma.TransactionClient | typeof prisma;
 
@@ -12,14 +13,7 @@ export const offeringRule = {
   categories: { select: { categoryId: true, isOptional: true } },
 } satisfies Prisma.SubjectOfferingSelect;
 
-export type OfferingRule = { isOptional: boolean; categories: { categoryId: string; isOptional: boolean }[] };
-
-/// How an arm of this category takes the subject; null = it does not study it.
-export function offeredTo(offering: OfferingRule, categoryId: string | null): { optional: boolean } | null {
-  if (offering.categories.length === 0) return { optional: offering.isOptional };
-  const own = offering.categories.find((c) => c.categoryId === categoryId);
-  return own ? { optional: own.isOptional } : null;
-}
+export { offeredTo, type OfferingRule };
 
 export type ArmSubjects = {
   /// subjectId -> optional, for the subjects the arm studies.
