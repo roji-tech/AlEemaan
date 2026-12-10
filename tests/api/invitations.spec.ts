@@ -257,6 +257,7 @@ test.describe("POST /invitations/preview — public", () => {
       email: expect.stringMatching(/^p\*\*\*@invite\.test$/),
       accountExists: false,
       viewer: "none",
+      prefill: null, // the administrator typed no name: nothing to put in the form (task 0172)
     });
     expect(res.text).not.toContain(to);
   });
@@ -275,7 +276,7 @@ test.describe("POST /invitations/preview — public", () => {
     const expired = await invitedWithToken(unique("ex"));
     await db.invitation.update({ where: { id: expired.id }, data: { expiresAt: new Date(Date.now() - 1000) } });
     const used = await invitedWithToken(unique("us"));
-    await accept({ token: used.token, name: "Used Person", password: FRESH });
+    await accept({ token: used.token, firstName: "Used", lastName: "Person", password: FRESH });
     for (const token of [
       newInvitationToken(),
       "short",
@@ -317,7 +318,7 @@ test.describe("POST /invitations/accept — a person with no account", () => {
   test("creates the account and the membership; does NOT sign them in; they then sign in with the password they chose; the link is spent", async () => {
     const to = unique("newbie");
     const { token } = await invitedWithToken(to, "TEACHING_STAFF");
-    const res = await accept({ token, name: "  Nia   Newbie ", password: FRESH });
+    const res = await accept({ token, firstName: "  Nia ", lastName: " Newbie  ", password: FRESH });
     expect(res.status).toBe(200);
     expect(res.headers.get("cache-control")).toBe("no-store");
     expect(res.json.data).toEqual({ accepted: true, newAccount: true });
@@ -332,7 +333,7 @@ test.describe("POST /invitations/accept — a person with no account", () => {
     const me = await api("/api/v1/auth/me", { cookie: cookieHeader(login.token!) });
     expect(me.json.data.memberships).toEqual([{ branchId: branches[0].id, branchName: BRANCH_NAMES[0], role: "TEACHING_STAFF" }]);
 
-    expect((await accept({ token, name: "Again", password: FRESH })).json).toEqual(INVALID); // single use
+    expect((await accept({ token, firstName: "Again", lastName: "Tester", password: FRESH })).json).toEqual(INVALID); // single use
     expect((await preview(token)).json).toEqual(INVALID);
     expect(await db.user.count({ where: { email: to } })).toBe(1);
   });
@@ -341,28 +342,28 @@ test.describe("POST /invitations/accept — a person with no account", () => {
     const to = unique("fixme");
     const { token, id } = await invitedWithToken(to);
     // (the breach check runs only on the server that is wired to the stand-in for the range API — same database, same link)
-    const breached = await accept({ token, name: "Fix Me", password: BREACHED }, { baseUrl: BREACH_URL });
+    const breached = await accept({ token, firstName: "Fix", lastName: "Me", password: BREACHED }, { baseUrl: BREACH_URL });
     expect(breached.status).toBe(400);
     expect(breached.json.error).toMatchObject({ code: "VALIDATION", details: [{ path: "body.password", message: BREACHED_MESSAGE }] });
-    const weak = await accept({ token, name: "Fix Me", password: "short" });
+    const weak = await accept({ token, firstName: "Fix", lastName: "Me", password: "short" });
     expect(weak.json.error.details[0].path).toBe("body.password");
-    const noPassword = await accept({ token, name: "Fix Me" });
+    const noPassword = await accept({ token, firstName: "Fix", lastName: "Me" });
     expect(noPassword.json.error.details).toEqual([{ path: "body.password", message: "Choose a password." }]);
-    const badName = await accept({ token, name: "Evil\u202Ename", password: FRESH });
-    expect(badName.json.error.details).toEqual([{ path: "body.name", message: expect.any(String) }]);
+    const badName = await accept({ token, firstName: "Evil\u202Ename", lastName: "Name", password: FRESH });
+    expect(badName.json.error.details).toEqual([{ path: "body.firstName", message: expect.any(String) }]);
     const noName = await accept({ token, password: FRESH });
-    expect(noName.json.error.details[0].path).toBe("body.name");
+    expect(noName.json.error.details.map((d: { path: string }) => d.path)).toEqual(["body.firstName", "body.lastName"]);
     expect(await db.user.count({ where: { email: to } })).toBe(0);
     expect((await db.invitation.findUniqueOrThrow({ where: { id } })).acceptedAt).toBeNull();
-    expect((await accept({ token, name: "Fix Me", password: FRESH })).status).toBe(200);
+    expect((await accept({ token, firstName: "Fix", lastName: "Me", password: FRESH })).status).toBe(200);
   });
 
   test("two people opening one link at once: exactly one account is made", async () => {
     const to = unique("simul");
     const { token } = await invitedWithToken(to);
     const results = await Promise.all([
-      accept({ token, name: "First", password: FRESH }),
-      accept({ token, name: "Second", password: FRESH }),
+      accept({ token, firstName: "First", lastName: "Tester", password: FRESH }),
+      accept({ token, firstName: "Second", lastName: "Tester", password: FRESH }),
     ]);
     expect(results.filter((r) => r.status === 200)).toHaveLength(1);
     expect(await db.user.count({ where: { email: to } })).toBe(1);
@@ -370,8 +371,10 @@ test.describe("POST /invitations/accept — a person with no account", () => {
 
   test("public but not cross-site (403), and garbage is the same generic 400", async () => {
     const { token } = await invitedWithToken(unique("csrf"));
-    expect((await accept({ token, name: "X Y", password: FRESH }, { origin: "https://evil.example" })).json.error.code).toBe("CSRF");
-    expect((await accept({ token: "nope", name: "X Y", password: FRESH })).json).toEqual(INVALID);
+    expect(
+      (await accept({ token, firstName: "X", lastName: "Y", password: FRESH }, { origin: "https://evil.example" })).json.error.code,
+    ).toBe("CSRF");
+    expect((await accept({ token: "nope", firstName: "X", lastName: "Y", password: FRESH })).json).toEqual(INVALID);
     expect((await accept("a string, not an object")).json).toEqual(INVALID);
   });
 
@@ -379,15 +382,15 @@ test.describe("POST /invitations/accept — a person with no account", () => {
     const ip = `10.66.${Math.floor(Math.random() * 200)}.${Math.floor(Math.random() * 200)}`;
     const { token } = await invitedWithToken(unique("ratelimit"));
     for (let i = 0; i < 9; i++)
-      expect((await accept({ token: newInvitationToken(), name: "X Y", password: FRESH }, { ip })).status).toBe(400);
-    expect((await accept({ token, name: "Rate Limit", password: FRESH }, { ip })).status).toBe(200); // the 10th: allowed, and refunded
+      expect((await accept({ token: newInvitationToken(), firstName: "X", lastName: "Y", password: FRESH }, { ip })).status).toBe(400);
+    expect((await accept({ token, firstName: "Rate", lastName: "Limit", password: FRESH }, { ip })).status).toBe(200); // the 10th: allowed, and refunded
     // Refunded means the success cost nothing: the budget is back to where it was BEFORE it — nine failures spent, one left. So exactly ONE
     // more failure is still ANSWERED (400); without the refund the success would have spent the tenth and this one would be a 429.
     expect(
-      (await accept({ token: newInvitationToken(), name: "X Y", password: FRESH }, { ip })).status,
+      (await accept({ token: newInvitationToken(), firstName: "X", lastName: "Y", password: FRESH }, { ip })).status,
       "the tenth failure: the success was refunded",
     ).toBe(400);
-    const blocked = await accept({ token: newInvitationToken(), name: "X Y", password: FRESH }, { ip });
+    const blocked = await accept({ token: newInvitationToken(), firstName: "X", lastName: "Y", password: FRESH }, { ip });
     expect(blocked.status).toBe(429);
     expect(blocked.json.error.code).toBe("RATE_LIMITED");
   });
@@ -411,7 +414,7 @@ test.describe("POST /invitations/accept — an account that already exists is at
     const owner = await createUser();
     const { token, id } = await invitedWithToken(owner.email);
     const before = await db.user.findUniqueOrThrow({ where: { id: owner.id } });
-    const res = await accept({ token, name: "Impostor", password: FRESH });
+    const res = await accept({ token, firstName: "Impostor", lastName: "Tester", password: FRESH });
     expect(res.status).toBe(409);
     expect(res.json.error.code).toBe("SIGN_IN_REQUIRED");
     expect(await db.user.findUniqueOrThrow({ where: { id: owner.id } })).toEqual(before);
@@ -431,7 +434,10 @@ test.describe("POST /invitations/accept — an account that already exists is at
     expect((await db.invitation.findUniqueOrThrow({ where: { id } })).acceptedAt).toBeNull();
 
     const fresh = await invitedWithToken(unique("noaccount"));
-    const stillWrong = await accept({ token: fresh.token, name: "New Person", password: FRESH }, { cookie: teacherCookie });
+    const stillWrong = await accept(
+      { token: fresh.token, firstName: "New", lastName: "Person", password: FRESH },
+      { cookie: teacherCookie },
+    );
     expect(stillWrong.json.error.code).toBe("WRONG_ACCOUNT"); // not a silent sign-up while signed in as someone else
   });
 

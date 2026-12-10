@@ -54,3 +54,12 @@ The portal's Download (still the old HTML file), the generic card used where a c
 ## Verification
 
 The commands and counts are in the pull request description.
+
+## Changes after the first look (2026-12-09, the maintainer)
+
+- The school's address now sits directly under the school's name inside the green header band, not in a separate strip.
+- In the comment boxes the remark text starts after a colon straight after the label ("CLASS TEACHER'S COMMENT: …") on the same line while there is room, and wraps under it when the text is longer. The parent's box shows its label with a colon and keeps room to write.
+- To make the card shorter: the sideways headings of the subject table are capped lower (17 mm, was 23 mm) and wrap in two lines, "Continuous assess. score" is now "CA score", and the pupil block is three columns wide when the card is wide enough (three rows instead of four).
+- The left and right margin of a report card page in the PDF is 7.2 mm (9/10 of the 8 mm it was); the top and bottom stay 8 mm.
+- A remark of 120 characters (the limit) fits the comment boxes: the box grows by a line or two and nothing is cut. Checked at the narrow three-box width of the primary cards.
+- "Annual average in %" is set on three lines (Annual, average, in %).

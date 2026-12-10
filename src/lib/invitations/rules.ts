@@ -1,5 +1,6 @@
 import "@/lib/zod-csp";
 import { z } from "zod";
+import { teachingPreset } from "./teaching-rules";
 
 // The rules for an invitation's fields with NO database in them, so the single form, the route and the bulk entry (task 0084) run the same ones.
 
@@ -47,8 +48,13 @@ export const invitationBody = z
       .min(1, "Choose at least one branch.")
       .max(MAX_INVITATION_BRANCHES, `Choose at most ${MAX_INVITATION_BRANCHES} branches at a time.`)
       .optional(),
+    /// The classes and subjects the person is given when they accept (task 0172): teaching staff, ONE branch (classes belong to a branch). The database checks the rest.
+    teaching: teachingPreset.optional(),
   })
   .superRefine((value, ctx) => {
+    if (value.teaching !== undefined && value.branchIds !== undefined) {
+      ctx.addIssue({ code: "custom", path: ["teaching"], message: "Classes and subjects can be preset for one branch only." });
+    }
     if (value.branchId !== undefined && value.branchIds !== undefined) {
       ctx.addIssue({ code: "custom", path: ["branchIds"], message: "Send one branch or a list of branches, not both." });
     } else if (value.branchId === undefined && value.branchIds === undefined) {

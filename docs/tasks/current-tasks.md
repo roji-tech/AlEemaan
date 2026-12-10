@@ -931,3 +931,50 @@
 
 [Task file](0166-report-card-redesign.md). Built (green header band, no clipping, the PDF cuts between rows, the class PDF no longer built twice); in a pull request into dev, waiting for the maintainer's comparison with the paper cards.
 
+## TASK-0167: Invitation history links to the person's profile (requested 2026-12-05)
+
+[Task file](0167-invitation-history-profile-link.md). An accepted invitation has "View profile": the staff file, or Users searched for the address. No migration.
+
+## TASK-0168: Results > Review: search, status filter, grouping (requested 2026-12-05)
+
+[Task file](0168-review-search-and-grouping.md). Search, status, group by class or subject, each group folds. No migration.
+
+## TASK-0169: Snapshots of each saved draft (requested 2026-12-05)
+
+[Task file](0169-draft-snapshots.md). Every save that changes a mark keeps what it said and what it changed, shown in the Review history. Kept in the audit log: no migration.
+
+## TASK-0170: The stamp photograph is cleaned and trimmed properly (requested 2026-12-09)
+
+[Task file](0170-stamp-cleanup.md). The upload kept the desk a stamp was photographed on, so nothing was trimmed. It now judges the paper's shade where the paper is, leaves out what lies beyond it, takes the paper's colour out of the ink's edges and trims at full detail. No migration; upload the stamp again to get the cleaned one.
+
+## TASK-0171: The stamp lies over the card in one of five places; foolscap or Legal when A4 is too short; smaller margins; attendance, next term and the section title redrawn (requested 2026-12-09)
+
+[Task file](0171-card-stamp-overlay-and-sheet.md). The stamp is laid over the foot of the comments (never makes the card longer), with an administrator's choice of Automatic or one of five equally spaced places (Left, Mid-left, Middle, Mid-right, Right) and its own on/off switch; the Signature/Date line stays at the foot of each comment box; the PDF margins are a little smaller; a card that A4 cannot hold goes on one foolscap (210 x 330 mm) or US Legal (216 x 356 mm) sheet, also inside a class download, after the top and bottom margin has given up to 2 mm each; a colon after each label in the pupil details; "1 Attendance" level with its table; "Next term starts on" moved from the attendance table to the pupil block as a one-line tag (nursery/primary cards); the section title "2 Cognitive ability" on a white tab whose lowest third overlaps the green table header. No migration.
+
+## TASK-0172: An invitation presets a teacher's classes and subjects; the accept page asks for a first and a last name (requested 2026-12-09)
+
+[Task file](0172-invitation-teaching-preset-and-names.md). Inviting a teacher can name the classes they teach and the subjects, and which class they are teacher of; accepting applies it (never replacing an existing signing class teacher; stale lines skipped and recorded). The accept page asks for a first and a last name, used for the account and the staff record. **One additive migration** (`Invitation.staff_info`, JSON, nullable): the maintainer gave the word on 2026-12-10; run the migration on each hosted database before the code reaches it (staging: the workflow on a push to `master`; production: `migrate-production.yml` before the merge into `prod`).
+
+## TASK-0173: The right header on the report cards; the card PDF the same on a phone; several classes on the broadsheet, and nothing cut off its PDF (requested 2026-12-09)
+
+[Task file](0173-card-header-mobile-pdf-broadsheet.md). The card prints the school's paper header (name by level, address, motto) while the school's details are empty and the big word accepts "Eemaan"; the PDF is drawn from a full-width copy of the card so a phone's download equals a desktop's; the broadsheet takes several classes (checkboxes, one PDF), its PDF page is as wide as its table, margins 6 mm, A3 landscape when A4 would make the table smaller than 80%. No migration, no new route.
+
+## TASK-0174: No content-security-policy errors when a PDF is downloaded; the open tab of Results is in the address; the broadsheet page's branch selector works (requested 2026-12-09)
+
+[Task file](0174-pdf-csp-and-results-tab-in-address.md). html2canvas-pro now gets the page's CSP nonce (`cspNonce`), so its `<style>` elements are allowed and the console stays clean on every card and broadsheet download (the policy is not loosened). The Results page keeps its open tab in `?tab=` like Academics (shared `useTabParam`). The broadsheet's own page can change branch again (it had a fixed branch and no handler; now the shared `?branch=` choice). No migration.
+
+## TASK-0175: Results > Review lists the queue by Class (default), Submission Order or Subject (requested 2026-12-10)
+
+[Task file](0175-review-sort-options.md). The Group by box offers Class then subjects, Submission Order and Subject then classes, and Review opens grouped by class. Submission Order is the flat list with the longest-waiting group first (drafts-only last). No migration, no API change.
+
+## TASK-0176: Remarks can still be written after publishing; only a lock closes them (requested 2026-12-10)
+
+[Task file](0176-remarks-until-locked.md). The remark boxes of a pupil whose results are Published stay open; they close when any of the pupil's results for the term is Locked and reopen on Unlock. Audited as before; trait ratings and attendance still close at publish. No migration, no new route.
+
+## TASK-0177: Review acts on a whole class, subject or term at once (requested 2026-12-10)
+
+[Task file](0177-review-bulk-actions.md). Each class or subject heading in Review has a three-dots menu (approve, publish, lock, return, send back, unlock) for everything under it, and "Lock all" locks every published result of the term. Confirmation first; the same transition route and rules. No migration, no new route.
+
+## TASK-0178: The school's own stamp is the default on report cards (requested 2026-12-10)
+
+[Task file](0178-default-school-stamp.md). A branch with no uploaded stamp prints the school's stamp; its own upload still wins and the switches still apply. No migration.

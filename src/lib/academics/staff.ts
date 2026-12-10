@@ -1,6 +1,6 @@
-import { offeredTo, offeringRule } from "@/lib/academics/arm-subjects";
 import { arabicText } from "@/lib/arabic-text";
 import { classLabel } from "@/lib/academics/class-label";
+import { PAIR_PROBLEM_TEXT, pairKey, pairProblems } from "@/lib/academics/assignment-rules";
 import { Prisma, Role, type StaffCategory } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
@@ -519,32 +519,19 @@ export async function addAssignment(actorUserId: string, staffId: string, input:
   if (record.archivedAt) throw new ConflictError("Restore this record before assigning subjects.");
   if (record.isDraft) throw new ConflictError("Complete this draft before assigning subjects.");
   if (record.branchId === null) throw new ConflictError(PLACE_FIRST);
-  const subject = await prisma.subject.findFirst({
-    where: { id: input.subjectId, branchId: record.branchId, archivedAt: null },
-    select: { id: true },
-  });
-  if (!subject) throw new ConflictError("That subject does not exist in this branch (or is archived).");
-  const arm = await prisma.classArm.findFirst({
-    where: { id: input.classArmId, branchId: record.branchId, archivedAt: null, classGroup: { archivedAt: null } },
-    select: { id: true, classGroupId: true, categoryId: true },
-  });
-  if (!arm) throw new ConflictError("That class arm does not exist in this branch (or is archived).");
-  const offered = await prisma.subjectOffering.findFirst({
-    where: { classGroupId: arm.classGroupId, subjectId: subject.id },
-    select: offeringRule,
-  });
-  if (!offered) throw new ConflictError("That class does not study this subject yet; add it to the class first.");
-  if (!offeredTo(offered, arm.categoryId))
-    throw new ConflictError("That class arm does not study this subject: it is for other categories. Add the arm's category to it first.");
+  const problem = (await pairProblems(prisma, record.branchId, [{ classArmId: input.classArmId, subjectId: input.subjectId }])).get(
+    pairKey({ classArmId: input.classArmId, subjectId: input.subjectId }),
+  );
+  if (problem) throw new ConflictError(PAIR_PROBLEM_TEXT[problem]);
   try {
     const created = await prisma.staffSubjectAssignment.create({
-      data: { branchId: record.branchId, staffRecordId: staffId, subjectId: subject.id, classArmId: arm.id },
+      data: { branchId: record.branchId, staffRecordId: staffId, subjectId: input.subjectId, classArmId: input.classArmId },
       include: ASSIGNMENT_INCLUDE,
     });
     await audit(actorUserId, "STAFF_ASSIGNED", "StaffSubjectAssignment", created.id, {
       staffRecordId: staffId,
-      subjectId: subject.id,
-      classArmId: arm.id,
+      subjectId: input.subjectId,
+      classArmId: input.classArmId,
     });
     return toAssignment(created);
   } catch (error) {

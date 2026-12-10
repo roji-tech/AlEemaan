@@ -540,7 +540,7 @@ test.describe("no back door", () => {
     expect(invited.status, invited.text).toBe(201);
     const inviteMail = await waitForMail(invitee);
     const accepted = await api("/api/v1/invitations/accept", {
-      body: { token: tokenFrom(inviteMail[inviteMail.length - 1]), name: "New Parent", password: FRESH },
+      body: { token: tokenFrom(inviteMail[inviteMail.length - 1]), firstName: "New", lastName: "Parent", password: FRESH },
     });
     expect(accepted.status, accepted.text).toBe(200);
     expect(sessionCookie(accepted)).toBeUndefined();

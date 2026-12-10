@@ -85,7 +85,9 @@ const card = async (w: World, cookie: string, preview = false) => {
     cookie,
   });
   expect(res.status, res.text).toBe(200);
-  return res.json.data.card as { signatures: null | Record<"principal" | "stamp" | "teacher", { src: string; size: number } | null> };
+  return res.json.data.card as {
+    signatures: null | (Record<"principal" | "stamp" | "teacher", { src: string; size: number } | null> & { stampPosition?: string });
+  };
 };
 
 test("the school's two pictures and settings are its administrators' alone", async () => {
@@ -111,12 +113,36 @@ test("the school's two pictures and settings are its administrators' alone", asy
   expect((await put(school("stamp"), admin.cookie, new TextEncoder().encode("not a picture"))).status).toBe(400);
 
   const read = await api(settings, { cookie: admin.cookie });
-  expect(read.json.data.settings).toEqual({ enabled: true, principal: 4, stamp: 4, teacher: 4 });
+  expect(read.json.data.settings).toEqual({ enabled: true, stampEnabled: true, principal: 4, stamp: 4, teacher: 4, stampPosition: "AUTO" });
   expect(read.json.data.images.principal).toMatch(/^data:image\/png/);
   expect(read.text).not.toContain("aleemaan/signatures");
   const changed = await api(settings.split("?")[0], { method: "PUT", cookie: admin.cookie, body: { branchId: home.id, stamp: 7 } });
   expect(changed.json.data.settings).toMatchObject({ stamp: 7, principal: 4 });
-  for (const bad of [{ stamp: 10 }, { stamp: 1.5 }, { colour: "red" }, {}])
+  const placed = await api(settings.split("?")[0], {
+    method: "PUT",
+    cookie: admin.cookie,
+    body: { branchId: home.id, stampPosition: "LEFT" },
+  });
+  expect(placed.json.data.settings).toMatchObject({ stampPosition: "LEFT", stamp: 7 });
+  // All five places (equally spaced along the card) and automatic are accepted, in any order; the last one stays.
+  for (const place of ["RIGHT", "RIGHT_MIDDLE", "MIDDLE", "LEFT_MIDDLE", "AUTO", "LEFT"]) {
+    const put = await api(settings.split("?")[0], {
+      method: "PUT",
+      cookie: admin.cookie,
+      body: { branchId: home.id, stampPosition: place },
+    });
+    expect(put.status, place).toBe(200);
+    expect(put.json.data.settings.stampPosition, place).toBe(place);
+  }
+  for (const bad of [
+    { stamp: 10 },
+    { stamp: 1.5 },
+    { colour: "red" },
+    { stampPosition: "CENTRE" },
+    { stampPosition: "left" },
+    { stampPosition: "MIDDLE_LEFT" },
+    {},
+  ])
     expect((await api(settings.split("?")[0], { method: "PUT", cookie: admin.cookie, body: { branchId: home.id, ...bad } })).status).toBe(
       400,
     );
@@ -174,11 +200,64 @@ test("a card carries them only when published, whole, in the current session and
   await turn(true);
   expect((await card(w, admin.cookie)).signatures).not.toBeNull();
 
+  // Task 0171: the stamp's own switch takes only the stamp off the card; the position the school chose travels with it.
+  const stampSwitch = (stampEnabled: boolean) =>
+    api("/api/v1/settings/report-signatures", { method: "PUT", cookie: admin.cookie, body: { branchId: home.id, stampEnabled } });
+  expect((await card(w, admin.cookie)).signatures?.stampPosition).toBe("AUTO");
+  await api("/api/v1/settings/report-signatures", {
+    method: "PUT",
+    cookie: admin.cookie,
+    body: { branchId: home.id, stampPosition: "MIDDLE" },
+  });
+  expect((await card(w, admin.cookie)).signatures?.stampPosition).toBe("MIDDLE");
+  expect((await stampSwitch(false)).status).toBe(200);
+  const unstamped = (await card(w, admin.cookie)).signatures!;
+  expect(unstamped.stamp).toBeNull();
+  expect(unstamped.principal?.src).toMatch(/^data:image\/png/);
+  expect(
+    (
+      await api("/api/v1/settings/report-signatures", {
+        method: "PUT",
+        cookie: admin.cookie,
+        body: { branchId: home.id, stampEnabled: "yes" },
+      })
+    ).status,
+  ).toBe(400);
+  await stampSwitch(true);
+  expect((await card(w, admin.cookie)).signatures?.stamp?.size).toBe(4);
+
   // part of the term still unpublished (last: a submitted result cannot be deleted again)
   const second = await db.subject.create({ data: { branchId: home.id, name: "English mine" } });
   await db.subjectOffering.create({ data: { branchId: home.id, classGroupId: w.group.id, subjectId: second.id } });
   await mark(w, admin.user.id, "SUBMITTED", second.id);
   expect((await card(w, admin.cookie)).signatures).toBeNull();
+});
+
+test("a branch that uploaded no stamp prints the school's default one; its own stamp replaces it; the switches take it off (task 0178)", async () => {
+  const w = await resultsWorld(home.id, "dflt");
+  const admin = await asRole(Role.ADMIN);
+  await mark(w, admin.user.id, "PUBLISHED");
+
+  const fallback = (await card(w, admin.cookie)).signatures!;
+  expect(fallback.stamp?.src).toMatch(/^data:image\/png;base64,iVBORw0KGgo/);
+  expect(fallback.stamp?.size).toBe(4);
+  expect([fallback.principal, fallback.teacher]).toEqual([null, null]); // only the stamp has a default
+  expect(await db.reportSignature.count()).toBe(0); // nothing is stored for it
+
+  expect((await put(school("stamp"), admin.cookie)).status).toBe(201);
+  const own = (await card(w, admin.cookie)).signatures!.stamp!;
+  expect(own.src).toMatch(/^data:image\/png/);
+  expect(own.src).not.toBe(fallback.stamp!.src); // the school's own upload always wins
+
+  const set = (body: Record<string, unknown>) =>
+    api("/api/v1/settings/report-signatures", { method: "PUT", cookie: admin.cookie, body: { branchId: home.id, ...body } });
+  await db.reportSignature.deleteMany({});
+  expect((await card(w, admin.cookie)).signatures!.stamp?.src).toBe(fallback.stamp!.src); // removing the upload brings the default back
+  expect((await set({ stampEnabled: false })).status).toBe(200);
+  expect((await card(w, admin.cookie)).signatures!.stamp).toBeNull(); // the stamp switch takes the default off too
+  expect((await set({ stampEnabled: true, enabled: false })).status).toBe(200);
+  expect((await card(w, admin.cookie)).signatures).toBeNull(); // so does the school's switch
+  expect((await card(w, admin.cookie, true)).signatures).toBeNull(); // and a preview is never stamped
 });
 
 test("the family portal's card is signed too", async () => {

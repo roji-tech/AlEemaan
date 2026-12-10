@@ -10,6 +10,7 @@ export function SegmentedField({
   onChange,
   error,
   disabled,
+  wrap,
 }: {
   label: string;
   name: string;
@@ -18,12 +19,16 @@ export function SegmentedField({
   onChange: (value: string) => void;
   error?: string | null;
   disabled?: boolean;
+  /// Six or so options: three to a row on a phone, all in one row from the small breakpoint up.
+  wrap?: boolean;
 }) {
   const errorId = useId();
   return (
     <fieldset disabled={disabled} aria-describedby={error ? errorId : undefined} className="min-w-0">
       <legend className="mb-1.5 text-sm font-semibold text-fg">{label}</legend>
-      <div className="grid auto-cols-fr grid-flow-col gap-1 rounded-xl border border-line-strong bg-surface-2 p-1">
+      <div
+        className={`grid gap-1 rounded-xl border border-line-strong bg-surface-2 p-1 ${wrap ? "grid-cols-3 sm:auto-cols-fr sm:grid-flow-col sm:grid-cols-none" : "auto-cols-fr grid-flow-col"}`}
+      >
         {options.map((option) => (
           <label key={option.value} className="min-w-0 cursor-pointer">
             <input

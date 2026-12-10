@@ -9,6 +9,7 @@ import { gradeFor, toHundredths } from "@/lib/academics/scoring";
 import { marksSetupFor } from "@/lib/academics/marks-setup";
 import { materialise, schemeKey, sheetSubjectScheme } from "@/lib/academics/subject-schemes";
 import { LIVE_PUPIL } from "@/lib/drafts/live";
+import { snapshotOf, type DraftSnapshot } from "@/lib/academics/draft-snapshot";
 import { staffPermissionsOf } from "@/lib/academics/staff-permissions";
 import { isClassTeacherOf, teachingArms } from "@/lib/academics/teaching";
 import { takersOf } from "@/lib/academics/optional-subjects";
@@ -240,6 +241,26 @@ function compute(ctx: Context, studentName: string, parts: Record<string, number
 
 /// Saves a sheet: enters or edits DRAFT results and removes drafts, all or nothing. A student who already has a result past DRAFT is refused (409) - to correct
 /// it, an administrator sends it back (Slice P2b). The first result locks the scheme and the scale it used.
+/// Task 0169: the snapshot of one save, in the general audit log, keyed by the result audit row it belongs to (no new table).
+async function keepSnapshot(
+  tx: Prisma.TransactionClient,
+  actorUserId: string,
+  resultAuditId: string,
+  after: DraftSnapshot,
+  before: DraftSnapshot | null,
+) {
+  await tx.auditLog.create({
+    data: {
+      actorUserId,
+      action: "RESULT_SNAPSHOT",
+      targetType: "ResultAudit",
+      targetId: resultAuditId,
+      afterValue: after as unknown as Prisma.InputJsonValue,
+      ...(before ? { beforeValue: before as unknown as Prisma.InputJsonValue } : {}),
+    },
+  });
+}
+
 export async function saveSheet(actorUserId: string, branchId: string, input: SheetInput) {
   const ctx = await loadContext(branchId, input.periodId, input.classArmId, input.subjectId);
   const roster = await rosterOf(branchId, ctx.period.sessionId, input.classArmId);
@@ -315,7 +336,7 @@ export async function saveSheet(actorUserId: string, branchId: string, input: Sh
         )
           continue;
         await tx.result.update({ where: { id: row.id }, data: content });
-        await tx.resultAudit.create({
+        const audit = await tx.resultAudit.create({
           data: {
             branchId,
             resultId: row.id,
@@ -327,6 +348,8 @@ export async function saveSheet(actorUserId: string, branchId: string, input: Sh
             toTotal: content.total,
           },
         });
+        // Task 0169: what the mark was before this save and what it is now, kept with the audit row.
+        await keepSnapshot(tx, actorUserId, audit.id, snapshotOf(content), snapshotOf(row));
         updated++;
       } else {
         const made = await tx.result.create({
@@ -339,9 +362,10 @@ export async function saveSheet(actorUserId: string, branchId: string, input: Sh
             ...content,
           },
         });
-        await tx.resultAudit.create({
+        const audit = await tx.resultAudit.create({
           data: { branchId, resultId: made.id, actorUserId, action: "ENTERED", toStatus: "DRAFT", toTotal: content.total },
         });
+        await keepSnapshot(tx, actorUserId, audit.id, snapshotOf(content), null);
         created++;
       }
     }

@@ -3,12 +3,17 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { useNotice } from "@/components/ui/Toaster";
 import { Alert } from "@/components/ui/Alert";
+import { ActionsMenu, type MenuAction } from "@/components/ui/ActionsMenu";
 import { Button } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
+import { CheckCircleIcon, CheckIcon, KeyIcon, UndoIcon, UnlinkIcon } from "@/components/ui/icons";
 import { SelectField } from "@/components/ui/SelectField";
 import { TextField } from "@/components/ui/TextField";
 import { getJson, sendJson } from "@/components/auth/postJson";
 import { say, type BranchChoice } from "@/components/academics/common";
+import { bulkBatches, bulkDef, bulkIds, bulkOptions, eligibleRows, type BulkDef } from "./review-bulk";
+import { filterQueue, groupQueue, orderBySubmission, type GroupBy } from "./review-view";
+import { snapshotLines, type DraftSnapshot } from "@/lib/academics/draft-snapshot";
 
 // Review (Slice P2d, administrators): the term's queue - each arm and subject with how many results are in each status - and the actions for a whole group. The
 // server decides every rule (including "not your own entries"); a refusal is shown in its own words. Presentation only.
@@ -53,6 +58,18 @@ const ACTIONS: Record<string, { action: string; label: string; variant: "primary
   LOCKED: [{ action: "unlock", label: "Unlock…", variant: "ghost" }],
 };
 
+/// The tile of each bulk action in the three-dots menu (task 0177).
+const BULK_LOOK: Record<BulkDef["action"], Pick<MenuAction, "tone" | "icon">> = {
+  approve: { tone: "ok", icon: <CheckIcon className="h-4 w-4" /> },
+  publish: { tone: "brand", icon: <CheckCircleIcon className="h-4 w-4" /> },
+  lock: { tone: "info", icon: <KeyIcon className="h-4 w-4" /> },
+  return: { tone: "warn", icon: <UndoIcon className="h-4 w-4" /> },
+  revert: { tone: "warn", icon: <UndoIcon className="h-4 w-4" /> },
+  unlock: { tone: "warn", icon: <UnlinkIcon className="h-4 w-4" /> },
+};
+
+type BulkTarget = { title: string; rows: Group[]; def: BulkDef; filtered: boolean };
+
 export function ReviewPanel({
   branches,
   selectedBranchId,
@@ -82,6 +99,7 @@ export function ReviewPanel({
   const [notice, setNotice] = useNotice();
   const [pending, setPending] = useState(false);
   const [unlocking, setUnlocking] = useState<{ group: Group; status: string } | null>(null);
+  const [bulk, setBulk] = useState<BulkTarget | null>(null);
   const [historyGroup, setHistoryGroup] = useState<Group | null>(null);
   const [scoresGroup, setScoresGroup] = useState<Group | null>(null);
 
@@ -135,6 +153,107 @@ export function ReviewPanel({
     await load();
   }
 
+  // Task 0177: one action for every card of a class or a subject, or (Lock all) of the term. Batches of at most 500 results, each all or nothing on the server; a refusal stops the run and says how far it got.
+  async function runBulk(target: BulkTarget, reason?: string) {
+    if (pending) return;
+    setPending(true);
+    setNotice(null);
+    const batches = bulkBatches(target.rows, target.def);
+    const total = batches.reduce((n, b) => n + b.length, 0);
+    let done = 0;
+    let failure: string | null = null;
+    for (const resultIds of batches) {
+      const reply = await sendJson("/api/v1/academics/results/transition", "POST", {
+        action: target.def.action,
+        resultIds,
+        ...(reason ? { reason } : {}),
+      });
+      if (!reply.ok) {
+        failure = say(reply, "That didn't work.");
+        break;
+      }
+      done += resultIds.length;
+    }
+    setPending(false);
+    setBulk(null);
+    setNotice(
+      failure
+        ? { variant: "error", text: done ? `${target.title}: stopped after ${done} of ${total} results. ${failure}` : failure }
+        : { variant: "success", text: `${target.title}: ${total} ${total === 1 ? "result" : "results"} ${target.def.done}.` },
+    );
+    if (done) onChanged?.();
+    await load();
+  }
+
+  // Task 0168: search, status filter and grouping (class → subjects by default, or subject → classes; each group folds). "Submission Order" is the flat list, longest-waiting first.
+  const [text, setText] = useState("");
+  const [status, setStatus] = useState("");
+  const [groupBy, setGroupBy] = useState<GroupBy>("class");
+  const shown = filterQueue(queue ?? [], text, status);
+  const groups = groupBy === "order" ? null : groupQueue(shown, groupBy);
+  const lockable = bulkIds(queue ?? [], bulkDef("lock")).length;
+  const menuFor = (rows: Group[], title: string): MenuAction[] =>
+    bulkOptions(rows, mayUnlock).map(({ def, count }) => ({
+      id: def.action,
+      label: `${def.label}${def.needsReason ? "…" : ""} · ${count} ${def.noun}`,
+      ariaLabel: `${def.label} ${count} ${def.noun} results of ${title}`,
+      disabled: pending,
+      ...BULK_LOOK[def.action],
+      onSelect: () => setBulk({ title, rows, def, filtered: shown.length !== (queue?.length ?? 0) }),
+    }));
+
+  const card = (g: Group, heading: string) => (
+    <li key={`${g.classArmId}|${g.subjectId}`} className="rounded-2xl border border-line bg-surface p-4">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <p className="font-semibold text-fg">{heading}</p>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="secondary" onClick={() => setScoresGroup(g)} aria-label={`View scores for ${g.armName} ${g.subjectName}`}>
+            View scores
+          </Button>
+          <Button variant="ghost" onClick={() => setHistoryGroup(g)} aria-label={`View audit history for ${g.armName} ${g.subjectName}`}>
+            View history
+          </Button>
+        </div>
+      </div>
+      <WhoLines group={g} />
+      <ul className="mt-2 flex flex-wrap gap-2">
+        {ORDER.filter((s) => g.counts[s]).map((s) => (
+          <li key={s} className="rounded-full bg-surface-2 px-3 py-1 text-sm text-fg-2">
+            {LABEL[s]} · {g.counts[s]}
+          </li>
+        ))}
+        {(g.awaitingDepartment ?? 0) > 0 && (
+          <li className="rounded-full bg-amber-500/10 px-3 py-1 text-sm text-amber-700 dark:text-amber-400">
+            {g.awaitingDepartment} waiting for the department review
+          </li>
+        )}
+      </ul>
+      <div className="mt-3 space-y-2">
+        {ORDER.filter((s) => g.counts[s] && actionsFor(s).length > 0).map((s) => (
+          <div key={s} className="flex flex-wrap items-center gap-2">
+            <span className="text-sm text-fg-muted">
+              {g.counts[s]} {LABEL[s].toLowerCase()}:
+            </span>
+            {actionsFor(s).map((a) => (
+              <Button
+                key={a.action}
+                variant={a.variant}
+                disabled={pending || (a.action === "approve" && (g.awaitingDepartment ?? 0) > 0)}
+                title={
+                  a.action === "approve" && (g.awaitingDepartment ?? 0) > 0 ? "Waiting for the head of department's review" : undefined
+                }
+                aria-label={`${a.label.replace("…", "")} ${g.counts[s]} ${LABEL[s].toLowerCase()} results of ${g.armName} ${g.subjectName}`}
+                onClick={() => (a.action === "unlock" ? setUnlocking({ group: g, status: s }) : run(g, s, a.action))}
+              >
+                {a.label}
+              </Button>
+            ))}
+          </div>
+        ))}
+      </div>
+    </li>
+  );
+
   return (
     <div className="space-y-6">
       {/* Side by side while there is room for both, one under the other when there is not (task 0161). */}
@@ -168,9 +287,22 @@ export function ReviewPanel({
         {error && <Alert variant="error">{error}</Alert>}
       </div>
       <section aria-labelledby="queue-heading">
-        <h2 id="queue-heading" className="text-lg font-semibold tracking-tight text-fg">
-          Results waiting for you
-        </h2>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 id="queue-heading" className="text-lg font-semibold tracking-tight text-fg">
+            Results waiting for you
+          </h2>
+          {lockable > 0 && (
+            <Button
+              variant="secondary"
+              disabled={pending}
+              onClick={() =>
+                setBulk({ title: "Every class and subject of this term", rows: queue ?? [], def: bulkDef("lock"), filtered: false })
+              }
+            >
+              Lock all ({lockable})
+            </Button>
+          )}
+        </div>
         {queue === null ? (
           <p className="mt-3 text-sm text-fg-muted" aria-busy="true">
             Loading…
@@ -180,71 +312,83 @@ export function ReviewPanel({
             No results have been entered for this term yet.
           </p>
         ) : (
-          <ul className="mt-3 space-y-3">
-            {queue.map((g) => (
-              <li key={`${g.classArmId}|${g.subjectId}`} className="rounded-2xl border border-line bg-surface p-4">
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <p className="font-semibold text-fg">
-                    {g.armName} · {g.subjectName}
-                  </p>
-                  <div className="flex flex-wrap gap-2">
-                    <Button
-                      variant="secondary"
-                      onClick={() => setScoresGroup(g)}
-                      aria-label={`View scores for ${g.armName} ${g.subjectName}`}
-                    >
-                      View scores
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      onClick={() => setHistoryGroup(g)}
-                      aria-label={`View audit history for ${g.armName} ${g.subjectName}`}
-                    >
-                      View history
-                    </Button>
-                  </div>
-                </div>
-                <WhoLines group={g} />
-                <ul className="mt-2 flex flex-wrap gap-2">
-                  {ORDER.filter((s) => g.counts[s]).map((s) => (
-                    <li key={s} className="rounded-full bg-surface-2 px-3 py-1 text-sm text-fg-2">
-                      {LABEL[s]} · {g.counts[s]}
-                    </li>
-                  ))}
-                  {(g.awaitingDepartment ?? 0) > 0 && (
-                    <li className="rounded-full bg-amber-500/10 px-3 py-1 text-sm text-amber-700 dark:text-amber-400">
-                      {g.awaitingDepartment} waiting for the department review
-                    </li>
-                  )}
-                </ul>
-                <div className="mt-3 space-y-2">
-                  {ORDER.filter((s) => g.counts[s] && actionsFor(s).length > 0).map((s) => (
-                    <div key={s} className="flex flex-wrap items-center gap-2">
-                      <span className="text-sm text-fg-muted">
-                        {g.counts[s]} {LABEL[s].toLowerCase()}:
-                      </span>
-                      {actionsFor(s).map((a) => (
-                        <Button
-                          key={a.action}
-                          variant={a.variant}
-                          disabled={pending || (a.action === "approve" && (g.awaitingDepartment ?? 0) > 0)}
-                          title={
-                            a.action === "approve" && (g.awaitingDepartment ?? 0) > 0
-                              ? "Waiting for the head of department's review"
-                              : undefined
-                          }
-                          aria-label={`${a.label.replace("…", "")} ${g.counts[s]} ${LABEL[s].toLowerCase()} results of ${g.armName} ${g.subjectName}`}
-                          onClick={() => (a.action === "unlock" ? setUnlocking({ group: g, status: s }) : run(g, s, a.action))}
-                        >
-                          {a.label}
-                        </Button>
-                      ))}
+          <>
+            <div className="flex flex-wrap items-end gap-3">
+              <div className="min-w-60 flex-1">
+                <TextField
+                  label="Search"
+                  type="search"
+                  value={text}
+                  onChange={(e) => setText(e.target.value)}
+                  placeholder="A class or a subject"
+                  autoComplete="off"
+                />
+              </div>
+              <div className="min-w-40">
+                <SelectField
+                  label="Status"
+                  value={status}
+                  onChange={(e) => setStatus(e.target.value)}
+                  options={[{ value: "", label: "Any status" }, ...ORDER.map((s) => ({ value: s, label: LABEL[s] }))]}
+                />
+              </div>
+              <div className="min-w-40">
+                <SelectField
+                  label="Group by"
+                  value={groupBy}
+                  onChange={(e) => setGroupBy(e.target.value as GroupBy)}
+                  options={[
+                    { value: "class", label: "Class, then subjects" },
+                    { value: "order", label: "Submission Order" },
+                    { value: "subject", label: "Subject, then classes" },
+                  ]}
+                />
+              </div>
+            </div>
+            <p className="mt-2 text-sm text-fg-muted" aria-live="polite">
+              {shown.length === queue.length
+                ? `${queue.length} ${queue.length === 1 ? "group" : "groups"}`
+                : `${shown.length} of ${queue.length} groups match`}
+            </p>
+            {shown.length === 0 ? (
+              <p className="mt-3 rounded-2xl border border-dashed border-line-strong p-6 text-center text-sm text-fg-muted">
+                Nothing matches. Clear the search or the status to see everything.
+              </p>
+            ) : groups ? (
+              <div className="mt-3 space-y-3">
+                {groups.map((grp) => (
+                  <div key={grp.key} className="relative">
+                    <details open className="rounded-2xl border border-line bg-surface-2/40 p-2">
+                      <summary className="flex min-h-11 cursor-pointer flex-wrap items-center gap-2 rounded-xl py-1 pr-14 pl-2 font-semibold text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+                        <span>{grp.title}</span>
+                        <span className="text-sm font-normal text-fg-muted">
+                          {grp.rows.length}{" "}
+                          {groupBy === "class"
+                            ? grp.rows.length === 1
+                              ? "subject"
+                              : "subjects"
+                            : grp.rows.length === 1
+                              ? "class"
+                              : "classes"}
+                          {" · "}
+                          {ORDER.filter((s) => grp.counts[s])
+                            .map((s) => `${LABEL[s]} ${grp.counts[s]}`)
+                            .join(", ")}
+                        </span>
+                      </summary>
+                      <ul className="mt-2 space-y-3">{grp.rows.map((g) => card(g, groupBy === "class" ? g.subjectName : g.armName))}</ul>
+                    </details>
+                    {/* Outside the <summary> (a button cannot live in it) and outside the <details> (a closed one hides its children): it sits at the far end of the heading. */}
+                    <div className="absolute top-2 right-2">
+                      <ActionsMenu name={grp.title} actions={menuFor(grp.rows, grp.title)} />
                     </div>
-                  ))}
-                </div>
-              </li>
-            ))}
-          </ul>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <ul className="mt-3 space-y-3">{orderBySubmission(shown).map((g) => card(g, `${g.armName} · ${g.subjectName}`))}</ul>
+            )}
+          </>
         )}
       </section>
 
@@ -254,6 +398,14 @@ export function ReviewPanel({
         pending={pending}
         onClose={() => setUnlocking(null)}
         onConfirm={(reason) => unlocking && run(unlocking.group, unlocking.status, "unlock", reason)}
+      />
+
+      <BulkDialog
+        key={bulk ? `${bulk.def.action}|${bulk.title}` : "bulk-none"}
+        target={bulk}
+        pending={pending}
+        onClose={() => setBulk(null)}
+        onConfirm={(reason) => bulk && runBulk(bulk, reason)}
       />
 
       <ScoresDialog
@@ -442,6 +594,85 @@ function ScoresDialog({
   );
 }
 
+/// Confirms a bulk action (task 0177), saying how many results of how many subjects it touches; Unlock also asks for the reason the history keeps.
+function BulkDialog({
+  target,
+  pending,
+  onClose,
+  onConfirm,
+}: {
+  target: BulkTarget | null;
+  pending: boolean;
+  onClose: () => void;
+  onConfirm: (reason?: string) => void;
+}) {
+  const [reason, setReason] = useState("");
+  const [problem, setProblem] = useState<string | null>(null);
+  const count = target ? bulkIds(target.rows, target.def).length : 0;
+  const cards = target ? eligibleRows(target.rows, target.def).filter((r) => bulkIds([r], target.def).length > 0).length : 0;
+  const waiting = target?.def.action === "approve" ? target.rows.length - eligibleRows(target.rows, target.def).length : 0;
+  const effect: Record<BulkDef["action"], string> = {
+    approve: "",
+    publish: "Families and pupils can see published results.",
+    lock: "Locked results and the pupils' remarks cannot change until an administrator unlocks them.",
+    return: "The teachers get them back as drafts.",
+    revert: "They go back to submitted.",
+    unlock:
+      "They go back to approved and their verification codes stop working until they are published again. The reason is kept in the history.",
+  };
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!target) return;
+    if (!target.def.needsReason) return onConfirm();
+    if (reason.trim().length < 5) return setProblem("Give a reason of at least 5 characters.");
+    setProblem(null);
+    onConfirm(reason.trim());
+  }
+  return (
+    <Dialog
+      open={target !== null}
+      onClose={onClose}
+      title={target ? `${target.def.label} ${count} ${count === 1 ? "result" : "results"}?` : "Bulk action"}
+      description={
+        target
+          ? [
+              `${target.title}: ${count} ${target.def.noun} ${count === 1 ? "result" : "results"} in ${cards} ${cards === 1 ? "sheet" : "sheets"} (a class and a subject).`,
+              effect[target.def.action],
+              waiting > 0 ? `${waiting} still waiting for the head of department's review ${waiting === 1 ? "is" : "are"} left out.` : "",
+              target.filtered ? "Only what the search and status filter show." : "",
+            ]
+              .filter(Boolean)
+              .join(" ")
+          : undefined
+      }
+    >
+      {target && (
+        <form onSubmit={submit} noValidate className="space-y-4">
+          {target.def.needsReason && (
+            <TextField
+              label="Reason"
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+              error={problem}
+              maxLength={300}
+              autoComplete="off"
+              disabled={pending}
+            />
+          )}
+          <div className="flex flex-col-reverse gap-3 pt-1 sm:flex-row sm:justify-end">
+            <Button variant="ghost" onClick={onClose} disabled={pending}>
+              Cancel
+            </Button>
+            <Button type="submit" loading={pending}>
+              {target.def.label}
+            </Button>
+          </div>
+        </form>
+      )}
+    </Dialog>
+  );
+}
+
 function UnlockDialog({
   target,
   pending,
@@ -509,6 +740,9 @@ type HistoryItem = {
   toTotal: number | null;
   reason: string | null;
   at: string;
+  /// Task 0169: what the mark was after this save, and before it.
+  snapshot?: DraftSnapshot | null;
+  snapshotBefore?: DraftSnapshot | null;
 };
 
 type SheetStudent = {
@@ -692,6 +926,16 @@ function HistoryDialog({ group, periodId, onClose }: { group: Group | null; peri
                             </span>
                           ) : null}
                         </div>
+                        {item.snapshot && (
+                          <details className="rounded border border-line bg-surface px-2 py-1 text-xs text-fg-2">
+                            <summary className="min-h-6 cursor-pointer font-medium text-fg">What this save said</summary>
+                            <ul className="mt-1 space-y-0.5">
+                              {snapshotLines(item.snapshot, item.snapshotBefore ?? null).map((line) => (
+                                <li key={line}>{line}</li>
+                              ))}
+                            </ul>
+                          </details>
+                        )}
                         <div className="text-xs text-fg-muted">
                           By: <span className="font-medium text-fg">{item.actorName ?? (item.actorUserId ? "Staff" : "System")}</span>
                         </div>

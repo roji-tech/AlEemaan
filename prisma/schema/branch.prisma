@@ -193,6 +193,8 @@ model Invitation {
   staffRecordId String?
   /// The department the person joins when they accept (task 0127, a column of the bulk invitation file); staff roles only. Null = none. Archived departments are never deleted, so no row is left dangling.
   departmentId  String?
+  /// The classes and subjects the person is given when they accept (task 0172): `{ arms: [{ classArmId, classTeacher, subjectIds }] }`, teaching staff only, checked on write and again on accept (a class or subject archived since is skipped). Null = none.
+  staff_info    Json?
   createdAt     DateTime  @default(now())
   /// When the link was sent (task 0101 D2). Null = a draft: nothing was e-mailed and there is no link yet. A link made before drafts existed has it set to when it was created.
   sentAt        DateTime?

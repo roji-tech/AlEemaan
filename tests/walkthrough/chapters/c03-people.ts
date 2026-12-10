@@ -125,7 +125,9 @@ export async function accept(walk: Walk, page: Page, person: { name: string; ema
   await openInbox(walk, page);
   await followInvitation(walk, page, person.email);
   await expect(page.getByText(roleText)).toBeVisible();
-  await walk.type(page.getByLabel("Your name"), person.name);
+  const [first, ...rest] = person.name.split(" ");
+  await walk.type(page.getByLabel("First name"), first);
+  await walk.type(page.getByLabel("Last name"), rest.join(" ") || first);
   await walk.type(page.getByLabel("Password", { exact: true }), PASSWORD);
   await walk.type(page.getByLabel("Confirm password"), PASSWORD);
   await walk.click(page.getByRole("button", { name: "Create account and join" }));

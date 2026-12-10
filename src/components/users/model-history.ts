@@ -6,11 +6,22 @@ export type HistoricInvitation = Omit<Invitation, "status"> & {
   /// `pending` here means "open until it ran out": the row is only listed once its time has passed.
   status: "pending" | "expired";
   acceptedAt: string | null;
+  /// The staff record an accepted invitation was sent from, when there is one: the person's file is at /staff/<id>.
+  staffRecordId?: string | null;
   revokedAt: string | null;
   revokedByName: string | null;
   /// "revoked by an administrator" or "replaced by a new invitation".
   revokedWhy: string | null;
 };
+
+/// Where an accepted invitation's person can be seen (task 0167): their staff file when the invitation came from a staff record, else the Users list searched for the address. Null for an
+/// invitation that was never accepted: there is no person.
+export const profileHref = (i: Pick<HistoricInvitation, "acceptedAt" | "staffRecordId" | "email">): string | null =>
+  !i.acceptedAt
+    ? null
+    : i.staffRecordId
+      ? `/staff/${encodeURIComponent(i.staffRecordId)}`
+      : `/users?${new URLSearchParams({ q: i.email })}`;
 
 export type HistoryState = "accepted" | "revoked" | "expired";
 

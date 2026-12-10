@@ -1,6 +1,6 @@
 import { heightClass, type CardSignature, type SignatureKind } from "@/lib/signatures/rules";
 
-// One signature or the stamp as a report card draws it (task 0146): at the school's chosen height, never wider than its box. The address is a data: one that came inside the card.
+// One signature or the stamp as a report card draws it (task 0146): at the school's chosen height, never wider or taller than its box (task 0171: the signing zone on a card has a fixed height). The address is a data: one that came inside the card.
 
 const ALT: Record<SignatureKind, string> = {
   PRINCIPAL: "Principal's signature",
@@ -14,7 +14,7 @@ export function SignatureImage({ kind, signature }: { kind: SignatureKind; signa
     <img
       src={signature.src}
       alt={ALT[kind]}
-      className={`${heightClass(kind, signature.size)} w-auto max-w-full min-w-0 object-contain [print-color-adjust:exact]`}
+      className={`${heightClass(kind, signature.size)} max-h-full w-auto max-w-full min-w-0 object-contain [print-color-adjust:exact]`}
     />
   );
 }

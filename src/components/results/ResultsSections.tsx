@@ -13,6 +13,7 @@ import { ReportCardOptionsPanel } from "@/components/settings/ReportCardOptionsP
 import type { BranchChoice } from "@/components/academics/common";
 import { ResultsFigures } from "@/components/results/ResultsFigures";
 import { useBranchSelection } from "@/components/ui/useBranchSelection";
+import { useTabParam } from "@/components/ui/useTabParam";
 
 // The Results page's sections behind one tab list (Slice P2d), the same ARIA tabs pattern as Academics: Left/Right/Home/End move between tabs, only the active
 // section is mounted. Review is for administrators and for approvers (task 0039); a teacher sees Enter marks and Report cards. Presentation only - the results APIs decide
@@ -49,7 +50,12 @@ export function ResultsSections({
     // The report cards the whole school shares (task 0120): a superadmin only.
     ...(isSuperAdmin ? [{ id: "school-templates", label: "School templates" }] : []),
   ];
-  const [active, setActive] = useState((sections.find((s) => s.id === initialTab) ?? sections[0]).id);
+  // The open tab is kept in the address as `?tab=` (task 0174, the same as Academics): a reload, a bookmark, and a link sent to a colleague land on the same tab. A name this person has no tab for
+  // (an old link, a tab they may not see) opens the first tab, or the one a class page's link asked for when they have it.
+  const [active, setActive] = useTabParam(
+    sections.map((s) => s.id),
+    (sections.find((s) => s.id === initialTab) ?? sections[0]).id,
+  );
   const [selectedBranchId, setSelectedBranchId] = useBranchSelection(branches, { fallback: (adminBranches[0] ?? branches[0]).id });
   const refs = useRef<Record<string, HTMLButtonElement | null>>({});
   // Moves when marks or schemes change on this screen, so the figures above the tabs are counted again.

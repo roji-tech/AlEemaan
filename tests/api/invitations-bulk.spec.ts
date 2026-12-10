@@ -195,7 +195,7 @@ test.describe("the Department column (task 0127)", () => {
 
     const mail = await waitForMail(email);
     const accepted = await api("/api/v1/invitations/accept", {
-      body: { token: tokenFrom(mail[0]), name: "Dept Person", password: "a-fresh-unseen-passphrase-3" },
+      body: { token: tokenFrom(mail[0]), firstName: "Dept", lastName: "Person", password: "a-fresh-unseen-passphrase-3" },
     });
     expect(accepted.status, accepted.text).toBe(200);
     const user = await db.user.findUniqueOrThrow({ where: { email } });
