@@ -40,7 +40,15 @@ type Tx = Prisma.TransactionClient;
 /// unfinished, so it is neither linked nor duplicated; the person shows under "not on the staff list yet" until the draft is completed); another live record holding it is "none".
 export async function ensureStaffRecord(
   tx: Tx,
-  input: { userId: string; branchId: string; role: Role; actorUserId: string; why: string },
+  /// `names`: the first and last name the person gave when they accepted an invitation (task 0172); used for a record made now instead of splitting the account's one name.
+  input: {
+    userId: string;
+    branchId: string;
+    role: Role;
+    actorUserId: string;
+    why: string;
+    names?: { firstName: string; lastName: string };
+  },
 ): Promise<"none" | "linked" | "created" | "draft"> {
   if (!STAFF_ROLES.includes(input.role)) return "none";
   if ((await tx.staffRecord.count({ where: { branchId: input.branchId, userId: input.userId } })) > 0) return "none";
@@ -71,7 +79,7 @@ export async function ensureStaffRecord(
       data: {
         branchId: input.branchId,
         category: categoryForRole(input.role),
-        ...namesFrom(user.name, user.email),
+        ...(input.names ?? namesFrom(user.name, user.email)),
         email: user.email.toLowerCase(),
         designation: input.role === Role.ADMIN ? "Administrator" : null,
         userId: input.userId,

@@ -11,6 +11,7 @@ import { NETWORK_ERROR, RATE_LIMITED, SESSION_ENDED, getJson, problemFor, sendJs
 import { MAX_INVITATION_BRANCHES } from "@/lib/invitations/rules";
 import type { SelectOption } from "@/components/ui/SelectField";
 import type { BranchOption, Invitation, Member, RoleName } from "./model";
+import { TeachingPresetFields, presetOf, presetProblem, type PresetRow } from "./TeachingPresetFields";
 
 /// The person an "Add to another branch" dialog is about: their address cannot be changed there, and the branch of the row it was opened from is one they hold.
 export type InvitePerson = Pick<Member, "userId" | "name" | "email" | "role" | "branchId">;
@@ -72,6 +73,9 @@ export function InviteDialog({
   const [branchError, setBranchError] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  // The classes and subjects preset for a teacher (task 0172): one branch only, because classes belong to a branch.
+  const [presetRows, setPresetRows] = useState<PresetRow[]>([]);
+  const [presetError, setPresetError] = useState<string | null>(null);
   const branchErrorId = useId();
   const groupLabelId = useId();
 
@@ -108,6 +112,7 @@ export function InviteDialog({
   const offered = useMemo(() => branches.filter((b) => !held.has(b.id)), [branches, held]);
   const notOffered = branches.filter((b) => held.has(b.id)).map((b) => `${b.name} (${HELD_TEXT[held.get(b.id)!]})`);
 
+  const canPreset = !person && role === "TEACHING_STAFF" && !several && branchId !== "";
   const loading = fetched === "loading";
   const nothingToOffer = Boolean(person) && !loading && offered.length === 0;
   const limited = offered.slice(0, MAX_INVITATION_BRANCHES);
@@ -132,6 +137,8 @@ export function InviteDialog({
     else setBranchId([...chosen][0] ?? "");
     setSeveral(many);
     setBranchError(null);
+    setPresetRows([]);
+    setPresetError(null);
   }
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -151,14 +158,18 @@ export function InviteDialog({
         : null;
     const picked = several ? offered.filter((b) => chosen.has(b.id)).map((b) => b.id) : branchId ? [branchId] : [];
     const branchMistake = picked.length > 0 ? null : several ? "Choose at least one branch." : "Choose a branch.";
+    const presetMistake = canPreset ? presetProblem(presetRows) : null;
     setEmailError(emailMistake);
     setBranchError(branchMistake);
-    if (emailMistake || branchMistake) return;
+    setPresetError(presetMistake);
+    if (emailMistake || branchMistake || presetMistake) return;
+    const teaching = canPreset ? presetOf(presetRows) : undefined;
 
     setPending(true);
     // One branch keeps the original request and its answer; several send the list.
     const reply = await sendJson(`/api/v1/invitations`, "POST", {
       ...(several ? { email: address, role, branchIds: picked } : { email: address, role, branchId }),
+      ...(teaching ? { teaching } : {}),
       ...(draft ? { draft: true } : {}),
     });
     setPending(false);
@@ -166,7 +177,9 @@ export function InviteDialog({
 
     const emailProblem = problemFor(reply, "email");
     const branchProblem = problemFor(reply, several ? "branchIds" : "branchId");
-    if (emailProblem) setEmailError(emailProblem);
+    const teachingProblem = problemFor(reply, "teaching");
+    if (teachingProblem) setPresetError(teachingProblem);
+    else if (emailProblem) setEmailError(emailProblem);
     else if (branchProblem) setBranchError(branchProblem);
     else if (reply.status === 401) setFormError(SESSION_ENDED);
     else if (reply.status === 429) setFormError(reply.message ?? RATE_LIMITED);
@@ -215,7 +228,11 @@ export function InviteDialog({
           label="Role"
           name="role"
           value={role}
-          onChange={(e) => setRole(e.target.value as RoleName)}
+          onChange={(e) => {
+            setRole(e.target.value as RoleName);
+            setPresetRows([]); // a preset is for teaching staff only
+            setPresetError(null);
+          }}
           options={roleOptions}
           hint={several ? "The same role in every branch you choose." : undefined}
           data-initial-focus={person ? "" : undefined}
@@ -283,6 +300,8 @@ export function InviteDialog({
             value={branchId}
             onChange={(e) => {
               setBranchId(e.target.value);
+              setPresetRows([]); // another branch has other classes
+              setPresetError(null);
               if (branchError) setBranchError(null);
             }}
             error={branchError}
@@ -299,6 +318,18 @@ export function InviteDialog({
           <Button variant="ghost" className="-mt-2 px-2" onClick={() => switchTo(!several)} disabled={pending}>
             {several ? "Invite to one branch only" : "Invite to several branches"}
           </Button>
+        )}
+        {canPreset && (
+          <TeachingPresetFields
+            branchId={branchId}
+            rows={presetRows}
+            onRows={(next) => {
+              setPresetRows(next);
+              if (presetError) setPresetError(null);
+            }}
+            error={presetError}
+            disabled={pending}
+          />
         )}
         {formError && <Alert variant="error">{formError}</Alert>}
         <div className="flex flex-col-reverse gap-3 pt-1 sm:flex-row sm:justify-end">

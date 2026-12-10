@@ -17,6 +17,8 @@ import {
 import { prisma } from "@/lib/db";
 import { mailInvitation, mailInvitations } from "@/lib/invitations/mail";
 import { invitationBody } from "@/lib/invitations/rules";
+import { PresetRefused } from "@/lib/invitations/teaching";
+import type { TeachingPreset } from "@/lib/invitations/teaching-rules";
 import { scopeOrForbidden } from "@/lib/members/http";
 
 // /api/v1/invitations                                                  (Users pages — a port of Octalve Edu's 0.5.4)
@@ -25,6 +27,8 @@ import { scopeOrForbidden } from "@/lib/members/http";
 //         `{ email, role, branchId }` invites to ONE branch (201 `{ invitation }`, the earlier open invitation to that branch is replaced);
 //         `draft: true` (task 0101 D2) SAVES the invitation without sending it: no link, no e-mail, no expiry until it is sent (POST /api/v1/invitations/[id]/send or /drafts/send). 201 as above, with
 //         `status: "draft"`. A draft never replaces a SENT open invitation for the same address and branch (409 `OPEN_EXISTS`: resend or revoke that one); it updates an earlier draft.
+//         `teaching: { arms: [{ classArmId, classTeacher, subjectIds }] }` (task 0172; teaching staff, one branch) presets the classes and subjects the person is given when they accept; refused (400) when a
+//         class or subject is not a live one of the branch or the class does not study the subject. Also on a draft.
 //         `{ email, role, branchIds: [...] }` invites to SEVERAL at once (task 0092; 201 `{ invitations }`): all or none, and refused when ANY branch is one the caller does not administer, one the person
 //         already belongs to or one that already has a link waiting. One e-mail lists every branch with one link each. Exactly one of the two fields is allowed.
 // The answer is the same whether or not the address has an account: the administrator learns only whether that person already holds a
@@ -62,13 +66,27 @@ export const POST = withAuth(
     if (scope instanceof Response) return scope;
     return several
       ? inviteToSeveral(auth, { email: input.email, role: input.role, branchIds: input.branchIds! }, scope)
-      : inviteToOne(auth, { email: input.email, role: input.role, branchId: input.branchId! }, scope);
+      : inviteToOne(auth, { email: input.email, role: input.role, branchId: input.branchId!, teaching: input.teaching }, scope);
   }),
   { roles: ["ADMIN"] },
 );
 
-async function inviteToOne(auth: AuthContext, input: { email: string; role: Role; branchId: string }, scope: AdminScope) {
-  const result = await createInvitation(auth.userId, input, scope);
+/// A preset the database cannot honour (task 0172): 400, with the sentence on the `teaching` field. Nothing was written (the transaction rolled back).
+const presetRefused = (error: PresetRefused) =>
+  fail(error.sentence, 400, "VALIDATION", [{ path: "body.teaching", message: error.sentence }]);
+
+async function inviteToOne(
+  auth: AuthContext,
+  input: { email: string; role: Role; branchId: string; teaching?: TeachingPreset },
+  scope: AdminScope,
+) {
+  let result: Awaited<ReturnType<typeof createInvitation>>;
+  try {
+    result = await createInvitation(auth.userId, input, scope);
+  } catch (error) {
+    if (error instanceof PresetRefused) return presetRefused(error);
+    throw error;
+  }
   if (!result.ok) {
     switch (result.reason) {
       case "ALREADY_MEMBER":
@@ -153,7 +171,7 @@ async function inviteToSeveral(auth: AuthContext, input: { email: string; role: 
 /// Saves the invitation as a draft (task 0101 D2). Nothing is mailed. The refusals are the sending path's, word for word, plus `OPEN_EXISTS`.
 async function saveAsDraft(
   auth: AuthContext,
-  input: { email: string; role: Role; branchId?: string; branchIds?: string[] },
+  input: { email: string; role: Role; branchId?: string; branchIds?: string[]; teaching?: TeachingPreset },
   scope: AdminScope | Response,
 ): Promise<Response> {
   if (scope instanceof Response) return scope;
@@ -192,8 +210,13 @@ async function saveAsDraft(
     const result = await saveDrafts(auth.userId, { email: input.email, role: input.role, branchIds: input.branchIds }, scope);
     return result.ok ? ok({ invitations: result.invitations }, {}, 201) : refuse(result.reason, result.branchName);
   }
-  const result = await prisma.$transaction((tx) =>
-    saveDraftIn(tx, auth.userId, { email: input.email, role: input.role, branchId: input.branchId! }, scope),
-  );
-  return result.ok ? ok({ invitation: result.invitation }, {}, result.created ? 201 : 200) : refuse(result.reason);
+  try {
+    const result = await prisma.$transaction((tx) =>
+      saveDraftIn(tx, auth.userId, { email: input.email, role: input.role, branchId: input.branchId!, teaching: input.teaching }, scope),
+    );
+    return result.ok ? ok({ invitation: result.invitation }, {}, result.created ? 201 : 200) : refuse(result.reason);
+  } catch (error) {
+    if (error instanceof PresetRefused) return presetRefused(error);
+    throw error;
+  }
 }

@@ -690,10 +690,12 @@ test.describe("Users and invitation screens", () => {
     await checkScreen(page, "/accept-invite (new account)", isMobile);
 
     await page.getByRole("button", { name: "Create account and join" }).click();
-    await expect(page.getByText("Enter your name.")).toBeVisible();
+    await expect(page.getByText("Enter your first name.")).toBeVisible();
+    await expect(page.getByText("Enter your last name.")).toBeVisible();
     await checkScreen(page, "/accept-invite (errors)", isMobile);
 
-    await page.getByLabel("Your name").fill("Nia Newbie");
+    await page.getByLabel("First name").fill("Nia");
+    await page.getByLabel("Last name").fill("Newbie");
     await page.getByLabel("Password", { exact: true }).fill("a-fresh-unseen-passphrase-3");
     await page.getByLabel("Confirm password").fill("a-fresh-unseen-passphrase-3");
     await page.getByRole("button", { name: "Create account and join" }).click();

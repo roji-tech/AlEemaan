@@ -52,7 +52,8 @@ test.describe("a person with no account", () => {
     expect(page.url()).not.toContain("#");
     await expect(page.locator('meta[name="referrer"]')).toHaveAttribute("content", "no-referrer");
 
-    await page.getByLabel("Your name").fill("  Nia   Newbie ");
+    await page.getByLabel("First name").fill("  Nia ");
+    await page.getByLabel("Last name").fill(" Newbie  ");
     await page.getByLabel("Password", { exact: true }).fill(STRONG);
     await page.getByLabel("Confirm password").fill(STRONG);
     await page.getByRole("button", { name: "Create account and join" }).click();
@@ -76,9 +77,11 @@ test.describe("a person with no account", () => {
     const { url } = await linkFor(to);
     await page.goto(url);
     await page.getByRole("button", { name: "Create account and join" }).click();
-    await expect(page.getByText("Enter your name.")).toBeVisible();
+    await expect(page.getByText("Enter your first name.")).toBeVisible();
+    await expect(page.getByText("Enter your last name.")).toBeVisible();
     await expect(page.getByText("Choose a password.")).toBeVisible();
-    await page.getByLabel("Your name").fill("Fix Me");
+    await page.getByLabel("First name").fill("Fix");
+    await page.getByLabel("Last name").fill("Me");
     await page.getByLabel("Password", { exact: true }).fill("short");
     await page.getByRole("button", { name: "Create account and join" }).click();
     await expect(page.getByLabel("Password", { exact: true })).toHaveAttribute("aria-invalid", "true");
@@ -122,7 +125,8 @@ test.describe("a person who already has an account", () => {
     const { url } = await linkFor(owner.email, Role.PARENT);
     await page.goto(url);
     await expect(heading(page, "Join AlEemaan")).toBeVisible();
-    await expect(page.getByLabel("Your name")).toHaveCount(0);
+    await expect(page.getByLabel("First name")).toHaveCount(0);
+    await expect(page.getByLabel("Last name")).toHaveCount(0);
     await page.getByRole("button", { name: "Join AlEemaan" }).click();
     await expect(heading(page, "You're in")).toBeVisible();
     await page.getByRole("button", { name: "Go to your dashboard" }).click();

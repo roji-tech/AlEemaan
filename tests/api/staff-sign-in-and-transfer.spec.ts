@@ -93,7 +93,7 @@ test.describe("invite staff from their records", () => {
     const invitation = await db.invitation.findFirstOrThrow({ where: { staffRecordId: person.id } });
     const token = `staff-${Date.now()}-token-value-long-enough`;
     await db.invitation.update({ where: { id: invitation.id }, data: { tokenHash: hashInvitationToken(token) } });
-    const accepted = await api("/api/v1/invitations/accept", { body: { token, name: "Amina Yusuf", password: FRESH } });
+    const accepted = await api("/api/v1/invitations/accept", { body: { token, firstName: "Amina", lastName: "Yusuf", password: FRESH } });
     expect(accepted.status).toBe(200);
     const user = await db.user.findUniqueOrThrow({ where: { email: person.email! } });
     expect((await db.staffRecord.findUniqueOrThrow({ where: { id: person.id } })).userId).toBe(user.id);
@@ -114,7 +114,9 @@ test.describe("everyone who signs in with a staff role is on the staff list (the
   const acceptAs = async (invitationId: string, name: string) => {
     const token = randomBytes(32).toString("base64url"); // the route takes exactly 43 characters of base64url
     await db.invitation.update({ where: { id: invitationId }, data: { tokenHash: hashInvitationToken(token) } });
-    return api("/api/v1/invitations/accept", { body: { token, name, password: FRESH } });
+    return api("/api/v1/invitations/accept", {
+      body: { token, firstName: name.split(" ")[0], lastName: name.split(" ").slice(1).join(" ") || "Tester", password: FRESH },
+    });
   };
   const inviteSomeone = async (cookie: string, email: string, role: Role) => {
     const sent = await api("/api/v1/invitations", { method: "POST", cookie, body: { email, role, branchId: home.id } });
