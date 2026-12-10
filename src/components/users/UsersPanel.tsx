@@ -24,6 +24,7 @@ import { StandingDialog, type StandingAsk } from "@/components/standing/Standing
 import { StandingHistoryDialog } from "@/components/standing/StandingHistoryDialog";
 import { type StandingCan } from "@/components/standing/model";
 import { MemberItem } from "./MemberItem";
+import { BranchRolesDialog } from "./BranchRolesDialog";
 import { EditMemberDialog } from "./EditMemberDialog";
 import { InvitationsList } from "./InvitationsList";
 import { BulkInviteDialog } from "./BulkInviteDialog";
@@ -109,6 +110,7 @@ export function UsersPanel({
   const [adding, setAdding] = useState<{ member: Member | null; key: number }>({ member: null, key: 0 });
   const [bulk, setBulk] = useState<{ open: boolean; key: number }>({ open: false, key: 0 });
   const [editing, setEditing] = useState<Member | null>(null);
+  const [rolesFor, setRolesFor] = useState<Member | null>(null);
   const [deactivating, setDeactivating] = useState<Member | null>(null);
   const [standingAsk, setStandingAsk] = useState<StandingAsk | null>(null);
   const [historyOf, setHistoryOf] = useState<{ endpoint: string; name: string } | null>(null);
@@ -461,6 +463,10 @@ export function UsersPanel({
                     setNotice(null);
                     setAdding((a) => ({ member: m, key: a.key + 1 }));
                   }}
+                  onBranchRoles={(m) => {
+                    setNotice(null);
+                    setRolesFor(m);
+                  }}
                   onDeactivate={setDeactivating}
                   onStanding={ask}
                   onSuperAdmin={setSuperAdminFor}
@@ -561,6 +567,16 @@ export function UsersPanel({
         onInvited={(sent, drafted) => {
           flushSync(() => setAdding((a) => ({ ...a, member: null })));
           setNotice({ variant: "success", text: invitedText(sent, drafted) });
+          void afterChange();
+        }}
+      />
+      <BranchRolesDialog
+        member={rolesFor}
+        hasMfa={hasMfa}
+        onClose={() => setRolesFor(null)}
+        onSaved={(text) => {
+          flushSync(() => setRolesFor(null));
+          setNotice({ variant: "success", text });
           void afterChange();
         }}
       />

@@ -85,7 +85,7 @@ export function trackLoginRequests(page: Page) {
 // --- The Users page's row actions live behind one "Actions for <person>" button (a list that opens and closes). ---------------------------------------------------------------
 // (The person is group 1 after a verb, or group 2 in "Add <person> to another branch", where the name sits in the middle.)
 const ROW_ACTION =
-  /^(?:(?:Change role or branch for|Deactivate|Reactivate|Suspend|Terminate|Standing history of|Make superadmin|Remove superadmin from) (.+)|Add (.+) to another branch)$/;
+  /^(?:(?:Change role or branch for|Deactivate|Reactivate|Suspend|Terminate|Standing history of|Make superadmin|Remove superadmin from|Branches and roles for) (.+)|Add (.+) to another branch)$/;
 
 /// Opens the Actions list of `person` unless it is already open. False when the person has no Actions button at all (themselves, or someone the caller may not touch).
 export async function openRowActions(page: Page, person: string): Promise<boolean> {

@@ -1,36 +1,12 @@
 import { NextRequest } from "next/server";
 import { Role, AnnouncementStatus } from "@prisma/client";
-import { prisma } from "@/lib/db";
 import { withAuthGated } from "@/lib/auth/branch-gate";
 import { type AuthContext } from "@/lib/auth/with-auth";
 import { ok, fail } from "@/lib/api/envelope";
 import { createAnnouncementSchema } from "@/lib/announcements/validation";
 import { listAnnouncements, createAnnouncement, AnnouncementPermissionError } from "@/lib/announcements/service";
-import type { ViewerProfile } from "@/lib/announcements/rules";
+import { viewersOf } from "@/lib/announcements/viewers";
 import { readJsonBody } from "@/lib/api/validate";
-
-async function resolveViewer(userId: string, requestedBranchId?: string | null): Promise<ViewerProfile> {
-  const user = await prisma.user.findUnique({
-    where: { id: userId },
-    select: {
-      isSuperAdmin: true,
-      memberships: {
-        where: { deactivatedAt: null },
-        select: { role: true, branchId: true },
-      },
-    },
-  });
-
-  const isSuper = Boolean(user?.isSuperAdmin);
-  const membership = requestedBranchId ? user?.memberships.find((m) => m.branchId === requestedBranchId) : user?.memberships[0];
-
-  return {
-    userId,
-    role: isSuper ? Role.ADMIN : (membership?.role ?? user?.memberships[0]?.role ?? Role.STUDENT),
-    isSuperAdmin: isSuper,
-    branchId: membership?.branchId ?? user?.memberships[0]?.branchId ?? null,
-  };
-}
 
 /**
  * GET /api/v1/announcements?branchId=...&status=...
@@ -44,8 +20,9 @@ export const GET = withAuthGated(
       const statusParam = searchParams.get("status");
       const status = statusParam ? (statusParam.toUpperCase() as AnnouncementStatus) : undefined;
 
-      const viewer = await resolveViewer(auth.userId, branchId);
-      const items = await listAnnouncements(viewer, { branchId, status });
+      // A branch asked for: as the person is there. None: everything their branches (each with its own role) let them see.
+      const viewers = await viewersOf(auth.userId);
+      const items = await listAnnouncements(branchId ? [viewers.in(branchId)] : viewers.all, { branchId, status });
 
       return ok(items);
     } catch (error) {
@@ -78,7 +55,7 @@ export const POST = withAuthGated(
         );
       }
 
-      const viewer = await resolveViewer(auth.userId, parsed.data.branchId);
+      const viewer = (await viewersOf(auth.userId)).in(parsed.data.branchId ?? null);
       const created = await createAnnouncement(auth.userId, viewer, parsed.data);
 
       return ok(created, {}, 201);

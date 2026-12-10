@@ -3,8 +3,8 @@ import { KIND_TEXT, kindsFor, type StandingCan } from "@/components/standing/mod
 import type { StandingAsk } from "@/components/standing/StandingDialog";
 import type { Member } from "./model";
 
-/// What can be done to one person, for the Actions button on their item (a list that opens and closes): change them, add them to another branch, then end or pause their access, then the superadmin switch, then
-/// their history. A person who is signed in as you, or whom you may not touch (a branch administrator and an administrator), has none (an empty list, so the item draws no button).
+/// What can be done to one person, for the Actions button on their item (a list that opens and closes): change them, add them to another branch, set their role in every branch (superadmin), then end or pause
+/// their access, then the superadmin switch, then their history. A person who is signed in as you, or whom you may not touch (a branch administrator and an administrator), has none (an empty list, so the item draws no button).
 /// The accessible names are the ones the separate buttons had ("Deactivate Tola Teacher"), so a screen reader hears the same words. The list goes to `<Item menu={{ name, actions }}>`.
 export function memberActions({
   member,
@@ -17,6 +17,7 @@ export function memberActions({
   busy,
   onEdit,
   onAddBranch,
+  onBranchRoles,
   onDeactivate,
   onStanding,
   onSuperAdmin,
@@ -35,6 +36,7 @@ export function memberActions({
   busy: boolean;
   onEdit: (member: Member) => void;
   onAddBranch: (member: Member) => void;
+  onBranchRoles: (member: Member) => void;
   onDeactivate: (member: Member) => void;
   onStanding: (member: Member, kind: StandingAsk["kind"]) => void;
   onSuperAdmin: (member: Member) => void;
@@ -49,6 +51,14 @@ export function memberActions({
     ariaLabel: `${KIND_TEXT[kind]} ${name}`,
     onSelect: () => onStanding(member, kind),
   });
+  // Their role in every branch at once (task 0180). A superadmin's to set, and only worth showing when there is more than one branch.
+  const branchRoles: MenuAction = {
+    id: "branch-roles",
+    label: "Branches and roles",
+    ariaLabel: `Branches and roles for ${name}`,
+    onSelect: () => onBranchRoles(member),
+  };
+  const mayRoles = isSuperAdmin && canAddBranch;
   if (member.status === "active") {
     actions.push({
       id: "edit",
@@ -64,6 +74,7 @@ export function memberActions({
         onSelect: () => onAddBranch(member),
       });
     }
+    if (mayRoles) actions.push(branchRoles);
     actions.push({ id: "deactivate", label: "Deactivate", ariaLabel: `Deactivate ${name}`, onSelect: () => onDeactivate(member) });
     for (const kind of kindsFor("staff", member.standing, can)) actions.push(standing(kind));
     if (isSuperAdmin) {
@@ -82,6 +93,7 @@ export function memberActions({
       disabled: busy,
       onSelect: () => onReactivate(member),
     });
+    if (mayRoles) actions.push(branchRoles);
   } else {
     // Suspended or terminated: it ends with the action that records why, not with a plain reactivation.
     for (const kind of kindsFor("staff", member.standing === "SUSPENDED" ? "SUSPENDED" : "TERMINATED", can)) actions.push(standing(kind));

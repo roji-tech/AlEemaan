@@ -8,12 +8,13 @@ import type { SlotDto } from "./SlotEditModal";
 import { classLabel } from "@/lib/academics/class-label";
 
 export interface TimetablePanelProps {
-  branches: { id: string; name: string }[];
-  isAdmin: boolean;
+  /// `canEdit`: the person administers that branch (task 0180: they may in one and not in another).
+  branches: { id: string; name: string; canEdit: boolean }[];
 }
 
-export function TimetablePanel({ branches, isAdmin }: TimetablePanelProps) {
+export function TimetablePanel({ branches }: TimetablePanelProps) {
   const [selectedBranchId, setSelectedBranchId] = useBranchSelection(branches);
+  const isAdmin = branches.some((b) => b.id === selectedBranchId && b.canEdit);
   const [slots, setSlots] = useState<SlotDto[]>([]);
   const [classArms, setClassArms] = useState<{ id: string; name: string }[]>([]);
   const [subjects, setSubjects] = useState<{ id: string; name: string; code?: string | null }[]>([]);

@@ -810,3 +810,13 @@ Tasks 0045 and 0046. Every route is `withAuth` with the administrator role as th
 
 Existing routes changed by these tasks: `GET /api/v1/students` takes `standing=suspended|expelled` and every pupil carries `standing` and `standingUntil` (what applies today); `GET /api/v1/members` carries `standing` and `standingUntil`, and `POST /members/[id]/reactivate` answers `409 UNDER_STANDING` for a suspended or terminated person; `POST /staff/[id]/restore` refuses a terminated record; `GET /attendance` marks `suspended` on the roll for today and later days; `GET /api/v1/finance/invoices/[id]` carries `payInFull` and `partPayment`; the record-payment and pay routes return the code `PAY_IN_FULL` or `BELOW_MINIMUM`; the portal session and sign-in carry the pupil's standing for today (never the reason) and apply it to what a sign-in may open.
 
+
+## Branches and roles (task 0180)
+
+| Method | Path | File | Who | What |
+| --- | --- | --- | --- | --- |
+| GET, PUT | `/api/v1/members/[id]/branches` | `members/[id]/branches/route.ts` | Superadmin only | The person's role in every branch (`[id]` is any of their memberships). `PUT { roles: [{ branchId, role or null }], stepUp? }`: all or nothing, no e-mail. `400` while a proof is needed, `409` for yourself or a pupil's or parent's branch. |
+
+- `lib/members/branch-roles.ts`: `branchRolesOf`, `setBranchRoles` (additions before removals, so a move never signs the person out; a new staff role puts them on that branch's staff list).
+- `lib/members/service.ts`: `changeMemberIn`, `deactivateMemberIn`, `reactivateMemberIn` are the same rules inside a caller's transaction.
+- The attendance, timetable, finance, communication, announcements and overview screens now ask whether the person administers the branch shown, not whether they administer any branch.

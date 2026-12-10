@@ -1,6 +1,6 @@
 "use client";
 
-import { armLabel } from "@/lib/academics/class-label";
+import { armLabel, classLabel } from "@/lib/academics/class-label";
 import { useState } from "react";
 import { AnnouncementStatus } from "@prisma/client";
 import { AnnouncementComposerModal, type AnnouncementItem } from "./AnnouncementComposerModal";
@@ -8,10 +8,9 @@ import { AnnouncementComposerModal, type AnnouncementItem } from "./Announcement
 export interface AnnouncementsFeedProps {
   announcements: AnnouncementItem[];
   branches: { id: string; name: string }[];
-  classArms: { id: string; name: string }[];
+  publishTo: { id: string; name: string }[];
   isSuperAdmin?: boolean;
   canCreate?: boolean;
-  userBranchId?: string | null;
   currentUserId: string;
   onRefresh: () => void;
 }
@@ -19,10 +18,9 @@ export interface AnnouncementsFeedProps {
 export function AnnouncementsFeed({
   announcements,
   branches,
-  classArms,
+  publishTo,
   isSuperAdmin = false,
   canCreate = false,
-  userBranchId,
   currentUserId,
   onRefresh,
 }: AnnouncementsFeedProps) {
@@ -191,7 +189,8 @@ export function AnnouncementsFeed({
                         <>
                           <span>•</span>
                           <span className="rounded-md bg-field border border-line px-1.5 py-0.5 text-[10px] text-fg-muted">
-                            Class: {classArms.find((a) => a.id === ann.classArm?.id)?.name ?? armLabel(ann.classArm)}
+                            Class:{" "}
+                            {ann.classArm.classGroup ? classLabel(ann.classArm.classGroup.name, ann.classArm) : armLabel(ann.classArm)}
                           </span>
                         </>
                       )}
@@ -238,10 +237,8 @@ export function AnnouncementsFeed({
         onClose={() => setComposerOpen(false)}
         onSaved={onRefresh}
         initialAnnouncement={editingItem}
-        branches={branches}
+        branches={publishTo}
         isSuperAdmin={isSuperAdmin}
-        userBranchId={userBranchId}
-        classArms={classArms}
       />
     </div>
   );

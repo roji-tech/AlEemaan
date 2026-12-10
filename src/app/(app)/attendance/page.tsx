@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { prisma } from "@/lib/db";
 import { requirePageSession } from "@/lib/auth/page-session";
-import { branchIdsFor } from "@/lib/auth/branch-access";
+import { adminScope, branchIdsFor, mayAdminister } from "@/lib/auth/branch-access";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { AttendancePanel } from "@/components/attendance/AttendancePanel";
 
@@ -13,6 +13,7 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
   const { arm, branch } = await searchParams;
   const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
   const visible = await branchIdsFor(session.userId);
+  const scope = await adminScope(session.userId);
   const branches = await prisma.branch.findMany({
     where: visible === "all" ? {} : { id: { in: visible } },
     orderBy: { name: "asc" },
@@ -35,8 +36,7 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
         </p>
       ) : (
         <AttendancePanel
-          branches={branches.map((b) => ({ id: b.id, name: b.name }))}
-          isAdmin={isAdmin}
+          branches={branches.map((b) => ({ id: b.id, name: b.name, canEdit: mayAdminister(scope, b.id) }))}
           initialBranchId={one(branch)}
           initialArmId={one(arm)}
         />

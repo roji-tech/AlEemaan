@@ -406,3 +406,9 @@ A teacher's own subject scheme (`lib/academics/subject-schemes.ts`) marks that t
 
 Who may read which pupil is one rule (`lib/students/visibility.ts`; `placedIn` also counts an older record that only names the class and arm). Both attendance endpoints AND `attendancePlaces` (`lib/attendance/access.ts`) into what they read and write for anyone who does not administer the branch, so a request cannot reach another arm. Coursework hand-ins and quiz attempts pass through `handInsFor` (`lib/lms/audience.ts`): administrators and whoever set the work see all, others the pupils they may read; `SpeedGraderModal` says how many are left out.
 
+
+## Branches and roles (task 0180)
+
+| File | Description |
+| --- | --- |
+| `users/BranchRolesDialog.tsx` | One row per branch with the person's role there (No access, Administrator, Teaching staff, Non-teaching staff). Save applies every change or none; asks for a password or code when someone is made an administrator. A pupil's or parent's account, and a suspension or termination, are shown and left alone. Opened by "Branches and roles" on a person in Users (superadmin only, never on yourself). |

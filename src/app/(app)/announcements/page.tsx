@@ -8,15 +8,17 @@ export const metadata: Metadata = { title: "Announcements & Broadcasts" };
 export const dynamic = "force-dynamic";
 
 export default async function AnnouncementsPage() {
-  const { session, isAdmin, isSuperAdmin, memberships } = await requirePageSession();
+  const { session, isSuperAdmin, memberships } = await requirePageSession();
+  // Their own branches to read (a superadmin: all); to publish in, only those where they are an administrator or teaching staff (task 0180: that differs per branch).
   const branches = await prisma.branch.findMany({
+    where: isSuperAdmin ? {} : { id: { in: memberships.map((m) => m.branchId) } },
     orderBy: { name: "asc" },
     select: { id: true, name: true },
   });
-
-  const isTeacher = memberships.some((m) => m.role === "TEACHING_STAFF");
-  const canCreate = isAdmin || isTeacher || isSuperAdmin;
-  const userBranchId = memberships[0]?.branchId ?? null;
+  const publishTo = isSuperAdmin
+    ? branches
+    : branches.filter((b) => memberships.some((m) => m.branchId === b.id && (m.role === "ADMIN" || m.role === "TEACHING_STAFF")));
+  const canCreate = isSuperAdmin || publishTo.length > 0;
 
   return (
     <div className="space-y-6">
@@ -25,10 +27,10 @@ export default async function AnnouncementsPage() {
         description="Stay informed with school-wide alerts, branch updates, and class-specific announcements."
       />
       <AnnouncementsPanel
-        branches={branches.map((b) => ({ id: b.id, name: b.name }))}
+        branches={branches}
+        publishTo={publishTo}
         isSuperAdmin={isSuperAdmin}
         canCreate={canCreate}
-        userBranchId={userBranchId}
         currentUserId={session.userId}
       />
     </div>
