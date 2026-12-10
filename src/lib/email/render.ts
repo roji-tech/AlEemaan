@@ -22,13 +22,14 @@ export const isSafeUrl = (value: string): boolean => URL_LINE.test(value) && val
 
 /// What the button says, from where the link goes. Anything else is a plain "Open the link".
 function buttonLabel(url: string): string {
-  const path = (() => {
+  const { pathname: path, searchParams } = (() => {
     try {
-      return new URL(url).pathname;
+      return new URL(url);
     } catch {
-      return "";
+      return { pathname: "", searchParams: new URLSearchParams() };
     }
   })();
+  if (searchParams.get("notices") === "1") return "See what changed";
   if (path.startsWith("/reset-password")) return "Choose a new password";
   if (path.startsWith("/accept-invite")) return "Accept the invitation";
   if (path.startsWith("/confirm-email")) return "Confirm the new address";

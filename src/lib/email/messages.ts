@@ -267,8 +267,8 @@ export function pupilChangesEmail(to: string, what: { teacher: string; branch: s
     text: [
       `${what.teacher} added or changed pupil records in ${what.branch}.`,
       ``,
-      `To see what changed, sign in and open the notifications bell:`,
-      `${base("admin")}/dashboard`,
+      `See what changed (sign in if you are asked):`,
+      `${base("admin")}/dashboard?notices=1`,
       ``,
       `You get at most one of these an hour for each teacher. A branch can turn them off under Staff access.`,
     ].join("\n"),

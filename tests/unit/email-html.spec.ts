@@ -4,7 +4,14 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { escapeHtml, isSafeUrl, renderEmailHtml } from "@/lib/email/render";
-import { invitationEmail, resetEmail, emailChangeConfirmEmail, emailChangedNotice, mfaEnabledEmail } from "@/lib/email/messages";
+import {
+  invitationEmail,
+  resetEmail,
+  emailChangeConfirmEmail,
+  emailChangedNotice,
+  mfaEnabledEmail,
+  pupilChangesEmail,
+} from "@/lib/email/messages";
 import { getEmailTransport } from "@/lib/email/transport";
 
 // The HTML half of every e-mail: the same words as the text, drawn as a small page, and safe whatever the words are.
@@ -137,4 +144,10 @@ test.describe("sending", () => {
       else process.env.EMAIL_FILE = before.file;
     }
   });
+});
+
+test("the notice that a class teacher changed pupil records links straight to the open notifications", () => {
+  const html = renderEmailHtml(pupilChangesEmail("a@b.test", { teacher: "Tola Ade", branch: "Secondary" }));
+  expect(html).toMatch(/href="[^"]*\/dashboard\?notices=1"/);
+  expect(html).toContain(">See what changed</a>");
 });

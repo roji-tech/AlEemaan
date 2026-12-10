@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { test, expect } from "../support/fixtures";
 import { Role, createUser, db, resetDatabase, seedInstance } from "../support/db";
-import { clickAction, signInThroughUi } from "./helpers";
+import { clickAction, fillCredentials, signInButton, signInThroughUi } from "./helpers";
 import { resultsWorld } from "../support/results-world";
 
 // Tasks 0148, 0152 and 0153 on screen, desktop and phone, with axe: marking a subject optional, choosing who takes it, the mark sheet, "Not offered" on a preview card, two class
@@ -139,11 +139,14 @@ test("two class teachers are chosen; a class teacher's new pupil rings the admin
   await add.getByRole("button", { name: "Add pupil" }).click();
   await expect(add).toBeHidden();
 
+  // the link in the e-mail, followed while signed out: sign in, and the notifications are already open
   await page.context().clearCookies();
-  await signInThroughUi(page, admin);
-  const bell = page.getByRole("button", { name: "Notifications, 1 unread" });
-  await expect(bell).toBeVisible();
-  await bell.click();
+  await page.goto("/dashboard?notices=1");
+  await expect(page).toHaveURL(/\/login\?next=/);
+  await fillCredentials(page, admin.email, admin.password);
+  await signInButton(page).click();
+  await expect(page).toHaveURL(/\/dashboard$/, { timeout: 15_000 });
+  await expect(page.getByRole("button", { name: "Notifications, 1 unread" })).toBeVisible();
   const panel = page.getByRole("region", { name: "Your notifications" });
   await expect(panel).toContainText(`Tola Ade added Zeenah Yusuf to ${label}`);
   await expectAccessible(page, "the notifications panel");
