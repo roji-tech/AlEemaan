@@ -88,11 +88,11 @@ test.describe("one part of a name (the first or the last name on the accept page
 
   test("blank or invisible-only is refused, with a sentence that names the box", () => {
     expect(checkNamePart("   ", "first name")).toEqual({ ok: false, message: "Enter your first name." });
-    expect(checkNamePart("​​", "last name")).toEqual({ ok: false, message: "Enter your last name." });
+    expect(checkNamePart("\u200B\u200B", "last name")).toEqual({ ok: false, message: "Enter your last name." });
   });
 
   test("control characters and direction overrides are refused; names of every script are not", () => {
-    expect(checkNamePart("Evil‮name", "last name").ok).toBe(false);
+    expect(checkNamePart("Evil\u202Ename", "last name").ok).toBe(false);
     expect(checkNamePart("A\u0000B", "last name").ok).toBe(false);
     for (const fine of ["Oluwaseyifunmitan", "Abu-Bakr", "O'Neil", "Nwachukwu Ifeanyi", "محمد", "Àdélé"])
       expect(checkNamePart(fine, "first name").ok).toBe(true);
