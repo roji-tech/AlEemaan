@@ -24,3 +24,17 @@ export function checkName(input: string): NameCheck {
   if (FORBIDDEN.test(name)) return { ok: false, message: "That name contains characters that can't be used." };
   return { ok: true, name };
 }
+
+/// The most characters in the first name or the last name asked for separately (task 0172): "first last" is the account's one name, which is at most `NAME_MAX_LENGTH`, and each is far inside the
+/// staff record's own limit of 80.
+export const NAME_PART_MAX_LENGTH = 40;
+
+/// One part of a person's name, asked for on its own (the first name and the last name on the invitation page): the rule of `checkName` (the same normalising, the same refusals), with sentences that
+/// name the box.
+export function checkNamePart(input: string, label: "first name" | "last name"): NameCheck {
+  const name = input.normalize("NFC").replace(/\s+/g, " ").trim();
+  if (!name || !name.replace(INVISIBLE, "").trim()) return { ok: false, message: `Enter your ${label}.` };
+  if ([...name].length > NAME_PART_MAX_LENGTH) return { ok: false, message: `Use at most ${NAME_PART_MAX_LENGTH} characters.` };
+  if (FORBIDDEN.test(name)) return { ok: false, message: "That name contains characters that can't be used." };
+  return { ok: true, name };
+}

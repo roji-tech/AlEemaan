@@ -8,6 +8,8 @@ import { INVITATION_TTL_MS, hashInvitationToken, newInvitationToken } from "./to
 import { invitationStatus, isLiveInvitation, type InvitationStatus } from "./status";
 import { accountFitsRecord, ensureStaffRecord } from "@/lib/academics/staff-accounts";
 import { LIVE_STAFF } from "@/lib/drafts/live";
+import { readTeachingPreset, summariseTeaching, type TeachingPreset, type TeachingSummary } from "./teaching-rules";
+import { applyTeachingPreset, assertPreset, type TeachingOutcome } from "./teaching";
 
 // Invitations (domain-implementation-plan.md "Build design — Users pages and invitations", a port of Octalve Edu's 0.5.4).
 //
@@ -30,6 +32,7 @@ const PUBLIC_SELECT = {
   acceptedAt: true,
   revokedAt: true,
   staffRecordId: true,
+  staff_info: true,
   branch: { select: { name: true } },
   invitedBy: { select: { name: true } },
 } satisfies Prisma.InvitationSelect;
@@ -50,6 +53,8 @@ export type PublicInvitation = {
   /// Null for a draft: there is no link yet, so nothing runs out.
   expiresAt: Date | null;
   status: InvitationStatus;
+  /// What accepting will set up for a teacher (task 0172): how many classes they will be class teacher of and how many subjects they will teach; null = nothing preset.
+  teaching: TeachingSummary | null;
 };
 
 const toPublic = (row: InvitationRow, now: Date = new Date()): PublicInvitation => ({
@@ -63,6 +68,7 @@ const toPublic = (row: InvitationRow, now: Date = new Date()): PublicInvitation 
   sentAt: row.sentAt,
   expiresAt: row.expiresAt,
   status: invitationStatus(row, now),
+  teaching: summariseTeaching(readTeachingPreset(row.staff_info)),
 });
 
 /// The invitations a caller may see and act on: a superadmin all of them; a branch administrator those of their own branches, and never one
@@ -116,7 +122,7 @@ async function membershipRefusal(
 async function writeInvitation(
   tx: Prisma.TransactionClient,
   actorUserId: string,
-  input: { email: string; role: Role; branchId: string; staffRecordId?: string; departmentId?: string },
+  input: { email: string; role: Role; branchId: string; staffRecordId?: string; departmentId?: string; teaching?: TeachingPreset },
   now: Date,
 ): Promise<{ invitation: PublicInvitation; token: string }> {
   const earlier = await tx.invitation.findMany({
@@ -149,6 +155,7 @@ async function writeInvitation(
       expiresAt: new Date(now.getTime() + INVITATION_TTL_MS),
       ...(input.staffRecordId ? { staffRecordId: input.staffRecordId } : {}),
       ...(input.departmentId ? { departmentId: input.departmentId } : {}),
+      ...(input.teaching ? { staff_info: input.teaching } : {}),
     },
     select: PUBLIC_SELECT,
   });
@@ -164,6 +171,7 @@ async function writeInvitation(
         branchId: input.branchId,
         ...(input.staffRecordId ? { staffRecordId: input.staffRecordId } : {}),
         ...(input.departmentId ? { departmentId: input.departmentId } : {}),
+        ...(input.teaching ? { presetTeaching: summariseTeaching(input.teaching) } : {}),
       },
     },
   });
@@ -180,7 +188,7 @@ const lockAddress = (tx: Prisma.TransactionClient, email: string) =>
 /// address that already holds a membership (or had one deactivated) is named as such.
 export async function createInvitation(
   actorUserId: string,
-  input: { email: string; role: Role; branchId: string },
+  input: { email: string; role: Role; branchId: string; teaching?: TeachingPreset },
   scope: AdminScope,
 ): Promise<CreateInvitationResult> {
   return prisma.$transaction((tx) => createInvitationIn(tx, actorUserId, input, scope));
@@ -191,7 +199,7 @@ export async function createInvitationIn(
   tx: Prisma.TransactionClient,
   actorUserId: string,
   /// `staffRecordId`: the staff record the invitation is sent from (task 0114); accepting links the new account to it. The caller has checked that it is a record of `branchId`.
-  input: { email: string; role: Role; branchId: string; staffRecordId?: string; departmentId?: string },
+  input: { email: string; role: Role; branchId: string; staffRecordId?: string; departmentId?: string; teaching?: TeachingPreset },
   scope: AdminScope,
 ): Promise<CreateInvitationResult> {
   await lockAddress(tx, input.email);
@@ -200,6 +208,8 @@ export async function createInvitationIn(
   if (!authority.ok) return { ok: false, reason: authority.reason } as const;
   const refusal = await membershipRefusal(tx, input.email, input.branchId);
   if (refusal) return { ok: false, reason: refusal } as const;
+  // A preset of classes and subjects (task 0172) is checked once the caller's authority over the branch is known; a refusal throws `PresetRefused`, which rolls the transaction back.
+  if (input.teaching) await assertPreset(tx, input, input.teaching);
 
   const written = await writeInvitation(tx, actorUserId, input, new Date());
   return { ok: true, ...written } as const;
@@ -329,7 +339,7 @@ export type SaveDraftResult = { ok: true; invitation: PublicInvitation; created:
 export async function saveDraftIn(
   tx: Prisma.TransactionClient,
   actorUserId: string,
-  input: { email: string; role: Role; branchId: string; staffRecordId?: string; departmentId?: string },
+  input: { email: string; role: Role; branchId: string; staffRecordId?: string; departmentId?: string; teaching?: TeachingPreset },
   scope: AdminScope,
 ): Promise<SaveDraftResult> {
   await lockAddress(tx, input.email);
@@ -337,6 +347,7 @@ export async function saveDraftIn(
   if (!authority.ok) return { ok: false, reason: authority.reason };
   const refusal = await membershipRefusal(tx, input.email, input.branchId);
   if (refusal) return { ok: false, reason: refusal };
+  if (input.teaching) await assertPreset(tx, input, input.teaching); // (task 0172: throws `PresetRefused`, which rolls the transaction back)
   const now = new Date();
   const open = await tx.invitation.findFirst({
     where: { email: input.email, branchId: input.branchId, acceptedAt: null, revokedAt: null },
@@ -351,6 +362,8 @@ export async function saveDraftIn(
         invitedById: actorUserId,
         staffRecordId: input.staffRecordId ?? null,
         departmentId: input.departmentId ?? null,
+        // Saving a draft again replaces what it held, the preset included.
+        staff_info: input.teaching ?? Prisma.DbNull,
       },
       select: PUBLIC_SELECT,
     });
@@ -373,6 +386,7 @@ export async function saveDraftIn(
       invitedById: actorUserId,
       ...(input.staffRecordId ? { staffRecordId: input.staffRecordId } : {}),
       ...(input.departmentId ? { departmentId: input.departmentId } : {}),
+      ...(input.teaching ? { staff_info: input.teaching } : {}),
     },
     select: PUBLIC_SELECT,
   });
@@ -388,6 +402,7 @@ export async function saveDraftIn(
         branchId: input.branchId,
         ...(input.staffRecordId ? { staffRecordId: input.staffRecordId } : {}),
         ...(input.departmentId ? { departmentId: input.departmentId } : {}),
+        ...(input.teaching ? { presetTeaching: summariseTeaching(input.teaching) } : {}),
       },
     },
   });
@@ -509,7 +524,12 @@ export async function updateDraftInvitation(
         const refusal = await membershipRefusal(tx, next.email, draft.branchId);
         if (refusal) return { ok: false, reason: refusal } as const;
       }
-      const updated = await tx.invitation.update({ where: { id: draft.id }, data: next, select: PUBLIC_SELECT });
+      // A preset is for teaching staff only (task 0172): a draft made into another role loses it.
+      const updated = await tx.invitation.update({
+        where: { id: draft.id },
+        data: { ...next, ...(next.role !== "TEACHING_STAFF" ? { staff_info: Prisma.DbNull } : {}) },
+        select: PUBLIC_SELECT,
+      });
       await tx.auditLog.create({
         data: {
           actorUserId,
@@ -627,6 +647,9 @@ export type InvitationPreview = {
   maskedEmail: string;
   accountExists: boolean;
   viewer: "none" | "invitee" | "other";
+  /// The names on the staff record this invitation was sent from (task 0172), offered as the starting point of the two name boxes; only for a person who has no account yet and is not signed in (the
+  /// case that asks for names). Null for a typed-in invitation, which has no names to offer.
+  prefill: { firstName: string; lastName: string } | null;
 };
 
 /// What the page shows before anyone commits: the school, the branch, the role, and whether this address already has an account (which
@@ -635,7 +658,7 @@ export type InvitationPreview = {
 export async function previewInvitation(token: string, viewerUserId: string | null = null): Promise<InvitationPreview | null> {
   const found = await prisma.invitation.findUnique({
     where: { tokenHash: hashInvitationToken(token) },
-    select: { ...PUBLIC_SELECT, tokenHash: false },
+    select: { ...PUBLIC_SELECT, tokenHash: false, staffRecord: { select: { firstName: true, lastName: true } } },
   });
   if (!found || !isLiveInvitation(found)) return null;
   const account = await prisma.user.findUnique({ where: { email: found.email }, select: { id: true } });
@@ -647,6 +670,7 @@ export async function previewInvitation(token: string, viewerUserId: string | nu
     maskedEmail: maskEmail(found.email),
     accountExists: Boolean(account),
     viewer,
+    prefill: !account && viewer === "none" && found.staffRecord ? found.staffRecord : null,
   };
 }
 
@@ -654,12 +678,13 @@ export type AcceptInvitationInput = {
   token: string;
   /// Who is signed in right now (the session's user), or null.
   viewerUserId: string | null;
-  /// Required when there is no account for the invited address; ignored otherwise. The password arrives already hashed.
-  newAccount?: { name: string; passwordHash: string };
+  /// Required when there is no account for the invited address; ignored otherwise. The password arrives already hashed. The account's name is "first last" (the account has one name); the staff
+  /// record the person ends up on gets the same first and last name (task 0172). Both are already checked (`checkPersonName`).
+  newAccount?: { firstName: string; lastName: string; passwordHash: string };
 };
 
 export type AcceptInvitationResult =
-  | { ok: true; userId: string; newAccount: boolean }
+  | { ok: true; userId: string; newAccount: boolean; teaching?: TeachingOutcome }
   /// INVALID: unknown, used, revoked, expired — or the address belongs to a DEACTIVATED person (they come back by reactivation, never by an
   /// old link) — one answer. SIGN_IN_REQUIRED: the address has an account and nobody is signed in. WRONG_ACCOUNT: signed in as someone
   /// else. ALREADY_MEMBER: nothing to do (the link is NOT spent). INPUT_REQUIRED: a new account needs a name and a password.
@@ -717,7 +742,12 @@ export async function acceptInvitation(input: AcceptInvitationInput): Promise<Ac
       } else {
         try {
           const created = await tx.user.create({
-            data: { email: found.email, name: input.newAccount!.name, passwordHash: input.newAccount!.passwordHash, emailVerified: now },
+            data: {
+              email: found.email,
+              name: `${input.newAccount!.firstName} ${input.newAccount!.lastName}`,
+              passwordHash: input.newAccount!.passwordHash,
+              emailVerified: now,
+            },
             select: { id: true },
           });
           userId = created.id;
@@ -766,7 +796,37 @@ export async function acceptInvitation(input: AcceptInvitationInput): Promise<Ac
           role: found.role,
           actorUserId: userId,
           why: `invitation ${found.id}`,
+          ...(input.newAccount ? { names: { firstName: input.newAccount.firstName, lastName: input.newAccount.lastName } } : {}),
         });
+      }
+      // The names the person typed are the names on their staff record, whichever way they came to be on it (the record the invitation was sent from, one with their e-mail, or one made now). Only for
+      // a new account: someone who already has one is not asked, and nothing about their record changes. The title, middle name and everything else on the record stay.
+      if (input.newAccount) {
+        const record = await tx.staffRecord.findFirst({
+          where: { branchId: found.branchId, userId },
+          select: { id: true, firstName: true, lastName: true },
+        });
+        if (record && (record.firstName !== input.newAccount.firstName || record.lastName !== input.newAccount.lastName)) {
+          await tx.staffRecord.update({
+            where: { id: record.id },
+            data: { firstName: input.newAccount.firstName, lastName: input.newAccount.lastName },
+          });
+          await tx.auditLog.create({
+            data: {
+              actorUserId: userId,
+              action: "STAFF_UPDATED",
+              targetType: "StaffRecord",
+              targetId: record.id,
+              beforeValue: { firstName: record.firstName, lastName: record.lastName },
+              afterValue: {
+                changed: ["firstName", "lastName"],
+                firstName: input.newAccount.firstName,
+                lastName: input.newAccount.lastName,
+                byInvitation: found.id,
+              },
+            },
+          });
+        }
       }
       // A department named on the invitation (task 0127): the person joins it as a member, never as its head, when the branch still uses departments, the department is still live and the person
       // has a staff record in the branch (a staff role always gets one above). Anything else leaves the membership as it was.
@@ -793,16 +853,22 @@ export async function acceptInvitation(input: AcceptInvitationInput): Promise<Ac
             });
         }
       }
+      // The classes and subjects the administrator preset (task 0172), for teaching staff only, given to the person's staff record. A line that is no longer valid is skipped, and the
+      // acceptance's audit entry says what was given and what was skipped.
+      const preset = found.role === "TEACHING_STAFF" ? readTeachingPreset(found.staff_info) : null;
+      const teaching = preset
+        ? await applyTeachingPreset(tx, { userId, branchId: found.branchId, invitationId: found.id, preset })
+        : undefined;
       await tx.auditLog.create({
         data: {
           actorUserId: userId,
           action: "INVITATION_ACCEPTED",
           targetType: "Invitation",
           targetId: found.id,
-          afterValue: { role: found.role, branchId: found.branchId, newAccount: !account },
+          afterValue: { role: found.role, branchId: found.branchId, newAccount: !account, ...(teaching ? { teaching } : {}) },
         },
       });
-      return { ok: true, userId, newAccount: !account };
+      return { ok: true, userId, newAccount: !account, ...(teaching ? { teaching } : {}) };
     });
   } catch (error) {
     if (error instanceof Abort) return { ok: false, reason: error.reason };

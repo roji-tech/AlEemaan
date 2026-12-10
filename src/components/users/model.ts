@@ -41,6 +41,8 @@ export type Invitation = {
   /// Null for a draft: no link yet, so nothing to run out.
   expiresAt: string | null;
   status: "pending" | "expired" | "draft";
+  /// What accepting will set up for a teacher (task 0172); absent or null = nothing preset.
+  teaching?: { classTeacherOf: number; subjects: number } | null;
 };
 
 /// One answer of POST /api/v1/invitations/resend, for one invitation.

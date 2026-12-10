@@ -15,6 +15,7 @@ import { useCollectionView } from "@/components/ui/useCollectionView";
 import { ViewToggle } from "@/components/ui/ViewToggle";
 import { Pill } from "@/components/academics/StaffDetails";
 import { ROLE_LABELS } from "@/lib/roles";
+import { describeTeaching } from "@/lib/invitations/teaching-rules";
 import { expiryText, sentText, type Invitation, type RoleName } from "./model";
 import { InvitationHistory } from "./InvitationHistory";
 
@@ -167,6 +168,7 @@ export function InvitationsList({
           const busy = busyId === invitation.id;
           const facts: ItemFact[] = [{ label: "Role", value: ROLE_LABELS[invitation.role] }];
           if (invitation.branchName) facts.push({ label: "Branch", value: invitation.branchName });
+          if (invitation.teaching) facts.push({ label: "Preset", value: describeTeaching(invitation.teaching) });
           return (
             <Item
               key={invitation.id}

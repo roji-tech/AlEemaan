@@ -122,7 +122,9 @@ test.describe("a draft is not a link", () => {
     const id = saved.json.data.invitation.id as string;
     expect((await api(`${INVITATIONS}/${id}/resend`, { method: "POST", cookie: admin.cookie, body: {} })).status).toBe(404);
     for (const token of ["a".repeat(43), "draft", "null"]) {
-      expect((await api(`${INVITATIONS}/accept`, { body: { token, name: "Nobody", password: FRESH } })).status).toBeGreaterThanOrEqual(400);
+      expect(
+        (await api(`${INVITATIONS}/accept`, { body: { token, firstName: "No", lastName: "Body", password: FRESH } })).status,
+      ).toBeGreaterThanOrEqual(400);
       expect((await api(`${INVITATIONS}/preview`, { body: { token } })).status).not.toBe(200);
     }
     expect(await db.user.count({ where: { email: saved.json.data.invitation.email } })).toBe(0);
@@ -148,7 +150,9 @@ test.describe("sending a draft", () => {
     const mail = await waitForMail(email);
     expect(mail).toHaveLength(1);
     expect((await sendDraft(admin.cookie, id)).status).toBe(404);
-    const accepted = await api(`${INVITATIONS}/accept`, { body: { token: tokenFrom(mail[0]), name: "Drafted Person", password: FRESH } });
+    const accepted = await api(`${INVITATIONS}/accept`, {
+      body: { token: tokenFrom(mail[0]), firstName: "Drafted", lastName: "Person", password: FRESH },
+    });
     expect(accepted.status, accepted.text).toBe(200);
   });
 
@@ -293,7 +297,9 @@ test.describe("from staff records and from a file", () => {
 
     expect((await sendDraft(admin.cookie, draft.id)).status).toBe(200);
     const mail = await waitForMail(person.email!);
-    const accepted = await api(`${INVITATIONS}/accept`, { body: { token: tokenFrom(mail[0]), name: "Amina Yusuf", password: FRESH } });
+    const accepted = await api(`${INVITATIONS}/accept`, {
+      body: { token: tokenFrom(mail[0]), firstName: "Amina", lastName: "Yusuf", password: FRESH },
+    });
     expect(accepted.status, accepted.text).toBe(200);
     const user = await db.user.findUniqueOrThrow({ where: { email: person.email! } });
     expect((await db.staffRecord.findUniqueOrThrow({ where: { id: person.id } })).userId).toBe(user.id);

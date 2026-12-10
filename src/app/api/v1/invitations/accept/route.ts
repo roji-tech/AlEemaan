@@ -5,15 +5,16 @@ import { validateCSRF } from "@/lib/auth/csrf";
 import { getClientIp, refundAttempt, reserveAttempt } from "@/lib/auth/rate-limit";
 import { hashPassword } from "@/lib/auth/password";
 import { checkNewPasswordOnServer } from "@/lib/auth/pwned-password";
-import { checkName } from "@/lib/auth/profile-policy";
+import { checkNamePart } from "@/lib/auth/profile-policy";
 import { getSessionFromRequest } from "@/lib/auth/session";
 import { acceptInvitation, previewInvitation } from "@/lib/invitations/service";
 import { isInvitationToken } from "@/lib/invitations/token";
 import { readJsonBody } from "@/lib/api/validate";
 
-// POST /api/v1/invitations/accept  { token, name?, password? }                             (Users pages — a port of Octalve Edu's 0.5.4)
+// POST /api/v1/invitations/accept  { token, firstName?, lastName?, password? }                             (Users pages — a port of Octalve Edu's 0.5.4)
 // Three cases, one rule — an EXISTING account is attached only by its owner:
-//   · no account for the address        → { name, password } creates it (address verified by the link), then the membership.
+//   · no account for the address        → { firstName, lastName, password } creates it (address verified by the link), then the membership; the account's name is "first last" and the staff
+//                                         record the person ends up on gets the same two names (task 0172).
 //                                         It does NOT sign the person in: a link in a mailbox is not a session (as for a reset).
 //   · signed in as the invited account  → the membership is created; nothing else is needed.
 //   · an account exists, nobody signed in → 409 SIGN_IN_REQUIRED (the password is not even looked at);
@@ -25,7 +26,8 @@ const INVALID_LINK = "This invitation link is invalid or has expired. Ask your a
 
 const schema = z.object({
   token: z.string().max(200),
-  name: z.string().max(1000).optional(), // size bounds only; the real rules are checkName / checkNewPasswordOnServer
+  firstName: z.string().max(1000).optional(), // size bounds only; the real rules are checkNamePart / checkNewPasswordOnServer
+  lastName: z.string().max(1000).optional(),
   password: z.string().max(1024).optional(),
 });
 
@@ -44,7 +46,7 @@ async function handle(req: NextRequest) {
   const json = read.json;
   const parsed = schema.safeParse(json);
   if (!parsed.success || !isInvitationToken(parsed.data.token)) return fail(INVALID_LINK, 400, "INVALID_TOKEN");
-  const { token, name, password } = parsed.data;
+  const { token, firstName, lastName, password } = parsed.data;
 
   const session = await getSessionFromRequest(req);
   const viewerUserId = session?.userId ?? null;
@@ -53,23 +55,25 @@ async function handle(req: NextRequest) {
   const preview = await previewInvitation(token, viewerUserId);
   if (!preview) return fail(INVALID_LINK, 400, "INVALID_TOKEN");
 
-  let newAccount: { name: string; passwordHash: string } | undefined;
+  let newAccount: { firstName: string; lastName: string; passwordHash: string } | undefined;
   if (!viewerUserId) {
     if (preview.accountExists) {
       await refundAttempt(ipKey); // asking to sign in is not an attack
       return fail("An account already exists for this address. Sign in to accept the invitation.", 409, "SIGN_IN_REQUIRED");
     }
     // A new account: explain a refused name or password BEFORE spending the link, so the person can fix it and retry.
-    const checkedName = checkName(name ?? "");
+    const checkedFirst = checkNamePart(firstName ?? "", "first name");
+    const checkedLast = checkNamePart(lastName ?? "", "last name");
     const details = [];
-    if (!checkedName.ok) details.push({ path: "body.name", message: checkedName.message });
+    if (!checkedFirst.ok) details.push({ path: "body.firstName", message: checkedFirst.message });
+    if (!checkedLast.ok) details.push({ path: "body.lastName", message: checkedLast.message });
     const problem = password ? await checkNewPasswordOnServer(password) : "Choose a password.";
     if (problem) details.push({ path: "body.password", message: problem });
-    if (details.length > 0 || !checkedName.ok) {
+    if (details.length > 0 || !checkedFirst.ok || !checkedLast.ok) {
       await refundAttempt(ipKey); // a typo isn't an attack
       return fail("Some of the fields are not valid.", 400, "VALIDATION", details);
     }
-    newAccount = { name: checkedName.name, passwordHash: await hashPassword(password!) };
+    newAccount = { firstName: checkedFirst.name, lastName: checkedLast.name, passwordHash: await hashPassword(password!) };
   } else if (preview.viewer === "other") {
     await refundAttempt(ipKey);
     return fail(

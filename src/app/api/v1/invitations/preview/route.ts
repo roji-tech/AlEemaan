@@ -43,5 +43,6 @@ async function handle(req: NextRequest) {
     email: preview.maskedEmail,
     accountExists: preview.accountExists,
     viewer: preview.viewer,
+    prefill: preview.prefill,
   });
 }
