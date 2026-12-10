@@ -214,8 +214,12 @@ for (const theme of ["dark", "light"] as const) {
     await expect(card).toContainText("Credit");
     await expect(card).toContainText("1st");
     await expect(card).toContainText("A hard-working pupil.");
-    await expect(page.getByText("results are published, so the remarks can no longer change.")).toBeVisible();
-    await expect(page.getByLabel("Teacher's remark")).toBeDisabled();
+    // Task 0176: published is not locked: the remarks can still be written; only a locked card closes them.
+    await expect(page.getByText(/so the remarks can no longer change/)).toHaveCount(0);
+    await expect(page.getByLabel("Teacher's remark")).toBeEnabled();
+    await page.getByLabel("Teacher's remark").fill("Keep it up, Amina.");
+    await page.getByRole("button", { name: "Save remarks" }).click();
+    await expect(page.getByText("Remarks saved.")).toBeVisible();
     await expectAccessible(page, `results, report card (${theme})`);
     await page.screenshot({ path: `${SHOTS}/aleemaan-results-card-${theme}.png`, fullPage: true });
     const cardCsp = watchCspViolations(page);

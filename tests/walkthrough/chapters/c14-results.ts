@@ -351,7 +351,7 @@ export async function c14Results(walk: Walk, page: Page): Promise<void> {
       const card = page.getByRole("article", { name: `Report card for ${pupils.yusuf.first} ${pupils.yusuf.last}` });
       await expect(card.getByRole("row", { name: new RegExp(a.subjects.maths) })).toBeVisible();
       await expect(page.getByText("Preview: some of these results are not published yet")).toHaveCount(0);
-      await expect(page.getByText("This student's results are published, so the remarks can no longer change.")).toBeVisible();
+      await expect(page.getByText(/so the remarks can no longer change/)).toHaveCount(0); // published is not locked (task 0176)
       const listing = card.getByRole("region", { name: "Verification" });
       await expect(listing.getByRole("heading", { name: "Verify these results" })).toBeVisible();
       await expect(listing.getByRole("link")).toHaveCount(0);
