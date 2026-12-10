@@ -165,160 +165,168 @@ export async function changeMember(
   change: { role?: Role; branchId?: string; canApproveResults?: boolean; canViewFormResults?: boolean },
   scope: AdminScope,
 ): Promise<MemberResult> {
-  return prisma.$transaction(async (tx): Promise<MemberResult> => {
-    const current = await find(tx, membershipId);
-    if (!current) return { ok: false, reason: "NOT_FOUND" };
-    const refused = refuse(current, scope);
-    if (refused) return { ok: false, reason: refused };
-    if (current.userId === actorUserId) return { ok: false, reason: "SELF" };
-    if (current.deactivatedAt) return { ok: false, reason: "DEACTIVATED" };
-    if (!scope.superAdmin && change.role === "ADMIN") return { ok: false, reason: "ADMIN_ONLY" }; // only a superadmin makes an administrator
-    if (change.canApproveResults !== undefined && !scope.superAdmin) return { ok: false, reason: "SUPERADMIN_ONLY" }; // only a superadmin says who approves results
-    const newRole = change.role ?? current.role;
-    const mayApprove = newRole === "TEACHING_STAFF" || newRole === "NON_TEACHING_STAFF";
-    if (change.canApproveResults === true && !mayApprove) return { ok: false, reason: "NOT_APPROVER_ROLE" };
-    if (change.canViewFormResults === true && !mayApprove) return { ok: false, reason: "NOT_STAFF_ROLE" }; // the same two staff roles
+  return prisma.$transaction((tx) => changeMemberIn(tx, actorUserId, membershipId, change, scope));
+}
 
-    if (change.branchId) {
-      const branch = await tx.branch.findUnique({ where: { id: change.branchId }, select: { id: true } });
-      if (!branch) return { ok: false, reason: "INVALID_BRANCH" };
-      if (!mayAdminister(scope, change.branchId)) return { ok: false, reason: "OUT_OF_SCOPE" };
-    }
-    if (change.branchId && change.branchId !== current.branchId) {
-      const taken = await tx.membership.findUnique({
-        where: { userId_branchId: { userId: current.userId, branchId: change.branchId } },
-        select: { id: true },
+/// `changeMember` inside the caller's transaction.
+export async function changeMemberIn(
+  tx: Tx,
+  actorUserId: string,
+  membershipId: string,
+  change: { role?: Role; branchId?: string; canApproveResults?: boolean; canViewFormResults?: boolean },
+  scope: AdminScope,
+): Promise<MemberResult> {
+  const current = await find(tx, membershipId);
+  if (!current) return { ok: false, reason: "NOT_FOUND" };
+  const refused = refuse(current, scope);
+  if (refused) return { ok: false, reason: refused };
+  if (current.userId === actorUserId) return { ok: false, reason: "SELF" };
+  if (current.deactivatedAt) return { ok: false, reason: "DEACTIVATED" };
+  if (!scope.superAdmin && change.role === "ADMIN") return { ok: false, reason: "ADMIN_ONLY" }; // only a superadmin makes an administrator
+  if (change.canApproveResults !== undefined && !scope.superAdmin) return { ok: false, reason: "SUPERADMIN_ONLY" }; // only a superadmin says who approves results
+  const newRole = change.role ?? current.role;
+  const mayApprove = newRole === "TEACHING_STAFF" || newRole === "NON_TEACHING_STAFF";
+  if (change.canApproveResults === true && !mayApprove) return { ok: false, reason: "NOT_APPROVER_ROLE" };
+  if (change.canViewFormResults === true && !mayApprove) return { ok: false, reason: "NOT_STAFF_ROLE" }; // the same two staff roles
+
+  if (change.branchId) {
+    const branch = await tx.branch.findUnique({ where: { id: change.branchId }, select: { id: true } });
+    if (!branch) return { ok: false, reason: "INVALID_BRANCH" };
+    if (!mayAdminister(scope, change.branchId)) return { ok: false, reason: "OUT_OF_SCOPE" };
+  }
+  if (change.branchId && change.branchId !== current.branchId) {
+    const taken = await tx.membership.findUnique({
+      where: { userId_branchId: { userId: current.userId, branchId: change.branchId } },
+      select: { id: true },
+    });
+    if (taken) return { ok: false, reason: "BRANCH_TAKEN" };
+  }
+  const roleChanged = change.role !== undefined && change.role !== current.role;
+  const branchChanged = change.branchId !== undefined && change.branchId !== current.branchId;
+  const holdsNow = current.permissions.includes(Permission.CAN_APPROVE_RESULTS);
+  // Where this person approves (task 0039) follows the permission: granting it gives a GENERAL scope (the whole branch) for the superadmin to narrow; taking it away, or
+  // a role that cannot hold it, removes every scope. A move to another branch removes them too: a scope names the sections and classes of ONE branch.
+  const wantsNow = change.canApproveResults ?? holdsNow;
+  const willHold = wantsNow && mayApprove;
+  const permissionChanged = willHold !== holdsNow;
+  // The form-results grant belongs to ONE staff membership of ONE branch: a role that cannot hold it, or a move to another branch, takes it away unless the same request gives it again.
+  const holdsViewNow = current.permissions.includes(Permission.CAN_VIEW_FORM_RESULTS);
+  const willHoldView = mayApprove && (change.canViewFormResults ?? (holdsViewNow && !branchChanged));
+  const viewChanged = willHoldView !== holdsViewNow;
+  if (!roleChanged && !branchChanged && !permissionChanged && !viewChanged) return { ok: true, member: toPublic(current), changed: false }; // a no-op writes nothing
+
+  const scopesBefore =
+    holdsNow || branchChanged
+      ? await tx.resultApprovalScope.findMany({
+          where: { branchId: current.branchId, userId: current.userId },
+          select: { kind: true, sectionId: true, classGroupId: true },
+        })
+      : [];
+  const clearScopes = scopesBefore.length > 0 && (branchChanged || (permissionChanged && !willHold));
+  if (clearScopes) await tx.resultApprovalScope.deleteMany({ where: { branchId: current.branchId, userId: current.userId } });
+
+  // (Changing a role never removes school-wide authority: that is the person's superadmin flag, revoked on its own — `setSuperAdmin`.)
+
+  let updated: MemberRow;
+  try {
+    updated = await tx.membership.update({
+      where: { id: current.id },
+      data: {
+        ...(roleChanged ? { role: change.role } : {}),
+        ...(branchChanged ? { branchId: change.branchId } : {}),
+        ...(permissionChanged || viewChanged
+          ? {
+              permissions: [
+                ...current.permissions.filter((p) => p !== Permission.CAN_APPROVE_RESULTS && p !== Permission.CAN_VIEW_FORM_RESULTS),
+                ...(willHold ? [Permission.CAN_APPROVE_RESULTS] : []),
+                ...(willHoldView ? [Permission.CAN_VIEW_FORM_RESULTS] : []),
+              ],
+            }
+          : {}),
+      },
+      select: MEMBER_SELECT,
+    });
+  } catch (error) {
+    // (userId, branchId) is unique: a concurrent move onto a branch where this person already has one would collide.
+    if (typeof error === "object" && error && (error as { code?: string }).code === "P2002") return { ok: false, reason: "BRANCH_TAKEN" };
+    throw error;
+  }
+  if (roleChanged) {
+    await tx.auditLog.create({
+      data: {
+        actorUserId,
+        action: "MEMBER_ROLE_CHANGED",
+        targetType: "Membership",
+        targetId: current.id,
+        beforeValue: { role: current.role },
+        afterValue: { role: change.role },
+      },
+    });
+  }
+  if (branchChanged) {
+    await tx.auditLog.create({
+      data: {
+        actorUserId,
+        action: "MEMBER_BRANCH_CHANGED",
+        targetType: "Membership",
+        targetId: current.id,
+        beforeValue: { branchId: current.branchId },
+        afterValue: { branchId: change.branchId },
+      },
+    });
+  }
+  if (permissionChanged) {
+    await tx.auditLog.create({
+      data: {
+        actorUserId,
+        action: "MEMBER_PERMISSIONS_CHANGED",
+        targetType: "Membership",
+        targetId: current.id,
+        beforeValue: { canApproveResults: holdsNow },
+        afterValue: { canApproveResults: willHold },
+      },
+    });
+    if (willHold) {
+      await tx.resultApprovalScope.create({
+        data: { branchId: updated.branchId, userId: current.userId, kind: "GENERAL", createdById: actorUserId },
       });
-      if (taken) return { ok: false, reason: "BRANCH_TAKEN" };
     }
-    const roleChanged = change.role !== undefined && change.role !== current.role;
-    const branchChanged = change.branchId !== undefined && change.branchId !== current.branchId;
-    const holdsNow = current.permissions.includes(Permission.CAN_APPROVE_RESULTS);
-    // Where this person approves (task 0039) follows the permission: granting it gives a GENERAL scope (the whole branch) for the superadmin to narrow; taking it away, or
-    // a role that cannot hold it, removes every scope. A move to another branch removes them too: a scope names the sections and classes of ONE branch.
-    const wantsNow = change.canApproveResults ?? holdsNow;
-    const willHold = wantsNow && mayApprove;
-    const permissionChanged = willHold !== holdsNow;
-    // The form-results grant belongs to ONE staff membership of ONE branch: a role that cannot hold it, or a move to another branch, takes it away unless the same request gives it again.
-    const holdsViewNow = current.permissions.includes(Permission.CAN_VIEW_FORM_RESULTS);
-    const willHoldView = mayApprove && (change.canViewFormResults ?? (holdsViewNow && !branchChanged));
-    const viewChanged = willHoldView !== holdsViewNow;
-    if (!roleChanged && !branchChanged && !permissionChanged && !viewChanged)
-      return { ok: true, member: toPublic(current), changed: false }; // a no-op writes nothing
-
-    const scopesBefore =
-      holdsNow || branchChanged
-        ? await tx.resultApprovalScope.findMany({
-            where: { branchId: current.branchId, userId: current.userId },
-            select: { kind: true, sectionId: true, classGroupId: true },
-          })
-        : [];
-    const clearScopes = scopesBefore.length > 0 && (branchChanged || (permissionChanged && !willHold));
-    if (clearScopes) await tx.resultApprovalScope.deleteMany({ where: { branchId: current.branchId, userId: current.userId } });
-
-    // (Changing a role never removes school-wide authority: that is the person's superadmin flag, revoked on its own — `setSuperAdmin`.)
-
-    let updated: MemberRow;
-    try {
-      updated = await tx.membership.update({
-        where: { id: current.id },
-        data: {
-          ...(roleChanged ? { role: change.role } : {}),
-          ...(branchChanged ? { branchId: change.branchId } : {}),
-          ...(permissionChanged || viewChanged
-            ? {
-                permissions: [
-                  ...current.permissions.filter((p) => p !== Permission.CAN_APPROVE_RESULTS && p !== Permission.CAN_VIEW_FORM_RESULTS),
-                  ...(willHold ? [Permission.CAN_APPROVE_RESULTS] : []),
-                  ...(willHoldView ? [Permission.CAN_VIEW_FORM_RESULTS] : []),
-                ],
-              }
+  }
+  if (viewChanged) {
+    await tx.auditLog.create({
+      data: {
+        actorUserId,
+        action: "MEMBER_PERMISSIONS_CHANGED",
+        targetType: "Membership",
+        targetId: current.id,
+        beforeValue: { canViewFormResults: holdsViewNow },
+        afterValue: {
+          canViewFormResults: willHoldView,
+          ...(!willHoldView && change.canViewFormResults === undefined
+            ? { removedWith: branchChanged ? "branch change" : "role change" }
             : {}),
         },
-        select: MEMBER_SELECT,
-      });
-    } catch (error) {
-      // (userId, branchId) is unique: a concurrent move onto a branch where this person already has one would collide.
-      if (typeof error === "object" && error && (error as { code?: string }).code === "P2002") return { ok: false, reason: "BRANCH_TAKEN" };
-      throw error;
-    }
-    if (roleChanged) {
-      await tx.auditLog.create({
-        data: {
-          actorUserId,
-          action: "MEMBER_ROLE_CHANGED",
-          targetType: "Membership",
-          targetId: current.id,
-          beforeValue: { role: current.role },
-          afterValue: { role: change.role },
+      },
+    });
+  }
+  const grantsGeneral = permissionChanged && willHold;
+  if (clearScopes || grantsGeneral) {
+    await tx.auditLog.create({
+      data: {
+        actorUserId,
+        action: "RESULT_APPROVAL_SCOPE_CHANGED",
+        targetType: "Membership",
+        targetId: current.id,
+        beforeValue: {
+          scopes: scopesBefore.map((row) => ({ kind: row.kind, sectionId: row.sectionId, classGroupId: row.classGroupId })),
         },
-      });
-    }
-    if (branchChanged) {
-      await tx.auditLog.create({
-        data: {
-          actorUserId,
-          action: "MEMBER_BRANCH_CHANGED",
-          targetType: "Membership",
-          targetId: current.id,
-          beforeValue: { branchId: current.branchId },
-          afterValue: { branchId: change.branchId },
-        },
-      });
-    }
-    if (permissionChanged) {
-      await tx.auditLog.create({
-        data: {
-          actorUserId,
-          action: "MEMBER_PERMISSIONS_CHANGED",
-          targetType: "Membership",
-          targetId: current.id,
-          beforeValue: { canApproveResults: holdsNow },
-          afterValue: { canApproveResults: willHold },
-        },
-      });
-      if (willHold) {
-        await tx.resultApprovalScope.create({
-          data: { branchId: updated.branchId, userId: current.userId, kind: "GENERAL", createdById: actorUserId },
-        });
-      }
-    }
-    if (viewChanged) {
-      await tx.auditLog.create({
-        data: {
-          actorUserId,
-          action: "MEMBER_PERMISSIONS_CHANGED",
-          targetType: "Membership",
-          targetId: current.id,
-          beforeValue: { canViewFormResults: holdsViewNow },
-          afterValue: {
-            canViewFormResults: willHoldView,
-            ...(!willHoldView && change.canViewFormResults === undefined
-              ? { removedWith: branchChanged ? "branch change" : "role change" }
-              : {}),
-          },
-        },
-      });
-    }
-    const grantsGeneral = permissionChanged && willHold;
-    if (clearScopes || grantsGeneral) {
-      await tx.auditLog.create({
-        data: {
-          actorUserId,
-          action: "RESULT_APPROVAL_SCOPE_CHANGED",
-          targetType: "Membership",
-          targetId: current.id,
-          beforeValue: {
-            scopes: scopesBefore.map((row) => ({ kind: row.kind, sectionId: row.sectionId, classGroupId: row.classGroupId })),
-          },
-          afterValue: grantsGeneral
-            ? { scopes: [{ kind: "GENERAL" }], grantedWith: "CAN_APPROVE_RESULTS" }
-            : { scopes: [], removedWith: branchChanged ? "branch change" : "CAN_APPROVE_RESULTS" },
-        },
-      });
-    }
-    return { ok: true, member: toPublic(updated), changed: true };
-  });
+        afterValue: grantsGeneral
+          ? { scopes: [{ kind: "GENERAL" }], grantedWith: "CAN_APPROVE_RESULTS" }
+          : { scopes: [], removedWith: branchChanged ? "branch change" : "CAN_APPROVE_RESULTS" },
+      },
+    });
+  }
+  return { ok: true, member: toPublic(updated), changed: true };
 }
 
 /// Deactivates the membership: the row stays (history, and a way back) but it stops being a membership — their access ends on their next
@@ -326,60 +334,64 @@ export async function changeMember(
 /// in the same transaction** (the deliberate divergence from Octalve Edu: "deactivated" means signed out here); with another active
 /// membership the sessions are left alone.
 export async function deactivateMember(actorUserId: string, membershipId: string, scope: AdminScope): Promise<MemberResult> {
-  return prisma.$transaction(async (tx): Promise<MemberResult> => {
-    const current = await find(tx, membershipId);
-    if (!current) return { ok: false, reason: "NOT_FOUND" };
-    const refused = refuse(current, scope);
-    if (refused) return { ok: false, reason: refused };
-    if (current.userId === actorUserId) return { ok: false, reason: "SELF" };
-    if (current.deactivatedAt) return { ok: true, member: toPublic(current), changed: false, signedOut: false };
-    // A superadmin stops being one when they have no active membership left, so the LAST membership of the LAST superadmin stays. (The lock
-    // is taken BEFORE the count, so the count below sees what a racing transaction just committed.)
-    if (current.user.isSuperAdmin) {
-      const others = await hasAnotherActiveSuperAdmin(tx, current.userId);
-      const active = await tx.membership.count({ where: { userId: current.userId, deactivatedAt: null } });
-      if (active <= 1 && !others) return { ok: false, reason: "LAST_SUPERADMIN" };
-    }
+  return prisma.$transaction((tx) => deactivateMemberIn(tx, actorUserId, membershipId, scope));
+}
 
-    const updated = await tx.membership.update({ where: { id: current.id }, data: { deactivatedAt: new Date() }, select: MEMBER_SELECT });
-    const stillActive = await tx.membership.count({ where: { userId: current.userId, deactivatedAt: null } });
-    const sessions = stillActive === 0 ? await tx.session.deleteMany({ where: { userId: current.userId } }) : { count: 0 };
-    await tx.auditLog.create({
-      data: {
-        actorUserId,
-        action: "MEMBER_DEACTIVATED",
-        targetType: "Membership",
-        targetId: current.id,
-        beforeValue: { role: current.role, branchId: current.branchId },
-        afterValue: { sessionsRevoked: sessions.count },
-      },
-    });
-    return { ok: true, member: toPublic(updated), changed: true, signedOut: stillActive === 0 };
+export async function deactivateMemberIn(tx: Tx, actorUserId: string, membershipId: string, scope: AdminScope): Promise<MemberResult> {
+  const current = await find(tx, membershipId);
+  if (!current) return { ok: false, reason: "NOT_FOUND" };
+  const refused = refuse(current, scope);
+  if (refused) return { ok: false, reason: refused };
+  if (current.userId === actorUserId) return { ok: false, reason: "SELF" };
+  if (current.deactivatedAt) return { ok: true, member: toPublic(current), changed: false, signedOut: false };
+  // A superadmin stops being one when they have no active membership left, so the LAST membership of the LAST superadmin stays. (The lock
+  // is taken BEFORE the count, so the count below sees what a racing transaction just committed.)
+  if (current.user.isSuperAdmin) {
+    const others = await hasAnotherActiveSuperAdmin(tx, current.userId);
+    const active = await tx.membership.count({ where: { userId: current.userId, deactivatedAt: null } });
+    if (active <= 1 && !others) return { ok: false, reason: "LAST_SUPERADMIN" };
+  }
+
+  const updated = await tx.membership.update({ where: { id: current.id }, data: { deactivatedAt: new Date() }, select: MEMBER_SELECT });
+  const stillActive = await tx.membership.count({ where: { userId: current.userId, deactivatedAt: null } });
+  const sessions = stillActive === 0 ? await tx.session.deleteMany({ where: { userId: current.userId } }) : { count: 0 };
+  await tx.auditLog.create({
+    data: {
+      actorUserId,
+      action: "MEMBER_DEACTIVATED",
+      targetType: "Membership",
+      targetId: current.id,
+      beforeValue: { role: current.role, branchId: current.branchId },
+      afterValue: { sessionsRevoked: sessions.count },
+    },
   });
+  return { ok: true, member: toPublic(updated), changed: true, signedOut: stillActive === 0 };
 }
 
 export async function reactivateMember(actorUserId: string, membershipId: string, scope: AdminScope): Promise<MemberResult> {
-  return prisma.$transaction(async (tx): Promise<MemberResult> => {
-    const current = await find(tx, membershipId);
-    if (!current) return { ok: false, reason: "NOT_FOUND" };
-    const refused = refuse(current, scope);
-    if (refused) return { ok: false, reason: refused };
-    if (current.userId === actorUserId) return { ok: false, reason: "SELF" };
-    if (!current.deactivatedAt) return { ok: true, member: toPublic(current), changed: false };
-    if (current.standing !== "ACTIVE") return { ok: false, reason: "UNDER_STANDING" };
+  return prisma.$transaction((tx) => reactivateMemberIn(tx, actorUserId, membershipId, scope));
+}
 
-    const updated = await tx.membership.update({ where: { id: current.id }, data: { deactivatedAt: null }, select: MEMBER_SELECT });
-    await tx.auditLog.create({
-      data: {
-        actorUserId,
-        action: "MEMBER_REACTIVATED",
-        targetType: "Membership",
-        targetId: current.id,
-        afterValue: { role: current.role, branchId: current.branchId },
-      },
-    });
-    return { ok: true, member: toPublic(updated), changed: true };
+export async function reactivateMemberIn(tx: Tx, actorUserId: string, membershipId: string, scope: AdminScope): Promise<MemberResult> {
+  const current = await find(tx, membershipId);
+  if (!current) return { ok: false, reason: "NOT_FOUND" };
+  const refused = refuse(current, scope);
+  if (refused) return { ok: false, reason: refused };
+  if (current.userId === actorUserId) return { ok: false, reason: "SELF" };
+  if (!current.deactivatedAt) return { ok: true, member: toPublic(current), changed: false };
+  if (current.standing !== "ACTIVE") return { ok: false, reason: "UNDER_STANDING" };
+
+  const updated = await tx.membership.update({ where: { id: current.id }, data: { deactivatedAt: null }, select: MEMBER_SELECT });
+  await tx.auditLog.create({
+    data: {
+      actorUserId,
+      action: "MEMBER_REACTIVATED",
+      targetType: "Membership",
+      targetId: current.id,
+      afterValue: { role: current.role, branchId: current.branchId },
+    },
   });
+  return { ok: true, member: toPublic(updated), changed: true };
 }
 
 /// Grants or revokes a person's SUPERADMIN authority (`User.isSuperAdmin`), addressed through one of their memberships. The caller must

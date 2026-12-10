@@ -4,9 +4,10 @@ import { test, expect } from "@playwright/test";
 
 // The real thing: a production `next start` process with no usable portal secret must EXIT (code 1) and say why. Found 2026-10-19: when the startup hook only
 // THREW, Next 16 printed "Failed to prepare server" and kept running, answering every request with a 500, so a supervisor never saw a crash. Needs a build
-// (the suite always builds first). Port 3205 is this spec's own; the database is never touched (the process dies before it serves a request).
+// (the suite always builds first). Port 3206 is this spec's own (3200 to 3205 belong to the suite's servers, see tests/support/env.ts); the database is never touched
+// (the process dies before it serves a request).
 
-const PORT = 3205;
+const PORT = 3206;
 const BASE = {
   PATH: process.env.PATH ?? "",
   HOME: process.env.HOME ?? "",

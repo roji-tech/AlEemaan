@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { prisma } from "@/lib/db";
 import { requirePageSession } from "@/lib/auth/page-session";
+import { adminScope } from "@/lib/auth/branch-access";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { CommunicationPanel } from "@/components/communication/CommunicationPanel";
 
@@ -8,7 +9,7 @@ export const metadata: Metadata = { title: "Communication & Multi-Channel Messag
 export const dynamic = "force-dynamic";
 
 export default async function CommunicationPage() {
-  const { memberships, isSuperAdmin, isAdmin } = await requirePageSession();
+  const { session, memberships, isSuperAdmin, isAdmin } = await requirePageSession();
 
   // The navigation hides this page from non-administrators, but a link or a typed address still arrives here: say no instead of showing the broadcast screen
   // (the communication APIs refuse them regardless).
@@ -23,19 +24,15 @@ export default async function CommunicationPage() {
     );
   }
 
-  const branches = isSuperAdmin
-    ? await prisma.branch.findMany({
-        orderBy: { createdAt: "asc" },
-        select: { id: true, name: true },
-      })
-    : await prisma.branch.findMany({
-        where: { id: { in: memberships.map((m) => m.branchId) } },
-        orderBy: { createdAt: "asc" },
-        select: { id: true, name: true },
-      });
+  // Only the branches they administer (task 0180): a staff membership elsewhere does not send messages for that branch.
+  const scope = await adminScope(session.userId);
+  const branches = await prisma.branch.findMany({
+    where: isSuperAdmin ? {} : { id: { in: [...scope.branchIds] } },
+    orderBy: { createdAt: "asc" },
+    select: { id: true, name: true },
+  });
 
-  const userBranchId = memberships[0]?.branchId ?? null;
-  const primaryRole = memberships[0]?.role ?? "ADMIN";
+  const userBranchId = branches.find((b) => memberships.some((m) => m.branchId === b.id))?.id ?? branches[0]?.id ?? null;
 
   return (
     <div className="space-y-6">
@@ -48,7 +45,7 @@ export default async function CommunicationPage() {
           You don&apos;t have access to any school branch communications yet.
         </p>
       ) : (
-        <CommunicationPanel branches={branches} userRole={primaryRole} userBranchId={userBranchId} />
+        <CommunicationPanel branches={branches} userRole="ADMIN" userBranchId={userBranchId} />
       )}
     </div>
   );

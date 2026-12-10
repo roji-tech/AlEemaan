@@ -441,6 +441,7 @@ test.describe("an administrator", () => {
     const seed = await seedProgram(sa.id, { both: true });
     await signInThroughUi(page, sa);
     await page.goto("/settings");
+    await page.waitForLoadState("networkidle"); // a click before the page is interactive is lost, and the tab is off-screen at this width
     await page.getByRole("tab", { name: "Programs", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Attendance in programs" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Programs in the school" })).toBeVisible();
@@ -588,6 +589,7 @@ test.describe("accessible and fits the width, in both themes", () => {
       await expectAccessible(page, `${theme} program settings with an error`);
 
       await page.goto("/settings");
+      await page.waitForLoadState("networkidle"); // a click before the page is interactive is lost, and the tab is off-screen at this width
       await page.getByRole("tab", { name: "Programs", exact: true }).click();
       await expect(page.getByRole("heading", { name: "Attendance in programs" })).toBeVisible();
       await expectAccessible(page, `${theme} school switches`);
