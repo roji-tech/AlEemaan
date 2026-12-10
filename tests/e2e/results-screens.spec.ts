@@ -267,6 +267,109 @@ for (const theme of ["dark", "light"] as const) {
   });
 }
 
+test("the three dots of a class or a subject heading act on all of its sheets, Lock all locks the term, and a locked card's remarks are closed (task 0177)", async ({
+  page,
+}) => {
+  test.slow(); // five confirmations and the report card, each a round trip
+  const { branch, w, teacher, armLabel } = await teacherWorld();
+  const english = await db.subject.create({ data: { branchId: branch.id, name: "English E2E" } });
+  await db.subjectOffering.create({ data: { branchId: branch.id, classGroupId: w.group.id, subjectId: english.id } });
+  for (const subjectId of [w.subject.id, english.id]) {
+    await db.result.create({
+      data: {
+        branchId: branch.id,
+        studentId: w.student.id,
+        subjectId,
+        periodId: w.period.id,
+        classArmId: w.arm.id,
+        schemeId: w.scheme.id,
+        scaleId: w.scale.id,
+        componentScores: [
+          { name: "Test 1", max: 20, score: 15 },
+          { name: "Test 2", max: 20, score: 10 },
+        ],
+        examScore: 40,
+        examMax: 60,
+        caTotal: 25,
+        total: 65,
+        maxScore: 100,
+        gradeLetter: "C",
+        gradeRemark: "Credit",
+        enteredByUserId: teacher.id,
+        status: "SUBMITTED",
+        submittedAt: new Date(),
+        submittedByUserId: teacher.id,
+      },
+    });
+  }
+  const statuses = async () => (await db.result.findMany({ where: { branchId: branch.id } })).map((r) => r.status).sort();
+  const admin = await createUser({ role: Role.ADMIN, superAdmin: false, name: "Ada Admin" });
+  await signInThroughUi(page, admin);
+  await page.goto("/results");
+  await page.getByRole("tab", { name: "Review" }).click();
+  const queue = page.getByRole("region", { name: "Results waiting for you" });
+  const menu = queue.getByRole("button", { name: `Actions for ${armLabel}` });
+  await expect(menu).toBeVisible();
+  await expect(queue.getByRole("button", { name: /^Lock all/ })).toHaveCount(0); // nothing is published yet
+
+  // the whole class: approve, then publish, each after a confirmation; cancelling sends nothing
+  await menu.click();
+  await expectAccessible(page, "review, the class menu");
+  await queue.getByRole("button", { name: `Approve 2 submitted results of ${armLabel}` }).click();
+  await expect(dialog(page)).toContainText("2 submitted results in 2 sheets");
+  await expectAccessible(page, "review, confirm a bulk action");
+  await dialog(page).getByRole("button", { name: "Cancel" }).click();
+  expect(await statuses()).toEqual(["SUBMITTED", "SUBMITTED"]);
+  await menu.click();
+  await queue.getByRole("button", { name: `Approve 2 submitted results of ${armLabel}` }).click();
+  await dialog(page).getByRole("button", { name: "Approve" }).click();
+  await expect(page.getByText(`${armLabel}: 2 results approved.`)).toBeVisible();
+  expect(await statuses()).toEqual(["APPROVED", "APPROVED"]);
+
+  await menu.click();
+  await queue.getByRole("button", { name: `Publish 2 approved results of ${armLabel}` }).click();
+  await dialog(page).getByRole("button", { name: "Publish" }).click();
+  await expect(page.getByText(`${armLabel}: 2 results published.`)).toBeVisible();
+  expect(await statuses()).toEqual(["PUBLISHED", "PUBLISHED"]);
+
+  // a subject heading has its own menu, and it touches that subject only
+  await queue.getByLabel("Group by").selectOption("subject");
+  await queue.getByRole("button", { name: "Actions for English E2E" }).click();
+  await queue.getByRole("button", { name: "Lock 1 published results of English E2E" }).click();
+  await dialog(page).getByRole("button", { name: "Lock" }).click();
+  await expect(page.getByText("English E2E: 1 result locked.")).toBeVisible();
+  expect(await statuses()).toEqual(["LOCKED", "PUBLISHED"]);
+
+  // Lock all takes the rest of the term
+  await queue.getByRole("button", { name: "Lock all (1)" }).click();
+  await expect(dialog(page)).toContainText("Every class and subject of this term");
+  await dialog(page).getByRole("button", { name: "Lock" }).click();
+  await expect(page.getByText("Every class and subject of this term: 1 result locked.")).toBeVisible();
+  expect(await statuses()).toEqual(["LOCKED", "LOCKED"]);
+  await expect(queue.getByRole("button", { name: /^Lock all/ })).toHaveCount(0);
+
+  // a locked card: the remarks are closed (task 0176)
+  await page.getByRole("tab", { name: "Report cards" }).click();
+  await page.getByLabel("Class", { exact: true }).selectOption({ label: armLabel });
+  await page.getByLabel("Student").selectOption({ label: `Amina ${w.student.lastName}` });
+  await expect(page.getByText(/so the remarks can no longer change/)).toBeVisible();
+  await expect(page.getByLabel("Teacher's remark")).toBeDisabled();
+
+  // unlocking needs a reason, and brings the whole class back to approved
+  await page.getByRole("tab", { name: "Review" }).click();
+  await menu.click();
+  await queue.getByRole("button", { name: `Unlock 2 published or locked results of ${armLabel}` }).click();
+  await dialog(page).getByRole("button", { name: "Unlock" }).click();
+  await expect(dialog(page).getByText("Give a reason of at least 5 characters.")).toBeVisible();
+  await dialog(page).getByLabel("Reason").fill("A mark was typed wrongly");
+  await dialog(page).getByRole("button", { name: "Unlock" }).click();
+  await expect(page.getByText(`${armLabel}: 2 results unlocked.`)).toBeVisible();
+  expect(await statuses()).toEqual(["APPROVED", "APPROVED"]);
+
+  // the menu and the headings stay inside the screen
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+});
+
 test("a teacher with no assignments is told so, not shown an empty form", async ({ page }) => {
   const branch = await seedInstance();
   await resultsWorld(branch.id, "NOASSIGN");

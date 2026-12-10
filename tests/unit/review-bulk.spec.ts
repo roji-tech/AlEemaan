@@ -20,7 +20,8 @@ test.describe("Review bulk actions (task 0177)", () => {
   test("an action gathers only the results in the statuses it starts from, card by card", () => {
     expect(bulkIds(rows, bulkDef("publish"))).toEqual([...ids("a", 2), ...ids("b", 4)]);
     expect(bulkIds(rows, bulkDef("lock"))).toEqual([...ids("p", 5), ...ids("q", 1)]);
-    expect(bulkIds(rows, bulkDef("unlock"))).toEqual([...ids("p", 5), ...ids("l", 2), ...ids("q", 1)]);
+    // card by card: the third card's published result comes before its locked ones
+    expect(bulkIds(rows, bulkDef("unlock"))).toEqual([...ids("p", 5), ...ids("q", 1), ...ids("l", 2)]);
     expect(bulkIds(rows, bulkDef("approve"))).toEqual(ids("s", 3));
     expect(bulkIds([], bulkDef("publish"))).toEqual([]);
   });
@@ -31,6 +32,16 @@ test.describe("Review bulk actions (task 0177)", () => {
     expect(names(false)).toEqual(["approve 3", "publish 6", "lock 6", "return 3", "revert 6"]);
     expect(bulkOptions([{ ids: { DRAFT: ["d1"] } }], true)).toEqual([]); // drafts have no review action
     expect(bulkOptions([], true)).toEqual([]);
+  });
+
+  test("approving leaves out a card that still waits for the head of department; the other actions do not care", () => {
+    const waiting: BulkRow[] = [
+      { ids: { SUBMITTED: ids("w", 2) }, awaitingDepartment: 2 },
+      { ids: { SUBMITTED: ids("r", 3) }, awaitingDepartment: 0 },
+    ];
+    expect(bulkIds(waiting, bulkDef("approve"))).toEqual(ids("r", 3));
+    expect(bulkIds(waiting, bulkDef("return"))).toHaveLength(5);
+    expect(bulkOptions([waiting[0]], true).map((o) => o.def.action)).toEqual(["return"]);
   });
 
   test("only unlock needs a reason and an administrator; every other action maps to the route's own action name", () => {

@@ -2,7 +2,7 @@
 // everything (who may, from which status, "not your own entries"); this only gathers the right result ids and cuts them into batches the transition route accepts.
 
 /// What the queue knows of one card: its results' ids by status (the same shape the queue route returns).
-export type BulkRow = { ids: Record<string, string[]> };
+export type BulkRow = { ids: Record<string, string[]>; awaitingDepartment?: number };
 
 export type BulkDef = {
   /// The transition route's action name.
@@ -42,9 +42,14 @@ export const bulkDef = (action: BulkDef["action"]): BulkDef => BULK_ACTIONS.find
 /// The most results the transition route takes in one call (`transitionInput`); a bigger job is sent in several calls.
 export const TRANSITION_LIMIT = 500;
 
+/// Approving leaves out a card that still waits for the head of department's review (task 0126): the server would refuse the whole batch because of it.
+export function eligibleRows<T extends BulkRow>(rows: readonly T[], def: BulkDef): T[] {
+  return def.action === "approve" ? rows.filter((r) => !((r.awaitingDepartment ?? 0) > 0)) : [...rows];
+}
+
 /// Every result id the action would touch among these cards, in card order.
 export function bulkIds(rows: readonly BulkRow[], def: BulkDef): string[] {
-  return rows.flatMap((r) => def.from.flatMap((status) => r.ids[status] ?? []));
+  return eligibleRows(rows, def).flatMap((r) => def.from.flatMap((status) => r.ids[status] ?? []));
 }
 
 /// The actions that have something to do here, with how many results each would touch. Unlock is left out unless `mayUnlock`.

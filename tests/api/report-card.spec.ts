@@ -223,7 +223,7 @@ test.describe("remarks", () => {
       (await put(a.cookie, { periodId: w.period.id, teacherRemark: "Admin still can.", principalRemark: "Keep shining." })).status,
     ).toBe(200);
 
-    // Turning it back on restores access until results are published.
+    // Turning it back on restores access until results are locked.
     await api("/api/v1/settings/staff-permissions", {
       method: "PUT",
       cookie: a.cookie,
@@ -235,7 +235,10 @@ test.describe("remarks", () => {
       principal: "Keep shining.",
     });
 
-    await run(w, a, b, [[w.student.id, 40]]);
+    // Published is still open to the class teacher too (task 0176); a lock closes it.
+    const ids = await run(w, a, b, [[w.student.id, 40]]);
+    expect((await put(ct.cookie, { periodId: w.period.id, teacherRemark: "After publishing." })).status).toBe(200);
+    expect((await api(TRANSITION, { method: "POST", cookie: a.cookie, body: { action: "lock", resultIds: ids } })).status).toBe(200);
     expect((await put(ct.cookie, { periodId: w.period.id, teacherRemark: "Too late" })).status).toBe(409);
   });
 });
