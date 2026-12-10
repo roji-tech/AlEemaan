@@ -414,12 +414,14 @@ export async function entryOptions(userId: string, role: Role, branchId: string)
   let bulkCardArmIds: string[] = [];
   if (role === Role.ADMIN) {
     pairs = (await offeringsOf()).flatMap((o) =>
-      o.classGroup.arms.filter((a) => offeredTo(o, a.categoryId)).map((a) => ({
-        classArmId: a.id,
-        armName: classLabel(o.classGroup.name, a),
-        subjectId: o.subject.id,
-        subjectName: o.subject.name,
-      })),
+      o.classGroup.arms
+        .filter((a) => offeredTo(o, a.categoryId))
+        .map((a) => ({
+          classArmId: a.id,
+          armName: classLabel(o.classGroup.name, a),
+          subjectId: o.subject.id,
+          subjectName: o.subject.name,
+        })),
     );
   } else if (role === Role.TEACHING_STAFF) {
     const mine = await teachingArms(userId, [branchId]);

@@ -120,7 +120,6 @@ export default async function MyClassPage({ params }: { params: Promise<{ armId:
   const takers = await optionalCounts([arm.id]);
   const optional = offerings.filter((o) => o.isOptional).map((o) => o.subject);
 
-
   const teaches = new Set(mine?.subjects.map((s) => s.id) ?? []);
   const isClassTeacher = mine?.isClassTeacher ?? false;
   const mayWrite = role === Role.ADMIN || role === Role.TEACHING_STAFF;
