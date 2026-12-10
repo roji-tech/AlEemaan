@@ -233,6 +233,33 @@ test("a card carries them only when published, whole, in the current session and
   expect((await card(w, admin.cookie)).signatures).toBeNull();
 });
 
+test("a branch that uploaded no stamp prints the school's default one; its own stamp replaces it; the switches take it off (task 0178)", async () => {
+  const w = await resultsWorld(home.id, "dflt");
+  const admin = await asRole(Role.ADMIN);
+  await mark(w, admin.user.id, "PUBLISHED");
+
+  const fallback = (await card(w, admin.cookie)).signatures!;
+  expect(fallback.stamp?.src).toMatch(/^data:image\/png;base64,iVBORw0KGgo/);
+  expect(fallback.stamp?.size).toBe(4);
+  expect([fallback.principal, fallback.teacher]).toEqual([null, null]); // only the stamp has a default
+  expect(await db.reportSignature.count()).toBe(0); // nothing is stored for it
+
+  expect((await put(school("stamp"), admin.cookie)).status).toBe(201);
+  const own = (await card(w, admin.cookie)).signatures!.stamp!;
+  expect(own.src).toMatch(/^data:image\/png/);
+  expect(own.src).not.toBe(fallback.stamp!.src); // the school's own upload always wins
+
+  const set = (body: Record<string, unknown>) =>
+    api("/api/v1/settings/report-signatures", { method: "PUT", cookie: admin.cookie, body: { branchId: home.id, ...body } });
+  await db.reportSignature.deleteMany({});
+  expect((await card(w, admin.cookie)).signatures!.stamp?.src).toBe(fallback.stamp!.src); // removing the upload brings the default back
+  expect((await set({ stampEnabled: false })).status).toBe(200);
+  expect((await card(w, admin.cookie)).signatures!.stamp).toBeNull(); // the stamp switch takes the default off too
+  expect((await set({ stampEnabled: true, enabled: false })).status).toBe(200);
+  expect((await card(w, admin.cookie)).signatures).toBeNull(); // so does the school's switch
+  expect((await card(w, admin.cookie, true)).signatures).toBeNull(); // and a preview is never stamped
+});
+
 test("the family portal's card is signed too", async () => {
   const w = await resultsWorld(home.id, "mine");
   await db.branch.update({ where: { id: home.id }, data: { parentLoginEnabled: true, legacyPortalSecrets: true } });
