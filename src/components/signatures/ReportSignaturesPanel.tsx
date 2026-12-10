@@ -141,7 +141,11 @@ function SchoolSignatures({ branch, showName }: { branch: { id: string; name: st
             />
             <SignatureSlot
               title="School stamp"
-              hint="Stamped on plain white paper and photographed or scanned."
+              hint={
+                images.stamp
+                  ? "Stamped on plain white paper and photographed or scanned."
+                  : "None uploaded: the school's own stamp is printed. Upload one to replace it (stamped on plain white paper, photographed or scanned)."
+              }
               src={images.stamp}
               endpoint={`${base}/stamp?branchId=${encodeURIComponent(branch.id)}`}
               onChanged={(stamp) => setImages((i) => ({ ...i, stamp }))}
