@@ -982,3 +982,7 @@
 ## TASK-0179: Add a subject to classes from the Subjects tab (requested 2026-12-10)
 
 [Task file](0179-add-subject-to-classes.md). Each subject row has "Add to classes": tick the classes (or all) and the subject is put on them; removing stays on the Classes tab. One new route, `POST /api/v1/academics/subjects/[id]/classes`. No migration.
+
+## TASK-0181: Direct notice link, stamp on previews, announcement rules per branch (2026-12-10)
+
+[Task file](0181-notice-link-preview-stamp-announcements.md). The notice e-mail opens the notifications; Settings can put the stamp on previews; an announcement can no longer be widened to the school by editing it. No migration.

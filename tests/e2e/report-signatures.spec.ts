@@ -164,4 +164,25 @@ test("upload in Settings, size it, add the teacher's own, and see them on a publ
   const unstamped = page.getByRole("article", { name: new RegExp(w.student.lastName) });
   await expect(unstamped.getByAltText("Principal's signature")).toBeVisible();
   await expect(unstamped.getByAltText("School stamp")).toHaveCount(0);
+
+  // Task 0181: asked for, a preview of unpublished results carries the stamp alone, and says on paper too that it is not published.
+  await page.goto("/settings?tab=signatures");
+  const again = page.getByRole("region", { name: branch.name });
+  await again.getByRole("switch", { name: "Print the school stamp" }).check();
+  await again.getByRole("switch", { name: /Print the stamp on previews too/ }).check();
+  await expect
+    .poll(async () => {
+      const row = await db.settingValue.findFirst({ where: { branchId: branch.id, key: "report.signatures" } });
+      return (row?.value as { stampOnPreview?: boolean } | undefined)?.stampOnPreview;
+    })
+    .toBe(true);
+  await db.result.updateMany({ where: { studentId: w.student.id }, data: { status: "APPROVED", publishedAt: null } });
+  await page.goto(`/results?tab=cards&branch=${branch.id}&arm=${w.arm.id}&student=${w.student.id}`);
+  await page.getByLabel("Preview with results that are not published yet").check();
+  const preview = page.getByRole("article", { name: new RegExp(w.student.lastName) });
+  await expect(preview.getByAltText("School stamp")).toBeVisible();
+  await expect(preview.getByAltText("Principal's signature")).toHaveCount(0);
+  await page.emulateMedia({ media: "print" });
+  await expect(preview.getByRole("note")).toBeVisible();
+  await page.emulateMedia({ media: "screen" });
 });

@@ -1,4 +1,5 @@
 import { optionalCounts } from "@/lib/academics/optional-subjects";
+import { offeredTo, offeringRule, subjectsOfArms } from "@/lib/academics/arm-subjects";
 import { ResultStatus, Role } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { classLabel } from "@/lib/academics/class-label";
@@ -155,7 +156,7 @@ export async function myTeaching(userId: string, branches: readonly StaffBranch[
   if (arms.length === 0) return { classes: [], subjects: [], pupils: 0, marks: null };
   const armIds = arms.map((a) => a.armId);
   const periodOf = new Map(today.map((t) => [t.branchId, t.term?.id]));
-  const [pupils, optional, permissions, offerings, results] = await Promise.all([
+  const [pupils, optional, permissions, offerings, rules, results] = await Promise.all([
     pupilsByArm(armIds),
     optionalCounts(armIds),
     staffPermissionsIn(ids),
@@ -163,6 +164,7 @@ export async function myTeaching(userId: string, branches: readonly StaffBranch[
       where: { classGroupId: { in: arms.map((a) => a.classGroupId) }, subject: { archivedAt: null } },
       select: { classGroupId: true, subjectId: true },
     }),
+    subjectsOfArms(armIds),
     statusRows(
       today.flatMap((t) => (t.term ? [t.term.id] : [])),
       armIds,
@@ -175,7 +177,8 @@ export async function myTeaching(userId: string, branches: readonly StaffBranch[
     // The same rule as `mayEnterResults` for a teacher: assigned subjects, and every subject of their own class while the branch allows it.
     const enterable = new Set(branch.role === Role.NON_TEACHING_STAFF ? [] : arm.subjects.map((s) => s.id));
     if (branch.role !== Role.NON_TEACHING_STAFF && arm.isClassTeacher && permissions.get(arm.branchId)!.classTeacherEnterMarks)
-      for (const o of offerings) if (o.classGroupId === arm.classGroupId) enterable.add(o.subjectId);
+      for (const o of offerings)
+        if (o.classGroupId === arm.classGroupId && rules.get(arm.armId)?.studied.has(o.subjectId)) enterable.add(o.subjectId);
     const marks =
       periodOf.get(arm.branchId) && enterable.size > 0
         ? // An optional subject expects marks only for the pupils who take it (task 0148).
@@ -298,6 +301,7 @@ async function subjectGrading(branch: { branchId: string; branchName: string }, 
       id: true,
       name: true,
       classGroupId: true,
+      categoryId: true,
       classGroup: { select: { name: true } },
       ...classTeacherSelect,
     },
@@ -306,7 +310,7 @@ async function subjectGrading(branch: { branchId: string; branchName: string }, 
     prisma.subjectOffering.findMany({
       where: { branchId, classGroupId: { in: arms.map((a) => a.classGroupId) }, subject: { archivedAt: null } },
       orderBy: { subject: { name: "asc" } },
-      select: { classGroupId: true, subjectId: true, subject: { select: { name: true } } },
+      select: { classGroupId: true, subjectId: true, ...offeringRule, subject: { select: { name: true } } },
     }),
     prisma.staffSubjectAssignment.findMany({
       where: { branchId, classArmId: { in: arms.map((a) => a.id) }, staffRecord: { archivedAt: null } },
@@ -321,15 +325,15 @@ async function subjectGrading(branch: { branchId: string; branchName: string }, 
     if (!permissions.classTeacherEnterMarks) return [];
     return classTeachersOf(arm).flatMap((t) => (t.userId ? [t.userId] : []));
   };
-  const everyone = arms.flatMap((arm) =>
-    offerings.filter((o) => o.classGroupId === arm.classGroupId).flatMap((o) => markers(arm, o.subjectId)),
-  );
+  const studies = (arm: (typeof arms)[number], o: (typeof offerings)[number]) =>
+    o.classGroupId === arm.classGroupId && offeredTo(o, arm.categoryId) !== null;
+  const everyone = arms.flatMap((arm) => offerings.filter((o) => studies(arm, o)).flatMap((o) => markers(arm, o.subjectId)));
   const schemes = await teacherSchemes(branchId, [...new Set(everyone)], [...new Set(offerings.map((o) => o.subjectId))]);
   if (schemes.size === 0) return [];
   const scales = new Map<string, Setup["scale"]>();
   const found: Grading[] = [];
   for (const offering of offerings)
-    for (const arm of arms.filter((a) => a.classGroupId === offering.classGroupId)) {
+    for (const arm of arms.filter((a) => studies(a, offering))) {
       const own = agreed(markers(arm, offering.subjectId).map((userId) => schemes.get(`${userId}|${offering.subjectId}`)));
       if (!own) continue;
       if (!scales.has(arm.classGroupId))

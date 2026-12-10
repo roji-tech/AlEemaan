@@ -131,6 +131,17 @@ function SchoolSignatures({ branch, showName }: { branch: { id: string; name: st
             disabled={!settings.enabled}
             onChange={(e) => change({ stampEnabled: e.target.checked }, 0)}
           />
+          <SwitchField
+            label={
+              <span>
+                Print the stamp on previews too
+                <span className="block text-xs text-fg-muted">A stamped preview also prints that it is not published.</span>
+              </span>
+            }
+            checked={settings.stampOnPreview}
+            disabled={!settings.enabled || !settings.stampEnabled}
+            onChange={(e) => change({ stampOnPreview: e.target.checked }, 0)}
+          />
           <div className="grid gap-3 sm:grid-cols-2">
             <SignatureSlot
               title="Principal's signature"

@@ -254,14 +254,17 @@ export async function getReportCard(branchId: string, studentId: string, periodI
     layoutForClass(branchId, first?.classArm.classGroup.id ?? enrolled?.classGroup.id ?? null, periodId),
   ]);
   // Signature images (task 0146) only where the school stands behind the whole card: not a preview, nothing of the pupil's term still unpublished, and a term of the current session (an
-  // old card keeps its lines: whoever signs today may not have been there).
+  // old card keeps its lines: whoever signs today may not have been there). A preview of the current session may carry the stamp alone, where the school asks (task 0181).
+  const current = subjects.length > 0 && period.session.status === "ACTIVE" && period.session.archivedAt === null;
   const signable =
+    current &&
     !includeUnpublished &&
-    subjects.length > 0 &&
-    period.session.status === "ACTIVE" &&
-    period.session.archivedAt === null &&
     (await prisma.result.count({ where: { branchId, studentId, periodId, status: { notIn: [...PUBLISHED] } } })) === 0;
-  const signatures = signable ? await signaturesForCard(branchId, first?.classArm.classTeacherId ?? null) : null;
+  const signatures = signable
+    ? await signaturesForCard(branchId, first?.classArm.classTeacherId ?? null)
+    : current && includeUnpublished
+      ? await signaturesForCard(branchId, null, true)
+      : null;
   // Optional subjects the pupil was not offered (task 0148): printed after the marked ones while the branch asks; they count in nothing.
   const notOffered = await notOfferedLines(branchId, studentId, period, includeUnpublished);
   return {
