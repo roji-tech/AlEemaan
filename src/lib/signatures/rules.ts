@@ -18,6 +18,8 @@ export type SignatureSettings = {
   enabled: boolean;
   /// Whether the school's stamp is printed (task 0171). Apart from `enabled`: the signatures can print without the stamp, and the stamp can be kept uploaded while it is off.
   stampEnabled: boolean;
+  /// Whether an administrator's preview of results that are not published yet carries the stamp too (task 0181). Off unless asked for.
+  stampOnPreview: boolean;
   principal: number;
   stamp: number;
   teacher: number;
@@ -26,6 +28,7 @@ export type SignatureSettings = {
 export const DEFAULT_SETTINGS: SignatureSettings = {
   enabled: true,
   stampEnabled: true,
+  stampOnPreview: false,
   principal: DEFAULT_SIZE,
   stamp: DEFAULT_SIZE,
   teacher: DEFAULT_SIZE,
@@ -45,6 +48,7 @@ export function readSettings(value: unknown): SignatureSettings {
     enabled: v.enabled === true,
     // A row saved before the switch existed has no such key and keeps its stamp; any other value than `true` (a damaged row) takes it away.
     stampEnabled: v.stampEnabled === undefined ? true : v.stampEnabled === true,
+    stampOnPreview: v.stampOnPreview === true,
     principal: step(v.principal),
     stamp: step(v.stamp),
     teacher: step(v.teacher),

@@ -270,10 +270,12 @@ export async function signingRecords(userId: string) {
 
 /// What a card carries: only when the school's switch is on. A branch that has uploaded no stamp prints the school's own default stamp (task 0178); one that has uploaded a stamp prints that, and
 /// if that picture cannot be read the card is printed without a stamp rather than with the wrong one. Whether the card may be signed at all (published, current session) is the card builder's question.
-export async function signaturesForCard(branchId: string, classTeacherId: string | null): Promise<CardSignatures | null> {
+/// `preview`: an administrator's look at results that are not published yet. It carries the stamp alone, and only while the school asks (task 0181): nobody's signature goes on it.
+export async function signaturesForCard(branchId: string, classTeacherId: string | null, preview = false): Promise<CardSignatures | null> {
   try {
     const settings = await signatureSettingsOf(branchId);
     if (!settings.enabled) return null;
+    if (preview && !(settings.stampEnabled && settings.stampOnPreview)) return null;
     const slots = [slotOf("PRINCIPAL", branchId, null), slotOf("STAMP", branchId, null)];
     if (classTeacherId) slots.push(slotOf("TEACHER", branchId, classTeacherId));
     const rows = await prisma.reportSignature.findMany({
@@ -286,13 +288,13 @@ export async function signaturesForCard(branchId: string, classTeacherId: string
       return src ? { src, size } : null;
     };
     return {
-      principal: await of("PRINCIPAL", settings.principal),
+      principal: preview ? null : await of("PRINCIPAL", settings.principal),
       stamp: !settings.stampEnabled
         ? null
         : rows.some((r) => r.kind === "STAMP")
           ? await of("STAMP", settings.stamp)
           : { src: DEFAULT_STAMP_DATA_URI, size: settings.stamp },
-      teacher: await of("TEACHER", settings.teacher),
+      teacher: preview ? null : await of("TEACHER", settings.teacher),
       stampPosition: settings.stampPosition,
     };
   } catch (error) {

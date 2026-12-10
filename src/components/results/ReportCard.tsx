@@ -114,7 +114,8 @@ export function ReportCard({ card, origin }: { card: Card; origin: string }) {
       {card.preview && !card.allPublished && (
         <p
           role="note"
-          className="mt-3 rounded-lg border border-line-strong bg-surface-2 p-2 text-center text-sm font-semibold print:hidden"
+          // A stamped preview says what it is on paper too (task 0181), so it cannot pass for the published card.
+          className={`mt-3 rounded-lg border border-line-strong bg-surface-2 p-2 text-center text-sm font-semibold ${card.signatures?.stamp ? "" : "print:hidden"}`}
         >
           Preview: some of these results are not published yet, so this is not the card parents will see.
         </p>
