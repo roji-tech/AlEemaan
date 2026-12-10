@@ -121,3 +121,36 @@ test.describe("Announcements API", () => {
     expect(deleteRes.status).toBe(200);
   });
 });
+
+// Found 2026-12-10: the edit route did not repeat the create route's rules, and judged a person by the first branch they ever joined.
+test("an edit cannot widen a branch announcement to the whole school, and each branch is judged by the role held there", async () => {
+  const away = await db.branch.findFirstOrThrow({ where: { id: { not: home.id } }, orderBy: { name: "asc" } });
+  const teacher = await asRole(Role.TEACHING_STAFF);
+  const both = await asRole(Role.TEACHING_STAFF); // teaches at home, administers the other branch
+  await db.membership.create({ data: { userId: both.user.id, branchId: away.id, role: Role.ADMIN } });
+  const post = async (cookie: string, branchId: string, title: string) => {
+    const res = await api("/api/v1/announcements", { method: "POST", cookie, body: { branchId, title, body: "x" } });
+    expect(res.status, res.text).toBe(201);
+    return res.json.data.id as string;
+  };
+  const patch = (cookie: string, id: string, body: object) => api(`/api/v1/announcements/${id}`, { method: "PATCH", cookie, body });
+  const mine = await post(teacher.cookie, home.id, "Mine");
+
+  expect((await patch(teacher.cookie, mine, { branchId: null })).status).toBe(403);
+  expect((await patch(teacher.cookie, mine, { branchId: away.id })).status).toBe(403);
+  expect((await db.announcement.findUniqueOrThrow({ where: { id: mine } })).branchId).toBe(home.id);
+  expect((await patch(teacher.cookie, mine, { title: "Mine, edited" })).status).toBe(200);
+
+  // an administrator of a second branch runs that branch's announcements, and sees both branches without naming one
+  const theirs = await asRole(Role.TEACHING_STAFF, away.id);
+  const there = await post(theirs.cookie, away.id, "Away");
+  expect((await patch(both.cookie, there, { title: "Away, checked" })).status).toBe(200);
+  expect((await patch(both.cookie, mine, { title: "no" })).status).toBe(403); // only teaching staff at home, and not the author
+  const seen = await api("/api/v1/announcements", { cookie: both.cookie });
+  expect(seen.json.data.map((a: { title: string }) => a.title).sort()).toEqual(["Away, checked", "Mine, edited"]);
+
+  // someone with no access left to a branch no longer changes what they wrote there
+  await db.membership.updateMany({ where: { userId: theirs.user.id }, data: { deactivatedAt: new Date() } });
+  await db.membership.create({ data: { userId: theirs.user.id, branchId: home.id, role: Role.TEACHING_STAFF } });
+  expect((await patch(theirs.cookie, there, { title: "back" })).status).toBe(403);
+});

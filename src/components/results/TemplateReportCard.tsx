@@ -246,7 +246,10 @@ export function TemplateReportCard({ card, origin }: { card: Card; origin: strin
         </div>
 
         {card.preview && !card.allPublished && (
-          <p role="note" className="mt-2 rounded border border-[#1a6b5a] p-1.5 text-center text-xs font-semibold print:hidden">
+          <p
+            role="note"
+            className={`mt-2 rounded border border-[#1a6b5a] p-1.5 text-center text-xs font-semibold ${card.signatures?.stamp ? "" : "print:hidden"}`}
+          >
             Preview: some of these results are not published yet, so this is not the card parents will see.
           </p>
         )}

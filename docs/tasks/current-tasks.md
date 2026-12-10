@@ -983,6 +983,10 @@
 
 [Task file](0179-add-subject-to-classes.md). Each subject row has "Add to classes": tick the classes (or all) and the subject is put on them; removing stays on the Classes tab. One new route, `POST /api/v1/academics/subjects/[id]/classes`. No migration.
 
+## TASK-0181: Direct notice link, stamp on previews, announcement rules per branch (2026-12-10)
+
+[Task file](0181-notice-link-preview-stamp-announcements.md). The notice e-mail opens the notifications; Settings can put the stamp on previews; an announcement can no longer be widened to the school by editing it. No migration.
+
 ## TASK-0180: One person, different roles in different branches (requested 2026-12-10)
 
 [Task file](0180-branches-and-roles.md). Users > a person > "Branches and roles" (superadmin only) sets every branch at once, e.g. administrator in two and staff in a third. Screens ask about the branch shown. No migration.

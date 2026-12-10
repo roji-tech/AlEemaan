@@ -12,6 +12,7 @@ import {
 } from "@/lib/academics/broadsheet-rules";
 import { branchDefaultScale, marksSetupFor } from "@/lib/academics/marks-setup";
 import { orderBySubjectAdded } from "@/lib/academics/report-card-rules";
+import { offeredTo, offeringRule } from "@/lib/academics/arm-subjects";
 import { staffPermissionsOf } from "@/lib/academics/staff-permissions";
 import { ConflictError, ForbiddenError } from "@/lib/academics/structure";
 import { isClassTeacherOf, teachingArms } from "@/lib/academics/teaching";
@@ -128,6 +129,7 @@ export async function getBroadsheet(
         name: true,
         arabicText: true,
         classGroupId: true,
+        categoryId: true,
         classGroup: { select: { id: true, name: true, gradeLabel: true, arabicText: true } },
       },
     }),
@@ -148,10 +150,11 @@ export async function getBroadsheet(
 
   const enrollmentStatuses = session.status === "ACTIVE" ? (["ACTIVE"] as const) : (["ACTIVE", "PROMOTED", "REPEATED", "ALUMNI"] as const);
 
-  const [offered, enrollments, allResults] = await Promise.all([
+  const [offeredAll, enrollments, allResults] = await Promise.all([
     prisma.subjectOffering.findMany({
       where: { branchId, classGroupId: arm.classGroupId, subject: { archivedAt: null } },
       select: {
+        ...offeringRule,
         subjectId: true,
         createdAt: true,
         sortOrder: true,
@@ -178,6 +181,9 @@ export async function getBroadsheet(
       },
     }),
   ]);
+
+  // Task 0162: only the subjects this arm's category studies get a column (a mark already entered still shows, below).
+  const offered = offeredAll.filter((o) => offeredTo(o, arm.categoryId));
 
   let scale = null;
   try {

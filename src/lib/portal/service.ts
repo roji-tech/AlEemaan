@@ -647,7 +647,8 @@ export async function getStudentPortalLms(studentId: string, allowedStudentIds: 
   const classArmId = enrollment.classArmId;
   const classGroupId = enrollment.classArm?.classGroupId || null;
   // An optional subject the pupil does not take shows none of its coursework (task 0159).
-  const notTaken = classGroupId ? await notTakenSubjectIds(branchId, classGroupId, enrollment.id) : [];
+  const out = await notTakenSubjectIds(branchId, classArmId, enrollment.id);
+  const notTaken = [...out.unchosen, ...out.excluded];
 
   // Assignments
   const assignments = await prisma.assignment.findMany({
@@ -702,9 +703,9 @@ export async function getStudentPortalLms(studentId: string, allowedStudentIds: 
 
   // The subjects themselves are named only where the branch asks for it (task 0159); their coursework never is.
   const notOffered =
-    notTaken.length > 0 && (await portalShowsNotOffered(branchId))
+    out.unchosen.length > 0 && (await portalShowsNotOffered(branchId))
       ? await prisma.subject.findMany({
-          where: { branchId, id: { in: notTaken }, archivedAt: null },
+          where: { branchId, id: { in: out.unchosen }, archivedAt: null },
           select: { id: true, name: true },
           orderBy: { name: "asc" },
         })
@@ -773,7 +774,7 @@ async function pupilScope(studentId: string, allowedStudentIds: string[]) {
     classArmId: enrollment.classArmId,
     classGroupId,
     // Work of an optional subject the pupil does not take is not theirs to hand in or answer (task 0159).
-    notTaken: classGroupId ? await notTakenSubjectIds(enrollment.branchId, classGroupId, enrollment.id) : [],
+    notTaken: Object.values(await notTakenSubjectIds(enrollment.branchId, enrollment.classArmId, enrollment.id)).flat(),
   };
 }
 

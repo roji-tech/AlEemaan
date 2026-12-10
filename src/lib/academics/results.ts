@@ -13,6 +13,7 @@ import { snapshotOf, type DraftSnapshot } from "@/lib/academics/draft-snapshot";
 import { staffPermissionsOf } from "@/lib/academics/staff-permissions";
 import { isClassTeacherOf, teachingArms } from "@/lib/academics/teaching";
 import { takersOf } from "@/lib/academics/optional-subjects";
+import { offeredTo, offeringRule } from "@/lib/academics/arm-subjects";
 import { viewableArmIds } from "@/lib/students/visibility";
 
 // Results, Slice P2a: ENTERING them. One row per student x subject x period; the arm, scheme and scale are snapshotted onto it, the first result locks the scheme
@@ -84,9 +85,12 @@ async function loadContext(branchId: string, periodId: string, classArmId: strin
   if (subject.archivedAt) throw new ConflictError("That subject is archived.");
   const offered = await prisma.subjectOffering.findFirst({
     where: { classGroupId: arm.classGroupId, subjectId },
-    select: { id: true, isOptional: true },
+    select: offeringRule,
   });
   if (!offered) throw new ConflictError("That class does not study this subject.");
+  // Task 0162: the class may study it for other categories of arm only.
+  const here = offeredTo(offered, arm.categoryId);
+  if (!here) throw new ConflictError("That class arm does not study this subject.");
   // The marks structure (task 0116, docs/tasks/0116 D7): see `marksSetupFor` for the class's. A teacher's own scheme for the subject beats it (`sheetSubjectScheme`, task 0139).
   const [{ scheme: usual, scale }, own] = await Promise.all([
     marksSetupFor(branchId, arm.classGroupId),
@@ -107,7 +111,7 @@ async function loadContext(branchId: string, periodId: string, classArmId: strin
     );
   if (!scale) throw new ConflictError("Set up a default grade scale for this branch first (Academics, Assessment and grading).");
   // An optional subject (task 0148): the pupils of the arm who chose it; `null` when the subject is required, so everyone takes it.
-  const takers = offered.isOptional ? (await takersOf(branchId, period.session.id, classArmId, [subjectId])).get(subjectId)! : null;
+  const takers = here.optional ? (await takersOf(branchId, period.session.id, classArmId, [subjectId])).get(subjectId)! : null;
   return { period, arm, subject, scheme, scale, own, takers };
 }
 
@@ -385,7 +389,7 @@ export async function entryOptions(userId: string, role: Role, branchId: string)
     select: { id: true, label: true, isCurrent: true, session: { select: { label: true } } },
   });
   type Pair = { classArmId: string; armName: string; subjectId: string; subjectName: string };
-  const liveArms = { where: { archivedAt: null }, select: { id: true, name: true } } as const;
+  const liveArms = { where: { archivedAt: null }, select: { id: true, name: true, categoryId: true } } as const;
   const offeringsOf = (classGroupIds?: string[]) =>
     prisma.subjectOffering.findMany({
       where: {
@@ -396,6 +400,7 @@ export async function entryOptions(userId: string, role: Role, branchId: string)
       },
       select: {
         classGroupId: true,
+        ...offeringRule,
         subject: { select: { id: true, name: true } },
         classGroup: { select: { name: true, sortOrder: true, arms: liveArms } },
       },
@@ -409,12 +414,14 @@ export async function entryOptions(userId: string, role: Role, branchId: string)
   let bulkCardArmIds: string[] = [];
   if (role === Role.ADMIN) {
     pairs = (await offeringsOf()).flatMap((o) =>
-      o.classGroup.arms.map((a) => ({
-        classArmId: a.id,
-        armName: classLabel(o.classGroup.name, a),
-        subjectId: o.subject.id,
-        subjectName: o.subject.name,
-      })),
+      o.classGroup.arms
+        .filter((a) => offeredTo(o, a.categoryId))
+        .map((a) => ({
+          classArmId: a.id,
+          armName: classLabel(o.classGroup.name, a),
+          subjectId: o.subject.id,
+          subjectName: o.subject.name,
+        })),
     );
   } else if (role === Role.TEACHING_STAFF) {
     const mine = await teachingArms(userId, [branchId]);
@@ -433,7 +440,9 @@ export async function entryOptions(userId: string, role: Role, branchId: string)
       const offerings = await offeringsOf(own.map((arm) => arm.classGroupId));
       const known = new Set(pairs.map((p) => `${p.classArmId}|${p.subjectId}`));
       for (const arm of own)
-        for (const o of offerings.filter((x) => x.classGroupId === arm.classGroupId))
+        for (const o of offerings.filter(
+          (x) => x.classGroupId === arm.classGroupId && x.classGroup.arms.some((a) => a.id === arm.armId && offeredTo(x, a.categoryId)),
+        ))
           if (!known.has(`${arm.armId}|${o.subject.id}`))
             pairs.push({ classArmId: arm.armId, armName: arm.label, subjectId: o.subject.id, subjectName: o.subject.name });
     }

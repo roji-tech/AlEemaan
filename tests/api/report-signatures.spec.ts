@@ -113,7 +113,15 @@ test("the school's two pictures and settings are its administrators' alone", asy
   expect((await put(school("stamp"), admin.cookie, new TextEncoder().encode("not a picture"))).status).toBe(400);
 
   const read = await api(settings, { cookie: admin.cookie });
-  expect(read.json.data.settings).toEqual({ enabled: true, stampEnabled: true, principal: 4, stamp: 4, teacher: 4, stampPosition: "AUTO" });
+  expect(read.json.data.settings).toEqual({
+    enabled: true,
+    stampEnabled: true,
+    stampOnPreview: false,
+    principal: 4,
+    stamp: 4,
+    teacher: 4,
+    stampPosition: "AUTO",
+  });
   expect(read.json.data.images.principal).toMatch(/^data:image\/png/);
   expect(read.text).not.toContain("aleemaan/signatures");
   const changed = await api(settings.split("?")[0], { method: "PUT", cookie: admin.cookie, body: { branchId: home.id, stamp: 7 } });
@@ -257,7 +265,17 @@ test("a branch that uploaded no stamp prints the school's default one; its own s
   expect((await card(w, admin.cookie)).signatures!.stamp).toBeNull(); // the stamp switch takes the default off too
   expect((await set({ stampEnabled: true, enabled: false })).status).toBe(200);
   expect((await card(w, admin.cookie)).signatures).toBeNull(); // so does the school's switch
-  expect((await card(w, admin.cookie, true)).signatures).toBeNull(); // and a preview is never stamped
+  expect((await card(w, admin.cookie, true)).signatures).toBeNull(); // and a preview is not stamped unless the school asks
+
+  // the school may ask for the stamp on previews (task 0181): the stamp alone, and nothing while the stamp or the school's switch is off
+  expect((await set({ enabled: true, stampOnPreview: true })).status).toBe(200);
+  expect((await card(w, admin.cookie, true)).signatures).toMatchObject({
+    principal: null,
+    teacher: null,
+    stamp: { src: fallback.stamp!.src },
+  });
+  expect((await set({ stampEnabled: false })).status).toBe(200);
+  expect((await card(w, admin.cookie, true)).signatures).toBeNull();
 });
 
 test("the family portal's card is signed too", async () => {

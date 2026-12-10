@@ -63,6 +63,7 @@ import {
   type InvitePerson,
 } from "@/components/academics/StaffAccess";
 import { classLabel } from "@/lib/academics/class-label";
+import { studiedByArm, type SubjectRule } from "@/lib/academics/arm-subjects-rules";
 
 // The branch's staff and who teaches what (Slice P1d, over the P1c API). A record is how the branch knows a person - including someone who never signs in; a
 // sign-in account is an existing member it can be linked to. Presentation only: the API decides who may read and change what.
@@ -109,7 +110,13 @@ type Staff = {
 };
 type Assignment = { id: string; subjectId: string; subjectName: string; classArmId: string; armName: string; classGroupName: string };
 type Linkable = { userId: string; name: string | null; email: string | null };
-type ClassOption = { id: string; name: string; subjectIds: string[]; arms: { id: string; name: string; isDefault?: boolean }[] };
+type ClassOption = {
+  id: string;
+  name: string;
+  subjectIds: string[];
+  subjectRules?: SubjectRule[];
+  arms: { id: string; name: string; isDefault?: boolean; categoryId?: string | null }[];
+};
 type SubjectOption = { id: string; name: string };
 type Editing = { kind: "record"; item: Staff | null } | { kind: "manage"; item: Staff } | null;
 
@@ -1398,7 +1405,8 @@ function ManageDialog({
   }
 
   const arm = classes
-    .flatMap((c) => c.arms.map((a) => ({ ...a, className: c.name, subjectIds: c.subjectIds })))
+    // Only what the arm studies: a subject can be set for some categories of arm only (task 0162).
+    .flatMap((c) => c.arms.map((a) => ({ ...a, className: c.name, subjectIds: studiedByArm(c.subjectIds, c.subjectRules, a.categoryId) })))
     .find((a) => a.id === armId);
   const offered = subjects.filter((s) => arm?.subjectIds.includes(s.id));
   const armOptions = classes.flatMap((c) => c.arms.map((a) => ({ value: a.id, label: classLabel(c.name, a) })));

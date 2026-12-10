@@ -64,11 +64,8 @@ export async function recordNotOffered(tx: Tx, branchId: string, publishing: rea
     const where = { branchId, classArmId, periodId, subjectId };
     // Only the first publish records: a later one must not add lines for what was chosen since.
     if ((await tx.result.count({ where: { ...where, status: { in: [...PUBLISHED] }, id: { notIn: ids } } })) > 0) continue;
-    const [arm, period] = await Promise.all([
-      tx.classArm.findUnique({ where: { id: classArmId }, select: { classGroupId: true } }),
-      tx.academicPeriod.findUnique({ where: { id: periodId }, select: { sessionId: true } }),
-    ]);
-    if (!arm || !period || !(await optionalSubjectIds(branchId, arm.classGroupId, tx)).has(subjectId)) continue;
+    const period = await tx.academicPeriod.findUnique({ where: { id: periodId }, select: { sessionId: true } });
+    if (!period || !(await optionalSubjectIds(classArmId, tx)).has(subjectId)) continue;
     const takers = (await takersOf(branchId, period.sessionId, classArmId, [subjectId], tx)).get(subjectId)!;
     const marked = new Set((await tx.result.findMany({ where, select: { studentId: true } })).map((r) => r.studentId));
     const pupils = await tx.studentEnrollment.findMany({
@@ -112,7 +109,7 @@ export async function notOfferedLines(
   if (preview) {
     const classArmId = enrolment?.classArmId;
     if (!classArmId || !enrolment.classArm) return [];
-    const optional = [...(await optionalSubjectIds(branchId, enrolment.classArm.classGroupId))];
+    const optional = [...(await optionalSubjectIds(classArmId))];
     const takers = await takersOf(branchId, period.sessionId, classArmId, optional);
     const marked = await prisma.result.findMany({
       where: { branchId, periodId: period.id, classArmId, subjectId: { in: optional } },
