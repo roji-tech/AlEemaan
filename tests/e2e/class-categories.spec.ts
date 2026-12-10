@@ -130,7 +130,7 @@ test("choosing for a class by pupil and as a grid: counts and warnings, last ses
   await expect(card).toContainText("2 subjects");
   await expect(card).not.toContainText("for Science");
   await expect(card.getByRole("switch", { name: "French" })).toBeChecked();
-  await card.getByRole("button", { name: `Copy to others: ${amina}` }).click();
+  await card.getByRole("button", { name: new RegExp(`Copy to others ?: ${amina}`) }).click(); // the hidden name adds a space before the colon
   await chooser.getByRole("button", { name: "Everyone shown" }).click();
   await chooser.getByRole("button", { name: "Copy to 1 pupil" }).click();
   await expect(chooser.getByRole("group", { name: "Bola Zubair" }).getByRole("switch", { name: "French" })).toBeChecked();
