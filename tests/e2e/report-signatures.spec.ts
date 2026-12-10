@@ -50,8 +50,10 @@ test("upload in Settings, size it, add the teacher's own, and see them on a publ
   await school.getByLabel("Picture file: Principal's signature").setInputFiles(await picture());
   await expect(toasts(page)).toContainText("Principal's signature saved.");
   await expect(school.getByAltText("The uploaded principal's signature")).toBeVisible();
+  await expect(school.getByAltText("The default school stamp")).toBeVisible(); // what is printed before anything is uploaded
   await school.getByLabel("Picture file: School stamp").setInputFiles(await picture());
   await expect(school.getByAltText("The uploaded school stamp")).toBeVisible();
+  await expect(school.getByAltText("The default school stamp")).toHaveCount(0);
   await school.getByRole("slider", { name: /^Principal's signature size/ }).fill("7");
   await expect(school.getByText("7 of 9", { exact: false })).toBeVisible();
   await expect

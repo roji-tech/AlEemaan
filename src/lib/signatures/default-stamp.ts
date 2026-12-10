@@ -1,6 +1,6 @@
 // The school's own stamp, printed on a report card that has none of its own (task 0178). It is the principal's stamp photographed on paper, cleaned and trimmed the same way an upload is
 // (task 0170): transparent all round the ring, 339 x 340 pixels, kept to a 256-colour palette so it is small (about 25 KB). A stamp an administrator uploads in Settings always wins, and the
-// stamp switch (Settings > Report signatures) still takes it off the card. Server only: it is read by `signaturesForCard`, never sent to a browser except inside a card.
+// stamp switch (Settings > Report signatures) still takes it off the card. Server only: it reaches a browser inside a card, and in the settings an administrator reads (so they can see what is printed).
 
 const BASE64 =
   "iVBORw0KGgoAAAANSUhEUgAAAVMAAAFUCAMAAACukC/+AAADAFBMVEWmpqZjdpONmKlMaJJidpSSm6pbdJVVao9Yaolcc5NXc5dd" +
