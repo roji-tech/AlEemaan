@@ -978,3 +978,7 @@
 ## TASK-0178: The school's own stamp is the default on report cards (requested 2026-12-10)
 
 [Task file](0178-default-school-stamp.md). A branch with no uploaded stamp prints the school's stamp; its own upload still wins and the switches still apply. No migration.
+
+## TASK-0179: Add a subject to classes from the Subjects tab (requested 2026-12-10)
+
+[Task file](0179-add-subject-to-classes.md). Each subject row has "Add to classes": tick the classes (or all) and the subject is put on them; removing stays on the Classes tab. One new route, `POST /api/v1/academics/subjects/[id]/classes`. No migration.

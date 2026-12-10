@@ -74,6 +74,7 @@ export const subjectPatch = z
   })
   .refine((v) => Object.keys(v).length > 0, "Nothing to change.");
 export const offeringsInput = z.strictObject({ subjectIds: z.array(z.string().min(1)).max(100) });
+export const subjectClassesInput = z.strictObject({ classGroupIds: z.array(z.string().min(1)).min(1).max(200) });
 
 /// The branch of an entity, or null for an unknown id: what `withBranch({ of })` looks up for an entity route.
 export const classGroupBranchId = async (id: string) =>
@@ -717,6 +718,43 @@ export async function addOfferings(actorUserId: string, classGroupId: string, su
     return fresh;
   });
   return added;
+}
+
+/// ADDS one subject to several classes (task 0179, from the Subjects tab); returns the classes that did not have it. All or nothing: an archived subject, or any class that is unknown, archived
+/// or of another branch, refuses the whole request and nothing is named. A class that already studies it is left as it is; in a class ordered by hand the subject goes to the end of the card's order.
+export async function addSubjectToClasses(actorUserId: string, subjectId: string, classGroupIds: string[]): Promise<string[] | null> {
+  const subject = await prisma.subject.findUnique({ where: { id: subjectId }, select: { branchId: true, archivedAt: true } });
+  if (!subject) return null;
+  if (subject.archivedAt) throw new ConflictError("This subject is archived. Restore it first.");
+  const wanted = [...new Set(classGroupIds)];
+  const found = await prisma.classGroup.count({ where: { id: { in: wanted }, branchId: subject.branchId, archivedAt: null } });
+  if (found !== wanted.length) throw new ConflictError("Some of those classes do not exist in this branch (or are archived).");
+  return prisma.$transaction(async (tx) => {
+    const existing = await tx.subjectOffering.findMany({
+      where: { classGroupId: { in: wanted } },
+      select: { classGroupId: true, subjectId: true, sortOrder: true },
+    });
+    const fresh = wanted.filter((id) => !existing.some((o) => o.classGroupId === id && o.subjectId === subjectId));
+    if (fresh.length === 0) return fresh;
+    // A class never ordered by hand has no places: the report card prints it in the order added, and new rows keep that.
+    await tx.subjectOffering.createMany({
+      data: fresh.map((classGroupId) => {
+        const places = existing.flatMap((o) => (o.classGroupId === classGroupId && o.sortOrder !== null ? [o.sortOrder] : []));
+        return { branchId: subject.branchId, classGroupId, subjectId, sortOrder: places.length ? Math.max(...places) + 1 : null };
+      }),
+      skipDuplicates: true,
+    });
+    await tx.auditLog.createMany({
+      data: fresh.map((classGroupId) => ({
+        actorUserId,
+        action: "SUBJECT_OFFERINGS_ADDED",
+        targetType: "ClassGroup",
+        targetId: classGroupId,
+        afterValue: { subjectIds: [subjectId] },
+      })),
+    });
+    return fresh;
+  });
 }
 
 // ---- linking the legacy strings to a real arm ----
