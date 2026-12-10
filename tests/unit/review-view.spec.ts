@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { filterQueue, groupQueue, type ReviewRow } from "../../src/components/results/review-view";
+import { filterQueue, groupQueue, orderBySubmission, type ReviewRow } from "../../src/components/results/review-view";
 import { profileHref } from "../../src/components/users/model-history";
 
 const row = (arm: string, subject: string, counts: Record<string, number>): ReviewRow => ({
@@ -43,6 +43,26 @@ test.describe("Review queue view (task 0168)", () => {
     expect(g.map((x) => x.title)).toEqual(["English", "Maths"]);
     expect(g[1].rows.map((r) => r.armName)).toEqual(["JSS 2 A", "JSS 10 A"]);
     expect(g[1].counts).toEqual({ DRAFT: 3, SUBMITTED: 5 });
+  });
+
+  test("submission order: the longest-waiting group first, drafts-only last, ties in natural order", () => {
+    const at = (iso: string) => [{ at: iso }];
+    const rows: ReviewRow[] = [
+      { ...row("JSS 2 A", "Maths", { SUBMITTED: 5 }), submitted: at("2026-12-03T10:00:00Z") },
+      { ...row("JSS 10 A", "Maths", { DRAFT: 3 }) },
+      { ...row("JSS 2 A", "English", { SUBMITTED: 2 }), submitted: [{ at: "2026-12-05T10:00:00Z" }, { at: "2026-12-02T10:00:00Z" }] },
+      { ...row("JSS 1 A", "Art", { DRAFT: 1 }) },
+      { ...row("JSS 1 A", "Biology", { SUBMITTED: 1 }), submitted: at("2026-12-03T10:00:00Z") },
+    ];
+    expect(orderBySubmission(rows).map((r) => `${r.armName} ${r.subjectName}`)).toEqual([
+      "JSS 2 A English", // earliest time in it is 2 Dec
+      "JSS 1 A Biology", // 3 Dec, ties with the next by class, then subject
+      "JSS 2 A Maths",
+      "JSS 1 A Art", // nothing submitted yet: last, in natural order
+      "JSS 10 A Maths",
+    ]);
+    expect(rows[0].armName).toBe("JSS 2 A"); // the input is not reordered in place
+    expect(orderBySubmission([])).toEqual([]);
   });
 });
 

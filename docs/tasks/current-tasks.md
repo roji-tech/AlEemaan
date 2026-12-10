@@ -962,3 +962,19 @@
 ## TASK-0174: No content-security-policy errors when a PDF is downloaded; the open tab of Results is in the address; the broadsheet page's branch selector works (requested 2026-12-09)
 
 [Task file](0174-pdf-csp-and-results-tab-in-address.md). html2canvas-pro now gets the page's CSP nonce (`cspNonce`), so its `<style>` elements are allowed and the console stays clean on every card and broadsheet download (the policy is not loosened). The Results page keeps its open tab in `?tab=` like Academics (shared `useTabParam`). The broadsheet's own page can change branch again (it had a fixed branch and no handler; now the shared `?branch=` choice). No migration.
+
+## TASK-0175: Results > Review lists the queue by Class (default), Submission Order or Subject (requested 2026-12-10)
+
+[Task file](0175-review-sort-options.md). The Group by box offers Class then subjects, Submission Order and Subject then classes, and Review opens grouped by class. Submission Order is the flat list with the longest-waiting group first (drafts-only last). No migration, no API change.
+
+## TASK-0176: Remarks can still be written after publishing; only a lock closes them (requested 2026-12-10)
+
+[Task file](0176-remarks-until-locked.md). The remark boxes of a pupil whose results are Published stay open; they close when any of the pupil's results for the term is Locked and reopen on Unlock. Audited as before; trait ratings and attendance still close at publish. No migration, no new route.
+
+## TASK-0177: Review acts on a whole class, subject or term at once (requested 2026-12-10)
+
+[Task file](0177-review-bulk-actions.md). Each class or subject heading in Review has a three-dots menu (approve, publish, lock, return, send back, unlock) for everything under it, and "Lock all" locks every published result of the term. Confirmation first; the same transition route and rules. No migration, no new route.
+
+## TASK-0178: The school's own stamp is the default on report cards (requested 2026-12-10)
+
+[Task file](0178-default-school-stamp.md). A branch with no uploaded stamp prints the school's stamp; its own upload still wins and the switches still apply. No migration.

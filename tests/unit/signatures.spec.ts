@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import sharp from "sharp";
+import { DEFAULT_STAMP_DATA_URI } from "../../src/lib/signatures/default-stamp";
 import { processSignature, SignatureRejectedError } from "../../src/lib/signatures/image";
 import { DEFAULT_SETTINGS, heightClass, readSettings } from "../../src/lib/signatures/rules";
 
@@ -133,4 +134,18 @@ test("settings: the defaults without a row; a damaged row can only take the imag
     expect(readSettings({ enabled: true, stampPosition: bad }).stampPosition, String(bad)).toBe("AUTO");
   expect(heightClass("PRINCIPAL", 4)).toBe("h-10");
   expect(heightClass("STAMP", 99)).toBe(heightClass("STAMP", 4));
+});
+
+// Task 0178: the stamp every branch without a stamp of its own prints.
+test("the default stamp is a small PNG of the right size, transparent around the ring and opaque in the ink", async () => {
+  expect(DEFAULT_STAMP_DATA_URI.startsWith("data:image/png;base64,")).toBe(true);
+  const bytes = Buffer.from(DEFAULT_STAMP_DATA_URI.slice("data:image/png;base64,".length), "base64");
+  expect(bytes.length).toBeLessThan(60 * 1024);
+  const { data, info } = await sharp(bytes).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  expect([info.width, info.height]).toEqual([339, 340]);
+  const alphaAt = (x: number, y: number) => data[(y * info.width + x) * 4 + 3];
+  expect([alphaAt(0, 0), alphaAt(338, 0), alphaAt(0, 339), alphaAt(338, 339)]).toEqual([0, 0, 0, 0]); // the paper is not printed
+  let ink = 0;
+  for (let i = 3; i < data.length; i += 4) if (data[i] > 200) ink += 1;
+  expect(ink).toBeGreaterThan(2000); // and the ring and its words are
 });
