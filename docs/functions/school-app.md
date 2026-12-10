@@ -833,3 +833,13 @@ Existing routes changed by these tasks: `GET /api/v1/students` takes `standing=s
 - `lib/email/messages.ts` `pupilChangesEmail` links to `/dashboard?notices=1`; `shell/NotificationsBell.tsx` opens its panel for that address and takes the word out of it.
 - `lib/signatures/service.ts` `signaturesForCard(branchId, classTeacherId, preview)`: a preview carries the stamp alone, only while the school asks (`stampOnPreview`).
 - `lib/announcements/viewers.ts` `viewersOf(userId)`: the person as they are in each branch. `service.ts` judges every create, edit and delete by the announcement's own branch.
+
+## Branches and roles (task 0180)
+
+| Method | Path | File | Who | What |
+| --- | --- | --- | --- | --- |
+| GET, PUT | `/api/v1/members/[id]/branches` | `members/[id]/branches/route.ts` | Superadmin only | The person's role in every branch (`[id]` is any of their memberships). `PUT { roles: [{ branchId, role or null }], stepUp? }`: all or nothing, no e-mail. `400` while a proof is needed, `409` for yourself or a pupil's or parent's branch. |
+
+- `lib/members/branch-roles.ts`: `branchRolesOf`, `setBranchRoles` (additions before removals, so a move never signs the person out; a new staff role puts them on that branch's staff list).
+- `lib/members/service.ts`: `changeMemberIn`, `deactivateMemberIn`, `reactivateMemberIn` are the same rules inside a caller's transaction.
+- The attendance, timetable, finance, communication, announcements and overview screens now ask whether the person administers the branch shown, not whether they administer any branch.

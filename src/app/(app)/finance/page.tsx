@@ -13,7 +13,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
   // A link from the top-bar search (task 0113): the branch and the invoice number to search for. The branch is used only when it is one of the branches below.
   const query = await searchParams;
   const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
-  const { session, isAdmin, isSuperAdmin, memberships } = await requirePageSession();
+  const { session, isAdmin, memberships } = await requirePageSession();
 
   if (!isAdmin) {
     return (
@@ -43,7 +43,8 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
     select: { id: true, name: true },
   });
 
-  const userBranchId = memberships[0]?.branchId ?? null;
+  // Where to open: the first branch of theirs that they administer.
+  const userBranchId = branches.find((b) => memberships.some((m) => m.branchId === b.id))?.id ?? branches[0]?.id ?? null;
 
   return (
     <div className="space-y-6">
@@ -58,7 +59,6 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
       ) : (
         <FinancePanel
           branches={branches}
-          isSuperAdmin={isSuperAdmin}
           canManage={isAdmin}
           userBranchId={branches.some((b) => b.id === one(query.branch)) ? one(query.branch)! : userBranchId}
           initialQuery={one(query.q)?.slice(0, 64)}

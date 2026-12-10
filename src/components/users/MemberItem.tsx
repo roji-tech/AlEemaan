@@ -27,6 +27,7 @@ export function MemberItem({
   busy,
   onEdit,
   onAddBranch,
+  onBranchRoles,
   onDeactivate,
   onStanding,
   onSuperAdmin,
@@ -46,6 +47,7 @@ export function MemberItem({
   busy: boolean;
   onEdit: (member: Member) => void;
   onAddBranch: (member: Member) => void;
+  onBranchRoles: (member: Member) => void;
   onDeactivate: (member: Member) => void;
   onStanding: (member: Member, kind: StandingAsk["kind"]) => void;
   onSuperAdmin: (member: Member) => void;
@@ -97,6 +99,7 @@ export function MemberItem({
           busy,
           onEdit,
           onAddBranch,
+          onBranchRoles,
           onDeactivate,
           onStanding,
           onSuperAdmin,

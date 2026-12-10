@@ -71,6 +71,7 @@ function Sample({ kind, size, src, label }: { kind: SignatureKind; size: number;
 function SchoolSignatures({ branch, showName }: { branch: { id: string; name: string }; showName: boolean }) {
   const [settings, setSettings] = useState<SignatureSettings | null>(null);
   const [images, setImages] = useState<Images>({ principal: null, stamp: null });
+  const [defaultStamp, setDefaultStamp] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const waiting = useRef<{ timer: ReturnType<typeof setTimeout> | null; patch: Partial<SignatureSettings> }>({ timer: null, patch: {} });
   const base = `/api/v1/settings/report-signatures`;
@@ -83,6 +84,7 @@ function SchoolSignatures({ branch, showName }: { branch: { id: string; name: st
       setError(null);
       setSettings(reply.data!.settings as SignatureSettings);
       setImages(reply.data!.images as Images);
+      setDefaultStamp(reply.data!.defaultStamp as string);
     });
     return () => {
       live = false;
@@ -155,9 +157,10 @@ function SchoolSignatures({ branch, showName }: { branch: { id: string; name: st
               hint={
                 images.stamp
                   ? "Stamped on plain white paper and photographed or scanned."
-                  : "None uploaded: the school's own stamp is printed. Upload one to replace it (stamped on plain white paper, photographed or scanned)."
+                  : "The school's own stamp is printed. Upload one to replace it (stamped on plain white paper, photographed or scanned)."
               }
               src={images.stamp}
+              fallback={defaultStamp}
               endpoint={`${base}/stamp?branchId=${encodeURIComponent(branch.id)}`}
               onChanged={(stamp) => setImages((i) => ({ ...i, stamp }))}
             />
@@ -197,7 +200,7 @@ function SchoolSignatures({ branch, showName }: { branch: { id: string; name: st
             <div className="grid grid-cols-3 items-end gap-3">
               <Sample kind="TEACHER" size={settings.teacher} src={null} label="Class teacher" />
               <Sample kind="PRINCIPAL" size={settings.principal} src={images.principal} label="Principal" />
-              {settings.stampEnabled && <Sample kind="STAMP" size={settings.stamp} src={images.stamp} label="Stamp" />}
+              {settings.stampEnabled && <Sample kind="STAMP" size={settings.stamp} src={images.stamp ?? defaultStamp} label="Stamp" />}
             </div>
           </div>
           <p className="text-xs text-fg-muted">
@@ -235,7 +238,8 @@ export function ReportSignaturesPanel({ branches }: { branches: readonly { id: s
           Report card signatures and stamp
         </h2>
         <p className="mt-1 text-sm text-fg-muted">
-          Optional. They appear only on published results of the current session; without them a card keeps its lines to sign on.
+          Optional. They appear on published results of the current session (and the stamp on previews, if switched on). Without a signature
+          a card keeps its line to sign on.
           {branches.length === 1 ? ` ${branches[0].name}.` : ""}
         </p>
       </div>

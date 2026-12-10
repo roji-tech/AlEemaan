@@ -986,3 +986,11 @@
 ## TASK-0181: Direct notice link, stamp on previews, announcement rules per branch (2026-12-10)
 
 [Task file](0181-notice-link-preview-stamp-announcements.md). The notice e-mail opens the notifications; Settings can put the stamp on previews; an announcement can no longer be widened to the school by editing it. No migration.
+
+## TASK-0180: One person, different roles in different branches (requested 2026-12-10)
+
+[Task file](0180-branches-and-roles.md). Users > a person > "Branches and roles" (superadmin only) sets every branch at once, e.g. administrator in two and staff in a third. Screens ask about the branch shown. No migration.
+
+## TASK-0182: Settings shows the default school stamp (2026-12-10)
+
+Asked: "why can't I see the stamp image default image on prod yet". A branch with no uploaded stamp already printed the built-in one on published cards, but Settings > Report signatures showed an empty box. The box and the preview on paper now show it, marked "Default". Uploading replaces it; removing an upload brings it back.

@@ -34,6 +34,7 @@ export function SignatureSlot({
   title,
   hint,
   src,
+  fallback = null,
   endpoint,
   canUpload = true,
   onChanged,
@@ -41,6 +42,8 @@ export function SignatureSlot({
   title: string;
   hint: string;
   src: string | null;
+  /// What is printed while nothing is uploaded, if anything is: shown, marked as the default, and not removable.
+  fallback?: string | null;
   /// POST sets the picture, DELETE removes it.
   endpoint: string;
   canUpload?: boolean;
@@ -80,10 +83,16 @@ export function SignatureSlot({
     <div role="group" aria-label={title} className="flex min-w-0 flex-col gap-2 rounded-2xl border border-line p-4">
       <p className="text-sm font-semibold text-fg">{title}</p>
       <p className="text-xs leading-relaxed text-fg-muted">{hint}</p>
-      <div className="mt-auto flex h-24 items-center justify-center rounded-xl border border-line bg-white p-2">
+      <div className="relative mt-auto flex h-24 items-center justify-center rounded-xl border border-line bg-white p-2">
         {src ? (
           // eslint-disable-next-line @next/next/no-img-element -- a data: address
           <img src={src} alt={`The uploaded ${what}`} className="max-h-full max-w-full object-contain" />
+        ) : fallback ? (
+          <>
+            {/* eslint-disable-next-line @next/next/no-img-element -- a data: address */}
+            <img src={fallback} alt={`The default ${what}`} className="max-h-full max-w-full object-contain" />
+            <span className="absolute right-2 top-1 text-xs font-semibold text-neutral-600">Default</span>
+          </>
         ) : (
           <span className="text-sm text-neutral-600">None uploaded</span>
         )}
