@@ -20,5 +20,7 @@ Every action in Results > Review was per card (one class and one subject), so pu
 
 ## Verification
 
-- [ ] unit: `tests/unit/review-bulk.spec.ts`.
-- [ ] browser (desktop and phone): `tests/e2e/results-screens.spec.ts`: class menu (approve, publish, cancel sends nothing), subject menu (lock one subject), Lock all, locked remarks closed, unlock with a reason, axe on the menu and the confirmation, no sideways scroll.
+- [x] unit: `tests/unit/review-bulk.spec.ts`.
+- [x] browser (desktop and phone): `tests/e2e/results-screens.spec.ts`: class menu (approve, publish, cancel sends nothing), subject menu (lock one subject), Lock all, locked remarks closed, unlock with a reason, axe on the menu and the confirmation, no sideways scroll.
+
+Run 2026-12-10: unit and results screens passed on desktop and phone.

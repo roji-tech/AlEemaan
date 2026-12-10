@@ -18,6 +18,8 @@ Remarks froze the moment any of a pupil's results for the term was Published, so
 
 ## Verification
 
-- [ ] API (`tests/api/report-card.spec.ts`): publish, then a save succeeds and is audited; lock, then a save is 409 and writes nothing; unlock, then a save succeeds.
-- [ ] browser (desktop and phone) (`tests/e2e/results-screens.spec.ts`): on a published card the box is enabled and "Remarks saved." appears; no "can no longer change" text.
-- [ ] browser, locked card: the box is disabled with the locked sentence (in the Lock all test of task 0177).
+- [x] API (`tests/api/report-card.spec.ts`): publish, then a save succeeds and is audited; lock, then a save is 409 and writes nothing; unlock, then a save succeeds.
+- [x] browser (desktop and phone) (`tests/e2e/results-screens.spec.ts`): on a published card the box is enabled and "Remarks saved." appears; no "can no longer change" text.
+- [x] browser, locked card: the box is disabled with the locked sentence (in the Lock all test of task 0177).
+
+Run 2026-12-10: report card API 7 passed; results screens passed on desktop and phone.

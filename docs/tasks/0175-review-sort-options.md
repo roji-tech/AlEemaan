@@ -16,5 +16,7 @@ The "Group by" box offered No grouping, Class then subjects, and Subject then cl
 
 ## Verification
 
-- [ ] unit: `tests/unit/review-view.spec.ts` (submission order: earliest first, drafts-only last, ties natural, input not reordered).
-- [ ] browser (desktop and phone): `tests/e2e/results-screens.spec.ts` (opens on class; the three options in this order; Submission Order gives the flat list; the card actions still work).
+- [x] unit: `tests/unit/review-view.spec.ts` (submission order: earliest first, drafts-only last, ties natural, input not reordered).
+- [x] browser (desktop and phone): `tests/e2e/results-screens.spec.ts` (opens on class; the three options in this order; Submission Order gives the flat list; the card actions still work).
+
+Run 2026-12-10: unit lane 1769 passed; results screens passed on desktop and phone.

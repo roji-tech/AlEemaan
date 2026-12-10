@@ -16,5 +16,7 @@ The stamp the school sent had to be uploaded by hand on every branch before a ca
 
 ## Verification
 
-- [ ] unit: `tests/unit/signatures.spec.ts` (the default is a transparent PNG of the expected size).
-- [ ] API: `tests/api/report-signatures.spec.ts` (default when none uploaded, own upload wins, removal restores it, switches remove it).
+- [x] unit: `tests/unit/signatures.spec.ts` (the default is a transparent PNG of the expected size).
+- [x] API: `tests/api/report-signatures.spec.ts` (default when none uploaded, own upload wins, removal restores it, switches remove it).
+
+Run 2026-12-10: unit lane and report signature API tests passed.
