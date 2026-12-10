@@ -37,6 +37,9 @@ import { armLabel, classLabel, isHiddenArm } from "@/lib/academics/class-label";
 import { ArchivedItems } from "@/components/academics/ArchivedItems";
 import { SubjectClassesDialog, type SubjectClasses } from "@/components/academics/SubjectClassesDialog";
 import { SubjectTeachersDialog, type TeacherTarget } from "@/components/academics/SubjectTeachersDialog";
+import { CategoriesDialog } from "@/components/academics/CategoriesDialog";
+import { SubjectCategoriesDialog, type SubjectRule } from "@/components/academics/SubjectCategoriesDialog";
+import { toneOf, type Category } from "@/components/academics/class-category-types";
 
 // The Academics page's lists and dialogs (Slice P1): classes with their arms and subjects, and the branch's subjects. Presentation only - the academics API
 // enforces who may read and change what, and every outcome (duplicate name, archived parent, signed out, offline) has its own honest message.
@@ -50,6 +53,8 @@ type Arm = {
   arabicText?: string | null;
   archivedAt: string | null;
   enrolments: number;
+  /// The arm's category (task 0162), or none.
+  categoryId?: string | null;
   /// The one who signs the arm's report cards, and all its class teachers (task 0152).
   classTeacher: { id: string; name: string } | null;
   classTeachers: { id: string; name: string; signs: boolean }[];
@@ -62,6 +67,8 @@ type ClassGroup = {
   arabicText?: string | null;
   archivedAt: string | null;
   subjectIds: string[];
+  /// For each subject: optional or required, and the categories it is for (none = every arm) (task 0162).
+  subjectRules?: SubjectRule[];
   arms: Arm[];
 };
 /// `department`: where the subject belongs, when the branch uses departments (task 0101 D7); set from the Departments tab.
@@ -138,6 +145,11 @@ export function ClassesPanel({
   const [notice, setNotice] = useNotice();
   // The class whose optional subjects are being set (task 0148).
   const [optionalOf, setOptionalOf] = useState<ClassGroup | null>(null);
+  // Class categories (task 0162): the branch's list, the window that manages them, the class whose subjects are being set by category and the list filter.
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [categoriesOpen, setCategoriesOpen] = useState(false);
+  const [subjectCatsOf, setSubjectCatsOf] = useState<ClassGroup | null>(null);
+  const [categoryFilter, setCategoryFilter] = useState("");
   const [editing, setEditing] = useState<Editing>(autoNew && view === "classes" && branch.canEdit ? { kind: "class", item: null } : null);
   useEffect(() => {
     if (autoNew) onAutoNewDone?.();
@@ -153,9 +165,10 @@ export function ClassesPanel({
   const layout = useCollectionView(`academics-${view}`, { defaultView: view === "classes" ? "grid" : "list", page, onPage: setPage });
 
   const load = useCallback(async () => {
-    const [g, s] = await Promise.all([
+    const [g, s, c] = await Promise.all([
       getJson(`/api/v1/academics/class-groups?branchId=${encodeURIComponent(branchId)}`),
       getJson(`/api/v1/academics/subjects?branchId=${encodeURIComponent(branchId)}`),
+      getJson(`/api/v1/academics/class-categories?branchId=${encodeURIComponent(branchId)}&includeArchived=true`),
     ]);
     if (!g.ok || !s.ok) {
       setError(say(g.ok ? s : g, "Couldn't load this branch."));
@@ -165,6 +178,8 @@ export function ClassesPanel({
     setGroups(g.data!.classGroups as ClassGroup[]);
     setUnmatched(g.data!.unmatchedEnrolments as number);
     setSubjects(s.data!.subjects as Subject[]);
+    // The categories are an extra: a list that cannot be read leaves the classes working as they were.
+    setCategories(c.ok ? (c.data!.categories as Category[]) : []);
   }, [branchId]);
 
   useEffect(() => {
@@ -252,9 +267,12 @@ export function ClassesPanel({
     setSearch("");
     setGap("");
     setTagFilter("");
+    setCategoryFilter("");
     setPage(1);
   };
-  const filtered = search.trim() !== "" || gap !== "" || tagFilter !== "";
+  const filtered = search.trim() !== "" || gap !== "" || tagFilter !== "" || categoryFilter !== "";
+  const liveCategories = categories.filter((c) => !c.archivedAt);
+  const categoryOf = (id: string | null | undefined) => categories.find((c) => c.id === id);
 
   const shownGroups = (groups ?? []).filter(
     (g) =>
@@ -263,7 +281,8 @@ export function ClassesPanel({
         same(g.arabicText ?? "", search) ||
         g.arms.some((a) => !isHiddenArm(a) && same(a.name, search)) ||
         g.subjectIds.some((id) => same(subjectName(id), search))) &&
-      (gap === "" || (gap === "noSubjects" ? g.subjectIds.length === 0 : g.arms.length === 0)),
+      (gap === "" || (gap === "noSubjects" ? g.subjectIds.length === 0 : g.arms.length === 0)) &&
+      (categoryFilter === "" || g.arms.some((a) => !a.archivedAt && a.categoryId === categoryFilter)),
   );
   const shownSubjects = (subjects ?? []).filter(
     (s) =>
@@ -307,6 +326,11 @@ export function ClassesPanel({
               <InfoTip tip="academics.classes" />
             </div>
             <div className="flex flex-wrap items-center gap-2">
+              {(branch.canEdit || liveCategories.length > 0) && (
+                <Button variant="secondary" onClick={() => setCategoriesOpen(true)}>
+                  Categories
+                </Button>
+              )}
               {branch.canEdit && (
                 <>
                   <Button variant="secondary" onClick={() => setBulk((b) => ({ open: true, key: b.key + 1 }))}>
@@ -321,7 +345,7 @@ export function ClassesPanel({
             searchValue={search}
             onSearch={(v) => (setSearch(v), setPage(1))}
             searchPlaceholder="Search classes, arms or subjects"
-            activeCount={gap === "" ? 0 : 1}
+            activeCount={(gap === "" ? 0 : 1) + (categoryFilter === "" ? 0 : 1)}
             onClear={clearFilters}
             trailing={
               <>
@@ -348,6 +372,14 @@ export function ClassesPanel({
                 { value: "noArms", label: "No arms yet" },
               ]}
             />
+            {liveCategories.length > 0 && (
+              <SelectField
+                label="Category"
+                value={categoryFilter}
+                onChange={(e) => (setCategoryFilter(e.target.value), setPage(1))}
+                options={[{ value: "", label: "All categories" }, ...liveCategories.map((c) => ({ value: c.id, label: c.name }))]}
+              />
+            )}
           </ListToolbar>
           {unmatched > 0 && (
             <p className="text-sm text-fg-muted">
@@ -426,6 +458,17 @@ export function ClassesPanel({
                             ariaLabel: `Subjects of ${g.name}`,
                             onClick: () => setEditing({ kind: "offerings", classGroup: g }),
                           },
+                          // Which categories of arm each subject is for (task 0162).
+                          ...(g.subjectIds.length > 0 && liveCategories.length > 0
+                            ? [
+                                {
+                                  id: "bycategory",
+                                  label: "Subjects by category",
+                                  ariaLabel: `Subjects by category for ${g.name}`,
+                                  onClick: () => setSubjectCatsOf(g),
+                                },
+                              ]
+                            : []),
                           // Which of them only some pupils take (task 0148).
                           ...(g.subjectIds.length > 0
                             ? [
@@ -482,7 +525,9 @@ export function ClassesPanel({
                     shownArms.length > 0 ? (
                       <ul aria-label={`Arms of ${g.name}`} className="flex flex-wrap gap-2">
                         {shownArms.map((a) => {
-                          const label = `${armLabel(a) || "Whole class"}${a.arabicText ? ` · ${a.arabicText}` : ""}${a.capacity ? ` · cap ${a.capacity}` : ""} · ${a.enrolments}`;
+                          const category = categoryOf(a.categoryId);
+                          const tone = TONE[category ? toneOf(category.colour) : "info"];
+                          const label = `${armLabel(a) || "Whole class"}${category ? ` · ${category.name}` : ""}${a.arabicText ? ` · ${a.arabicText}` : ""}${a.capacity ? ` · cap ${a.capacity}` : ""} · ${a.enrolments}`;
                           return (
                             <li key={a.id}>
                               {branch.canEdit ? (
@@ -490,14 +535,14 @@ export function ClassesPanel({
                                   type="button"
                                   onClick={() => setEditing({ kind: "arm", classGroup: g, item: a })}
                                   aria-label={`Edit arm ${armLabel(a) || "Whole class"} of ${g.name}`}
-                                  className={`relative z-10 inline-flex min-h-11 items-center gap-2 rounded-full border px-4 text-sm font-medium transition-colors hover:border-ring focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${TONE.info.chip}`}
+                                  className={`relative z-10 inline-flex min-h-11 items-center gap-2 rounded-full border px-4 text-sm font-medium transition-colors hover:border-ring focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${tone.chip}`}
                                 >
                                   {label}
-                                  <PencilIcon aria-hidden="true" className={`h-3.5 w-3.5 ${TONE.info.icon}`} />
+                                  <PencilIcon aria-hidden="true" className={`h-3.5 w-3.5 ${tone.icon}`} />
                                 </button>
                               ) : (
                                 <span
-                                  className={`inline-flex min-h-9 items-center rounded-full border px-4 text-sm font-medium ${TONE.info.chip}`}
+                                  className={`inline-flex min-h-9 items-center rounded-full border px-4 text-sm font-medium ${tone.chip}`}
                                 >
                                   {label}
                                 </span>
@@ -844,6 +889,20 @@ export function ClassesPanel({
         label="Arm name"
         initial={editing?.kind === "arm" ? (editing.item?.name ?? "") : ""}
         arabic={{ initial: editing?.kind === "arm" ? (editing.item?.arabicText ?? "") : "" }}
+        choice={
+          editing?.kind === "arm" && (liveCategories.length > 0 || editing.item?.categoryId)
+            ? {
+                label: "Category",
+                initial: editing.item?.categoryId ?? "",
+                options: [
+                  { value: "", label: "No category" },
+                  ...categories
+                    .filter((c) => !c.archivedAt || c.id === editing.item?.categoryId)
+                    .map((c) => ({ value: c.id, label: c.archivedAt ? `${c.name} (archived)` : c.name })),
+                ],
+              }
+            : undefined
+        }
         submitLabel={editing?.kind === "arm" && editing.item ? "Save" : "Add arm"}
         // Archive takes a named arm out of use and can be undone under "Archived" (task 0139); the server refuses while pupils sit in it.
         onArchive={
@@ -871,14 +930,19 @@ export function ClassesPanel({
             : undefined
         }
         onClose={() => setEditing(null)}
-        onSubmit={async (name, _extra, _toggled, arabicText) => {
+        onSubmit={async (name, _extra, _toggled, arabicText, chosen) => {
           if (editing?.kind !== "arm") return null;
           const reply = editing.item
-            ? await sendJson(`/api/v1/academics/arms/${editing.item.id}`, "PATCH", { name, arabicText })
+            ? await sendJson(`/api/v1/academics/arms/${editing.item.id}`, "PATCH", {
+                name,
+                arabicText,
+                ...((editing.item.categoryId ?? "") !== chosen ? { categoryId: chosen === "" ? null : chosen } : {}),
+              })
             : await sendJson("/api/v1/academics/arms", "POST", {
                 classGroupId: editing.classGroup.id,
                 name,
                 ...(arabicText ? { arabicText } : {}),
+                ...(chosen ? { categoryId: chosen } : {}),
               });
           if (reply.ok) await done(`Arm ${name} ${editing.item ? "saved" : "added"}.`);
           return reply;
@@ -1005,6 +1069,22 @@ export function ClassesPanel({
         onDone={(text) => done(text)}
       />
       <OptionalSubjectsDialog classGroup={optionalOf} onClose={() => setOptionalOf(null)} />
+      <CategoriesDialog
+        open={categoriesOpen}
+        branchId={branchId}
+        canEdit={branch.canEdit}
+        onClose={() => setCategoriesOpen(false)}
+        onChanged={() => void load()}
+      />
+      <SubjectCategoriesDialog
+        classGroup={
+          subjectCatsOf ? { id: subjectCatsOf.id, name: subjectCatsOf.name, subjectRules: subjectCatsOf.subjectRules ?? [] } : null
+        }
+        subjects={(subjects ?? []).map((s) => ({ id: s.id, name: s.name }))}
+        categories={categories}
+        onClose={() => setSubjectCatsOf(null)}
+        onChanged={() => void load()}
+      />
       <OfferingsDialog
         key={editing?.kind === "offerings" ? editing.classGroup.id : "none"}
         classGroup={editing?.kind === "offerings" ? editing.classGroup : null}
@@ -1018,6 +1098,7 @@ export function ClassesPanel({
 
 type Extra = { label: string; hint?: string; maxLength: number; initial: string };
 type Arabic = { initial: string; placeholder?: string };
+type Choice = { label: string; initial: string; options: { value: string; label: string }[] };
 
 function NameDialog({
   open,
@@ -1027,6 +1108,7 @@ function NameDialog({
   extra,
   toggle,
   arabic,
+  choice,
   onDelete,
   onArchive,
   submitLabel,
@@ -1048,18 +1130,21 @@ function NameDialog({
   onClose: () => void;
   /// The optional Arabic name (task 0138), under the name; its text is the fourth argument of `onSubmit` ("" = none).
   arabic?: Arabic;
-  onSubmit: (name: string, extra: string, toggled: boolean, arabicText: string) => Promise<Reply | null>;
+  /// A choice under the fields (the arm's category, task 0162); the chosen value is the fifth argument of `onSubmit` ("" = none).
+  choice?: Choice;
+  onSubmit: (name: string, extra: string, toggled: boolean, arabicText: string, chosen: string) => Promise<Reply | null>;
 }) {
   return (
     <Dialog open={open} onClose={onClose} title={title}>
       {open && (
         <NameForm
-          key={`${title}|${initial}|${extra?.initial ?? ""}|${arabic?.initial ?? ""}`}
+          key={`${title}|${initial}|${extra?.initial ?? ""}|${arabic?.initial ?? ""}|${choice?.initial ?? ""}`}
           label={label}
           initial={initial}
           extra={extra}
           toggle={toggle}
           arabic={arabic}
+          choice={choice}
           onDelete={onDelete}
           onArchive={onArchive}
           submitLabel={submitLabel}
@@ -1077,6 +1162,7 @@ function NameForm({
   extra,
   toggle,
   arabic,
+  choice,
   onDelete,
   onArchive,
   submitLabel,
@@ -1092,8 +1178,10 @@ function NameForm({
   submitLabel: string;
   onClose: () => void;
   arabic?: Arabic;
-  onSubmit: (name: string, extra: string, toggled: boolean, arabicText: string) => Promise<Reply | null>;
+  choice?: Choice;
+  onSubmit: (name: string, extra: string, toggled: boolean, arabicText: string, chosen: string) => Promise<Reply | null>;
 }) {
+  const [chosen, setChosen] = useState(choice?.initial ?? "");
   const [toggled, setToggled] = useState(false);
   const [arabicName, setArabicName] = useState(arabic?.initial ?? "");
   const [arabicProblem, setArabicProblem] = useState<string | null>(null);
@@ -1111,7 +1199,7 @@ function NameForm({
     setPending(true);
     setSecondProblem(null);
     setArabicProblem(null);
-    const reply = await onSubmit(trimmed, second.trim(), toggled, arabicName.trim());
+    const reply = await onSubmit(trimmed, second.trim(), toggled, arabicName.trim(), chosen);
     setPending(false);
     if (reply && !reply.ok) {
       setSecondProblem(problemFor(reply, "gradeLabel") ?? null);
@@ -1152,6 +1240,15 @@ function NameForm({
           maxLength={extra.maxLength}
           disabled={pending}
           autoComplete="off"
+        />
+      )}
+      {choice && (
+        <SelectField
+          label={choice.label}
+          value={chosen}
+          onChange={(e) => setChosen(e.target.value)}
+          options={choice.options}
+          disabled={pending}
         />
       )}
       {toggle && (

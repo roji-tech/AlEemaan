@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db";
+import { offeredTo, offeringRule } from "@/lib/academics/arm-subjects";
 import { classLabel } from "@/lib/academics/class-label";
 import { ConflictError, addOfferings } from "@/lib/academics/structure";
 import { addEntriesToBranch, availableForBranch } from "@/lib/academics/subject-catalog";
@@ -95,24 +96,30 @@ const teachersOf = (assignments: Awaited<ReturnType<typeof assignmentsWhere>>, a
 
 /// Every subject of one arm's class with who teaches it there. `null` for an arm that is not a live arm of this branch.
 export async function armSubjectTeachers(branchId: string, classArmId: string): Promise<Teachers | null> {
-  const arm = await prisma.classArm.findFirst({ where: { id: classArmId, branchId, archivedAt: null }, select: { classGroupId: true } });
+  const arm = await prisma.classArm.findFirst({
+    where: { id: classArmId, branchId, archivedAt: null },
+    select: { classGroupId: true, categoryId: true },
+  });
   if (!arm) return null;
   const [offerings, assignments, staff] = await Promise.all([
     prisma.subjectOffering.findMany({
       where: { branchId, classGroupId: arm.classGroupId, subject: { archivedAt: null } },
       orderBy: [{ sortOrder: { sort: "asc", nulls: "last" } }, { createdAt: "asc" }, { id: "asc" }],
-      select: { subject: { select: { id: true, name: true } } },
+      select: { ...offeringRule, subject: { select: { id: true, name: true } } },
     }),
     assignmentsWhere(branchId, { classArmId }),
     assignable(branchId),
   ]);
   return {
-    rows: offerings.map(({ subject }) => ({
-      armId: classArmId,
-      subjectId: subject.id,
-      title: subject.name,
-      teachers: teachersOf(assignments, classArmId, subject.id),
-    })),
+    // Task 0162: only the subjects this arm's category studies.
+    rows: offerings
+      .filter((o) => offeredTo(o, arm.categoryId))
+      .map(({ subject }) => ({
+        armId: classArmId,
+        subjectId: subject.id,
+        title: subject.name,
+        teachers: teachersOf(assignments, classArmId, subject.id),
+      })),
     staff,
   };
 }
@@ -126,10 +133,15 @@ export async function subjectArmTeachers(branchId: string, subjectId: string): P
       where: { branchId, subjectId, classGroup: { archivedAt: null } },
       orderBy: [{ classGroup: { sortOrder: "asc" } }, { classGroup: { name: "asc" } }],
       select: {
+        ...offeringRule,
         classGroup: {
           select: {
             name: true,
-            arms: { where: { archivedAt: null }, orderBy: { name: "asc" }, select: { id: true, name: true, isDefault: true } },
+            arms: {
+              where: { archivedAt: null },
+              orderBy: { name: "asc" },
+              select: { id: true, name: true, isDefault: true, categoryId: true },
+            },
           },
         },
       },
@@ -138,13 +150,16 @@ export async function subjectArmTeachers(branchId: string, subjectId: string): P
     assignable(branchId),
   ]);
   return {
-    rows: offerings.flatMap(({ classGroup }) =>
-      classGroup.arms.map((a) => ({
-        armId: a.id,
-        subjectId,
-        title: classLabel(classGroup.name, a),
-        teachers: teachersOf(assignments, a.id, subjectId),
-      })),
+    // Task 0162: only the arms whose category studies this subject.
+    rows: offerings.flatMap((offering) =>
+      offering.classGroup.arms
+        .filter((a) => offeredTo(offering, a.categoryId))
+        .map((a) => ({
+          armId: a.id,
+          subjectId,
+          title: classLabel(offering.classGroup.name, a),
+          teachers: teachersOf(assignments, a.id, subjectId),
+        })),
     ),
     staff,
   };
