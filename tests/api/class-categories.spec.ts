@@ -157,3 +157,34 @@ test("only an administrator of the class's branch sets a subject's categories, w
   expect((await setSubject(admin.cookie, w.group.id, w.subject.id, [...own, ...own])).status).toBe(400);
   expect(await db.subjectOfferingCategory.count()).toBe(0);
 });
+
+test("the arm's choices come with last session's, how many subjects are required, and the category's fewest and most", async () => {
+  const w = await resultsWorld(home.id);
+  const admin = await asRole(Role.ADMIN);
+  const made = await make(admin.cookie, "Science", { minSubjects: 2, maxSubjects: 3 });
+  const science = made.json.data.category as { id: string };
+  await setArm(admin.cookie, w.arm.id, science.id);
+  const french = await db.subject.create({ data: { branchId: home.id, name: "French" } });
+  const gone = await db.subject.create({ data: { branchId: home.id, name: "Latin" } });
+  await db.subjectOffering.create({ data: { branchId: home.id, classGroupId: w.group.id, subjectId: french.id, isOptional: true } });
+  // two sessions ago the pupil took Latin; last session French and Latin, which this class no longer offers
+  const earlier = async (label: string, year: number, subjectIds: string[]) => {
+    const session = await db.academicSession.create({
+      data: { branchId: home.id, label, startDate: new Date(`${year}-09-01`), endDate: new Date(`${year + 1}-07-31`), status: "CLOSED" },
+    });
+    const enrolment = await db.studentEnrollment.create({
+      data: { branchId: home.id, studentId: w.student.id, sessionId: session.id, className: "Before", status: "ACTIVE" },
+    });
+    await db.enrollmentOptionalSubject.createMany({
+      data: subjectIds.map((subjectId) => ({ branchId: home.id, enrollmentId: enrolment.id, subjectId, byUserId: admin.user.id })),
+    });
+  };
+  await earlier("2024/2025", 2024, [gone.id]);
+  await earlier("2025/2026", 2025, [french.id, gone.id]);
+
+  const res = await api(`/api/v1/academics/arms/${w.arm.id}/optional-subjects`, { cookie: admin.cookie });
+  expect(res.status, res.text).toBe(200);
+  expect(res.json.data.required).toBe(1);
+  expect(res.json.data.category).toEqual({ name: "Science", min: 2, max: 3 });
+  expect(res.json.data.pupils).toMatchObject([{ id: w.student.id, chosen: [], previous: [french.id] }]);
+});

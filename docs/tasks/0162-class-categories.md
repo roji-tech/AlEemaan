@@ -77,7 +77,8 @@ Live category names are unique per branch, ignoring case. Fewest and most are ch
 - Academics > Classes (already list and grid): a **Categories** window; the arm form gets a Category field; arms show their category colour; filter by category.
 - Class **Subjects by category** window: one row per subject, for every arm or Required / Optional / Not offered for each category. "Copy from another class". Built as the list only: a subject-by-category grid did not fit a phone and added nothing the list does not do.
 - A change that makes a subject optional for an arm never takes it from anyone: pupils who took it as required stay ticked; where the arm did not study it, only pupils who already have marks are ticked.
-- Arm page: **Choose subjects**, grid and list.
+- Arm page: **Choose pupils** opens the chooser with three views: By subject (as before), By pupil, Grid. Also opened from the mark sheet; a pupil's file still shows that one pupil's subjects.
+- "Last session's choices" are each pupil's latest earlier enrolment, limited to subjects that are still optional for the arm; they are only added, never used to take a subject away.
 
 ## 4. Releases
 
@@ -93,5 +94,5 @@ Live category names are unique per branch, ignoring case. Fewest and most are ch
 ## 6. Verification
 
 - [x] Release 1: the migration applies to an empty database and to one with rows; the schema matches it; duplicate live names, wrong limits and unknown categories are refused; a link goes with its offering; build, unit (1733) and branch, structure and subject API tests (116) passed on 2026-12-05
-- [ ] Release 2: the subject function for each kind of arm; every reader; guards; permissions; other branch
-- [ ] Release 3: grid and list, computer and phone, both themes, axe
+- [x] Release 2: the subject function for each kind of arm; every reader; guards; permissions; other branch (unit and API tests, 2026-12-10)
+- [x] Release 3: grid and list, computer and phone, both themes, axe (browser tests, 2026-12-10)

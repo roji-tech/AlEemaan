@@ -417,3 +417,5 @@ Who may read which pupil is one rule (`lib/students/visibility.ts`; `placedIn` a
 | `academics/ClassesPanel.tsx` | Category button, filter by category, arm chips in the category's colour, a Category field on the arm form (and on the class form for a class without arms), "Subjects by category" on a class. |
 | `academics/OptionalSubjectsDialog.tsx` | A subject set by category has no switch here; it says where it is changed. |
 | `academics/StaffPanel.tsx`, `users/TeachingPresetFields.tsx` | An arm offers only the subjects it studies (`studiedByArm`). |
+| `teaching/OptionalChooser.tsx` | Who takes an arm's optional subjects, in three views: by subject, by pupil, or a grid (release 3). "Add last session's choices" ticks what pupils took the session before (it only adds). Everything stays pending until Save, which sends only what changed. |
+| `teaching/OptionalViews.tsx` | `PupilCards` (a card per pupil with switches, their subject count with the category's warning, "Copy to others") and `ChoiceGrid` (pupils by subjects, tick a whole column or row). A saved choice that unpublished marks hold can't be taken off. |

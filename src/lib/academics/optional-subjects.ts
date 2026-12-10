@@ -81,7 +81,10 @@ export async function optionalCounts(armIds: readonly string[]): Promise<Map<str
 }
 
 const activeSession = (branchId: string, db: Db) =>
-  db.academicSession.findFirst({ where: { branchId, status: "ACTIVE", archivedAt: null }, select: { id: true, label: true } });
+  db.academicSession.findFirst({
+    where: { branchId, status: "ACTIVE", archivedAt: null },
+    select: { id: true, label: true, startDate: true },
+  });
 
 const liveArm = (branchId: string, classArmId: string, db: Db) =>
   db.classArm.findFirst({
@@ -92,7 +95,19 @@ const liveArm = (branchId: string, classArmId: string, db: Db) =>
 /// A mark that is not published yet holds the choice in place, so no pupil is left with unfinished marks in a subject they are said not to take.
 const UNPUBLISHED = ["DRAFT", "SUBMITTED", "APPROVED"] as const;
 
-/// One arm's optional subjects, its pupils of the active session, what each has chosen, and which choices unpublished marks hold. `null`: no such arm.
+/// What each pupil had chosen the session before this one (their latest earlier enrolment, in whichever arm it was).
+async function choicesBefore(branchId: string, studentIds: string[], startDate: Date) {
+  const rows = await prisma.studentEnrollment.findMany({
+    where: { branchId, studentId: { in: studentIds }, session: { startDate: { lt: startDate } } },
+    orderBy: [{ session: { startDate: "desc" } }, { id: "desc" }],
+    distinct: ["studentId"],
+    select: { studentId: true, optionalSubjects: { select: { subjectId: true } } },
+  });
+  return new Map(rows.map((r) => [r.studentId, r.optionalSubjects.map((c) => c.subjectId)]));
+}
+
+/// One arm's optional subjects, its pupils of the active session, what each has chosen (now, and the session before), and which choices unpublished marks hold. With them, what the count
+/// per pupil needs: how many subjects the arm studies as required, and its category's fewest and most. `null`: no such arm.
 export async function armChoices(branchId: string, classArmId: string) {
   const arm = await liveArm(branchId, classArmId, prisma);
   if (!arm) return null;
@@ -104,8 +119,17 @@ export async function armChoices(branchId: string, classArmId: string) {
       select: { ...offeringRule, subject: { select: { id: true, name: true } } },
     }),
   ]);
-  const subjects = offerings.filter((o) => offeredTo(o, arm.categoryId)?.optional).map((o) => o.subject);
-  if (!session) return { session: null, subjects, pupils: [] };
+  const studied = offerings.map((o) => ({ subject: o.subject, how: offeredTo(o, arm.categoryId) })).filter((o) => o.how);
+  const subjects = studied.filter((o) => o.how!.optional).map((o) => o.subject);
+  const required = studied.length - subjects.length;
+  const found = arm.categoryId
+    ? await prisma.classCategory.findFirst({
+        where: { id: arm.categoryId, branchId, archivedAt: null },
+        select: { name: true, minSubjects: true, maxSubjects: true },
+      })
+    : null;
+  const category = found && { name: found.name, min: found.minSubjects, max: found.maxSubjects };
+  if (!session) return { session: null, subjects, required, category, pupils: [] };
   const enrolments = await prisma.studentEnrollment.findMany({
     where: { branchId, sessionId: session.id, classArmId, status: "ACTIVE", student: LIVE_PUPIL },
     orderBy: [{ student: { lastName: "asc" } }, { student: { firstName: "asc" } }, { student: { id: "asc" } }],
@@ -124,14 +148,23 @@ export async function armChoices(branchId: string, classArmId: string) {
     },
     select: { studentId: true, subjectId: true },
   });
+  const before = await choicesBefore(
+    branchId,
+    enrolments.map((e) => e.student.id),
+    session.startDate,
+  );
+  const stillOptional = new Set(subjects.map((s) => s.id));
   return {
     session: session.label,
     subjects,
+    required,
+    category,
     pupils: enrolments.map(({ student, optionalSubjects }) => ({
       id: student.id,
       name: [student.firstName, student.middleName, student.lastName].filter(Boolean).join(" "),
       admissionNo: student.admissionNo,
       chosen: optionalSubjects.map((c) => c.subjectId),
+      previous: (before.get(student.id) ?? []).filter((id) => stillOptional.has(id)),
       held: [...new Set(held.filter((r) => r.studentId === student.id).map((r) => r.subjectId))],
     })),
   };
@@ -271,7 +304,9 @@ export async function setSubjectOptional(
     });
     if (!offering) return null;
     if (offering._count.categories > 0)
-      throw new ConflictError(`${offering.subject.name} is set by category for this class. Change it under the class's Subjects by category.`);
+      throw new ConflictError(
+        `${offering.subject.name} is set by category for this class. Change it under the class's Subjects by category.`,
+      );
     await tx.subjectOffering.update({ where: { id: offering.id }, data: { isOptional: input.optional } });
     let added = 0;
     const session = input.optional ? await activeSession(branchId, tx) : null;
