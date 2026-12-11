@@ -989,7 +989,7 @@
 
 ## TASK-0180: One person, different roles in different branches (requested 2026-12-10)
 
-[Task file](0180-branches-and-roles.md). Users > a person > "Branches and roles" (superadmin only) sets every branch at once, e.g. administrator in two and staff in a third. Screens ask about the branch shown. No migration. The menu item has a building icon, like the others in that list.
+[Task file](0180-branches-and-roles.md). Users > a person > "Branches and roles" (superadmin only) sets every branch at once, e.g. administrator in two and staff in a third. Screens ask about the branch shown. No migration. The menu item has a building icon, like the others in that list. The list is tall enough to show every action without scrolling.
 
 ## TASK-0182: Settings shows the default school stamp (2026-12-10)
 
