@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { test, expect } from "../support/fixtures";
 import { Role, createUser, db, resetDatabase, seedInstance } from "../support/db";
-import { rowAction, signInThroughUi } from "./helpers";
+import { rowAction, signInThroughUi, openRowActions } from "./helpers";
 
 // Task 0180 in a real browser: a superadmin makes someone an administrator of two branches while they stay a teacher in a third, and that person's screens follow the branch.
 
@@ -35,6 +35,10 @@ test("administrator in two branches, teacher in a third: set in one window, and 
 
   await signInThroughUi(page, boss);
   await page.goto("/users");
+  // The whole list shows without scrolling: it used to stop short and hide History.
+  await openRowActions(page, "Tola Ade");
+  const menu = page.locator("ul", { has: page.getByRole("button", { name: "Standing history of Tola Ade" }) }).last();
+  expect(await menu.evaluate((ul) => ul.scrollHeight - ul.clientHeight)).toBeLessThanOrEqual(0);
   await rowAction(page, "Branches and roles for Tola Ade");
   const dialog = page.getByRole("dialog", { name: "Branches and roles for Tola Ade" });
   await expect(dialog.getByLabel(c.name)).toHaveValue("TEACHING_STAFF");
