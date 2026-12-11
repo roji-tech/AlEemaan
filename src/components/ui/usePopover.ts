@@ -90,7 +90,7 @@ export function usePopover() {
 
 /// Where the list sits: right edge under (or over) the button, never wider than the screen, and tall enough to scroll rather than run off it.
 export const POPOVER_LIST =
-  "absolute right-0 z-30 scroll-mt-20 scroll-mb-40 max-h-[min(20rem,70vh)] w-max min-w-56 max-w-[min(22rem,calc(100vw-1.5rem))] overflow-y-auto rounded-xl border border-line bg-surface py-1 shadow-menu";
+  "absolute right-0 z-30 scroll-mt-20 scroll-mb-40 max-h-[min(28rem,70vh)] w-max min-w-56 max-w-[min(22rem,calc(100vw-1.5rem))] overflow-y-auto rounded-xl border border-line bg-surface py-1 shadow-menu";
 
 export const popoverSide = (up: boolean): string => (up ? "bottom-full mb-1.5" : "top-full mt-1.5");
 
