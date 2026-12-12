@@ -15,6 +15,8 @@ export type SampleInput = {
   subjects: readonly SampleSubject[];
   /// What each subject is marked out of.
   totalMax: number;
+  /// The CAs of the scheme the card is drawn with, so a template that shows each CA has its headings in the sample (task 0183). Empty or left out: none.
+  caParts?: { name: string; max: number }[];
   traits: { id: string; title: string; showSign: boolean; traits: { id: string; name: string }[] }[];
   legend: Card["legend"];
   layout: NonNullable<Card["layout"]>;
@@ -41,6 +43,7 @@ export function sampleCard(input: SampleInput): Card {
       name: s.name,
       arabicText: s.arabicText ?? null,
       caTotal: 0,
+      ...(input.caParts?.length ? { parts: input.caParts.map((p) => ({ name: p.name, max: p.max, score: 0 })) } : {}),
       exam: 0,
       total: 0,
       max: input.totalMax,

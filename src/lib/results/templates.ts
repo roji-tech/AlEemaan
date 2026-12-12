@@ -384,6 +384,7 @@ const optionsSchema = z.strictObject({
   nextTermDate: z.boolean().optional(),
   classArm: z.boolean().optional(),
   verifyLinks: z.boolean().optional(),
+  eachCa: z.boolean().optional(),
 });
 const layoutCodeSchema = z.enum(LAYOUT_CODES).nullable();
 const idSchema = z.string().trim().min(1).max(64);

@@ -1,6 +1,7 @@
 import type { Card } from "@/components/results/ReportCard";
 import { classText } from "@/lib/academics/report-card-rules";
 import { heightPixels, type CardSignature, type SignatureKind } from "@/lib/signatures/rules";
+import { columnsToShow, partFor } from "@/lib/results/each-ca";
 
 /// The signature images of one box (task 0146), carried in the file itself. Only a PNG data: address is ever written.
 const images = (...list: [SignatureKind, CardSignature | null | undefined][]) => {
@@ -21,12 +22,15 @@ const images = (...list: [SignatureKind, CardSignature | null | undefined][]) =>
  */
 export function generateReportCardHtml(card: Card, origin: string): string {
   const s = card.summary;
+  // "Show each CA" (task 0183): one column per CA in place of the CA total, when the template says so.
+  const caCols = columnsToShow(card.layout?.options, card.subjects);
+  const caCell = (value: string) => `<td style="padding: 8px 12px; border-bottom: 1px solid #e2e8f0; text-align: right;">${value}</td>`;
   const subjectsRows = card.subjects
     .map(
       (sub) => `
       <tr>
         <td style="padding: 8px 12px; border-bottom: 1px solid #e2e8f0; font-weight: 600;">${escapeHtml(sub.name)}</td>
-        <td style="padding: 8px 12px; border-bottom: 1px solid #e2e8f0; text-align: right;">${sub.caTotal}</td>
+        ${caCols.length > 0 ? caCols.map((col) => caCell(String(partFor(sub, col)?.score ?? "—"))).join("") : caCell(String(sub.caTotal))}
         <td style="padding: 8px 12px; border-bottom: 1px solid #e2e8f0; text-align: right;">${sub.exam}</td>
         <td style="padding: 8px 12px; border-bottom: 1px solid #e2e8f0; text-align: right; font-weight: 700;">${sub.total} <span style="font-size: 11px; font-weight: 400; color: #64748b;">/${sub.max}</span></td>
         <td style="padding: 8px 12px; border-bottom: 1px solid #e2e8f0; text-align: center; font-weight: 700;">${escapeHtml(sub.gradeLetter)}</td>
@@ -40,7 +44,7 @@ export function generateReportCardHtml(card: Card, origin: string): string {
         (sub) => `
       <tr>
         <td style="padding: 8px 12px; border-bottom: 1px solid #e2e8f0; font-weight: 600;">${escapeHtml(sub.name)}</td>
-        <td colspan="5" style="padding: 8px 12px; border-bottom: 1px solid #e2e8f0; color: #64748b;">Not offered</td>
+        <td colspan="${4 + Math.max(1, caCols.length)}" style="padding: 8px 12px; border-bottom: 1px solid #e2e8f0; color: #64748b;">Not offered</td>
       </tr>`,
       ),
     );
@@ -243,7 +247,13 @@ export function generateReportCardHtml(card: Card, origin: string): string {
       <thead>
         <tr>
           <th style="text-align: left;">Subject</th>
-          <th style="text-align: right;">CA Score</th>
+          ${
+            caCols.length > 0
+              ? caCols
+                  .map((col) => `<th style="text-align: right;">${escapeHtml(col.name)}${col.max !== null ? ` (${col.max})` : ""}</th>`)
+                  .join("")
+              : '<th style="text-align: right;">CA Score</th>'
+          }
           <th style="text-align: right;">Exam Score</th>
           <th style="text-align: right;">Total Mark</th>
           <th style="text-align: center;">Grade</th>
@@ -251,7 +261,7 @@ export function generateReportCardHtml(card: Card, origin: string): string {
         </tr>
       </thead>
       <tbody>
-        ${subjectsRows || '<tr><td colspan="6" style="text-align: center; padding: 16px; color: #64748b;">No published results for this term.</td></tr>'}
+        ${subjectsRows || '<tr><td colspan="${5 + Math.max(1, caCols.length)}" style="text-align: center; padding: 16px; color: #64748b;">No published results for this term.</td></tr>'}
       </tbody>
     </table>
 

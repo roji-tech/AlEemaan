@@ -21,8 +21,8 @@ export type TemplateFormMode = { kind: "new" } | { kind: "edit"; template: Templ
 const NEW_SCHEME = "__new";
 /// What a layout shows when the template names it and says nothing more (the layouts' own defaults).
 const LAYOUT_DEFAULTS: Record<string, Required<LayoutOptions>> = {
-  DEFAULT: { logo: true, signatureLine: true, nextTermDate: true, classArm: false, verifyLinks: false },
-  LEGACY: { logo: true, signatureLine: false, nextTermDate: false, classArm: false, verifyLinks: false },
+  DEFAULT: { logo: true, signatureLine: true, nextTermDate: true, classArm: false, verifyLinks: false, eachCa: false },
+  LEGACY: { logo: true, signatureLine: false, nextTermDate: false, classArm: false, verifyLinks: false, eachCa: false },
 };
 const optionsFor = (code: string, own: LayoutOptions | null): Required<LayoutOptions> => ({
   ...(LAYOUT_DEFAULTS[code] ?? LAYOUT_DEFAULTS.DEFAULT),
@@ -164,7 +164,8 @@ export function TemplateFormDialog({
               </div>
             )}
             <p className="text-xs text-fg-muted">
-              The look is read when a card is drawn, so a change also shows on this class&apos;s earlier terms. The marks never change.
+              A change shows on every term not yet published. Terms already published keep the look they were published with, and the marks
+              never change. Earlier looks of a template can be restored from its menu.
             </p>
           </fieldset>
           <SelectField
