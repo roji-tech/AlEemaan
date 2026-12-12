@@ -68,6 +68,7 @@ const layoutOptions = z.strictObject({
   nextTermDate: z.boolean().optional(),
   classArm: z.boolean().optional(),
   verifyLinks: z.boolean().optional(),
+  eachCa: z.boolean().optional(),
 });
 
 export const schoolTemplateInput = z.strictObject({

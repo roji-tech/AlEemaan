@@ -6,6 +6,7 @@ import type { Card } from "@/components/results/ReportCard";
 import { SignatureImage } from "@/components/signatures/SignatureImage";
 import { classText } from "@/lib/academics/report-card-rules";
 import { cardHeader, splitBrand } from "@/lib/results/card-header";
+import { COMPACT_FROM, columnSum, columnsToShow, partFor } from "@/lib/results/each-ca";
 
 // The school's four printed report cards (task 0116, redrawn in 0165 and 0166): pre-school, basic, junior secondary and senior secondary. One component draws all four from the card's data, so the
 // subjects, the trait groups, the grade legend and the dates come from the class's template and the pupil's results, never from a list written here. The order and the wording follow the paper
@@ -170,6 +171,18 @@ export function TemplateReportCard({ card, origin }: { card: Card; origin: strin
   const att = card.attendance;
   const scaleLine = TRAIT_SCALE.map((t) => `${t.rating} ${t.label}`).join(" · ");
   const hasAnnual = card.subjects.some((x) => x.annual !== null && x.annual !== undefined);
+  // "Show each CA" (task 0183): one column for every CA in place of the CA total, when the template says so and the card carries the parts.
+  const caCols = columnsToShow(card.layout?.options, card.subjects);
+  const each = caCols.length > 0;
+  const caCell = caCols.length >= COMPACT_FROM ? `${CELL} text-[10px] print:text-[8px]` : CELL;
+  const tableWidth =
+    !each || caCols.length <= 2
+      ? "min-w-[640px]"
+      : caCols.length <= 4
+        ? "min-w-[760px]"
+        : caCols.length <= 7
+          ? "min-w-[900px]"
+          : "min-w-[1040px]";
   /// How many columns follow the total: the earlier terms, the annual figures, position, grade, remark and signature.
   const afterTotal = Math.max(1, earlier.length + (hasAnnual && earlier.length > 0 ? 2 : 0) + 1 + (secondary ? 1 : 0) + 2);
 
@@ -334,7 +347,7 @@ export function TemplateReportCard({ card, origin }: { card: Card; origin: strin
             tabIndex={0}
             className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1a6b5a] print:overflow-visible"
           >
-            <table className="w-full min-w-[640px] border-collapse text-center print:min-w-0 print:text-[9.5px]">
+            <table className={`w-full ${tableWidth} border-collapse text-center print:min-w-0 print:text-[9.5px]`}>
               <caption className="sr-only">Subjects, marks and grades</caption>
               <thead>
                 <tr className={`${BAND} print:break-inside-avoid`}>
@@ -344,9 +357,20 @@ export function TemplateReportCard({ card, origin }: { card: Card; origin: strin
                   <th scope="col" className={CELL}>
                     <span className={UP}>Mark obtainable</span>
                   </th>
-                  <th scope="col" className={CELL}>
-                    <span className={UP}>CA score</span>
-                  </th>
+                  {each ? (
+                    caCols.map((col) => (
+                      <th key={col.name} scope="col" className={caCell}>
+                        <span className={UP}>
+                          {col.name}
+                          {col.max !== null ? ` (${fmt(col.max)})` : ""}
+                        </span>
+                      </th>
+                    ))
+                  ) : (
+                    <th scope="col" className={CELL}>
+                      <span className={UP}>CA score</span>
+                    </th>
+                  )}
                   <th scope="col" className={CELL}>
                     <span className={UP}>Exam score</span>
                   </th>
@@ -397,7 +421,18 @@ export function TemplateReportCard({ card, origin }: { card: Card; origin: strin
                       {x.name}
                     </th>
                     <td className={CELL}>{fmt(x.max)}</td>
-                    <td className={CELL}>{mark(x.caTotal)}</td>
+                    {each ? (
+                      caCols.map((col) => {
+                        const part = partFor(x, col);
+                        return (
+                          <td key={col.name} className={caCell}>
+                            {part ? mark(part.score) : "—"}
+                          </td>
+                        );
+                      })
+                    ) : (
+                      <td className={CELL}>{mark(x.caTotal)}</td>
+                    )}
                     <td className={CELL}>{mark(x.exam)}</td>
                     <td className={`${CELL} font-bold`}>{mark(x.total)}</td>
                     {earlier.map((t) => {
@@ -426,7 +461,7 @@ export function TemplateReportCard({ card, origin }: { card: Card; origin: strin
                     <th scope="row" className={`${CELL} text-left font-semibold`}>
                       {n.name}
                     </th>
-                    <td className={`${CELL} italic`} colSpan={4 + afterTotal}>
+                    <td className={`${CELL} italic`} colSpan={3 + Math.max(1, caCols.length) + afterTotal}>
                       Not offered
                     </td>
                   </tr>
@@ -436,7 +471,18 @@ export function TemplateReportCard({ card, origin }: { card: Card; origin: strin
                     TOTAL
                   </th>
                   <td className={CELL}>{fmt(sumOf((x) => x.max))}</td>
-                  <td className={CELL}>{mark(sumOf((x) => x.caTotal))}</td>
+                  {each ? (
+                    caCols.map((col) => {
+                      const sum = columnSum(card.subjects, col);
+                      return (
+                        <td key={col.name} className={caCell}>
+                          {card.blank ? "" : sum === null ? "—" : fmt(sum)}
+                        </td>
+                      );
+                    })
+                  ) : (
+                    <td className={CELL}>{mark(sumOf((x) => x.caTotal))}</td>
+                  )}
                   <td className={CELL}>{mark(sumOf((x) => x.exam))}</td>
                   <td className={CELL}>{mark(s.totalScore)}</td>
                   {/* The average stands in the long empty cell beside the totals (maintainer, 2026-12-09), which gives the card its own line back: the label, then the figure as a small white tag, aligned to the right. */}
