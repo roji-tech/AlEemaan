@@ -1,8 +1,8 @@
 import "../support/env";
 import { test, expect } from "@playwright/test";
-import { ResultStatus } from "@prisma/client";
 import { Role, createUser, db, resetDatabase, seedInstance } from "../support/db";
 import { api, cookieHeader, loginAs } from "../support/http";
+import { resultFootprint } from "../support/result-footprint";
 import { resultsWorld } from "../support/results-world";
 import { nextTerm } from "../support/terms";
 
@@ -120,8 +120,8 @@ test("results of past terms: shown by default; off, the current term only, for t
         classArmId: world.arm.id,
         schemeId: world.scheme.id,
         scaleId: world.scale.id,
-        status: ResultStatus.PUBLISHED,
-        componentScores: {},
+        ...resultFootprint("PUBLISHED", adminId),
+        componentScores: [],
         examMax: 60,
         enteredByUserId: adminId,
         caTotal: 30,
