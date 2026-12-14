@@ -57,6 +57,7 @@ export const LAYOUT_OPTION_LABELS: { key: keyof LayoutOptions; label: string }[]
   { key: "nextTermDate", label: "Next-term resumption date" },
   { key: "classArm", label: "Class arm (the A of SSS 1 A)" },
   { key: "verifyLinks", label: "Verify these results (a link for each subject)" },
+  { key: "eachCa", label: "Show each CA (a column for every CA)" },
 ];
 
 /// A template's look in words.

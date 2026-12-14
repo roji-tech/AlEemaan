@@ -9,13 +9,24 @@ import { Button } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
 import { TextField } from "@/components/ui/TextField";
 import { TextAreaField } from "@/components/ui/TextAreaField";
+import { SelectField } from "@/components/ui/SelectField";
 import { TONE } from "@/components/ui/tone";
 import { GENERIC_ERROR, getJson, problemFor, sendJson } from "@/components/auth/postJson";
 import { GuardianSlipCard, SlipSheet, type GuardianSlip, type SignIn } from "./AccessSlips";
-import { blockedText, codeText, relationshipLabel, type GuardianChild, type GuardianDetail } from "./model";
+import {
+  RELATIONSHIP_OPTIONS,
+  blockedText,
+  childrenBody,
+  codeText,
+  relationshipLabel,
+  type ChosenPupil,
+  type GuardianChild,
+  type GuardianDetail,
+} from "./model";
+import { PupilPicker } from "./PupilPicker";
 
 // One guardian, opened from Users > Guardians (task 0113 D10; the maintainer: "I wanna see all the children under a guardian when I click on it, and I want the superadmin/admin to be able
-// to block access to some students under a guardian"). Their details (Edit when the caller may: task 0113 D4), every child in the caller's reach with Allowed or Blocked and Block (a reason
+// to block access to some students under a guardian"). Children are added here, several at once, and each link's relationship and main contact changed or removed (task 0185). Their details (Edit when the caller may: task 0113 D4), every child in the caller's reach with Allowed or Blocked and Block (a reason
 // is required) or Unblock, and their access code (Make code / New code), shown once in a printable slip. Every answer comes from the API, which decides; this only draws it.
 
 function Chip({ tone, children }: { tone: keyof typeof TONE; children: React.ReactNode }) {
@@ -24,18 +35,27 @@ function Chip({ tone, children }: { tone: keyof typeof TONE; children: React.Rea
   );
 }
 
+/// A panel opened under a row can start below the screen on a phone, where a tap then seems to do nothing: bring it into view. Outside the component, so it runs once per opening.
+const reveal = (el: HTMLElement | null) => el?.scrollIntoView({ block: "nearest" });
+
 function ChildRow({
   child,
   busy,
   onBlock,
   onUnblock,
+  onChange,
+  onRemove,
 }: {
   child: GuardianChild;
   busy: boolean;
   onBlock: (child: GuardianChild, reason: string) => Promise<string | null>;
   onUnblock: (child: GuardianChild) => void;
+  onChange: (child: GuardianChild, change: { relationship?: string | null; isMain?: true }) => void;
+  onRemove: (child: GuardianChild) => void;
 }) {
   const [asking, setAsking] = useState(false);
+  const [changing, setChanging] = useState(false);
+  const [removing, setRemoving] = useState(false);
   const [reason, setReason] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
   const relation = relationshipLabel(child.relationship);
@@ -63,31 +83,80 @@ function ChildRow({
           </div>
           {child.blocked && <p className="mt-1 text-xs text-fg-muted">{blockedText(child.blocked)}</p>}
         </div>
-        {child.canManage &&
-          (child.blocked ? (
+        {child.canManage && (
+          <div className="flex flex-wrap gap-2">
             <Button
-              variant="secondary"
-              loading={busy}
-              onClick={() => onUnblock(child)}
-              aria-label={`Unblock this guardian from ${child.name}`}
+              variant="ghost"
+              aria-expanded={changing}
+              onClick={() => (setChanging((v) => !v), setRemoving(false))}
+              aria-label={`Change the link with ${child.name}`}
             >
-              Unblock
+              Change
             </Button>
-          ) : (
-            !asking && (
+            {child.blocked ? (
               <Button
-                variant="danger"
-                disabled={busy}
-                onClick={() => (setAsking(true), setProblem(null))}
-                aria-label={`Block this guardian from ${child.name}`}
+                variant="secondary"
+                loading={busy}
+                onClick={() => onUnblock(child)}
+                aria-label={`Unblock this guardian from ${child.name}`}
               >
-                Block
+                Unblock
               </Button>
-            )
-          ))}
+            ) : (
+              !asking && (
+                <Button
+                  variant="danger"
+                  disabled={busy}
+                  onClick={() => (setAsking(true), setProblem(null))}
+                  aria-label={`Block this guardian from ${child.name}`}
+                >
+                  Block
+                </Button>
+              )
+            )}
+          </div>
+        )}
       </div>
+      {changing && (
+        <div ref={reveal} className="space-y-3 rounded-xl border border-line bg-surface-2 p-3">
+          <SelectField
+            label={`Relationship to ${child.name}`}
+            value={child.relationship ?? ""}
+            onChange={(e) => onChange(child, { relationship: e.target.value || null })}
+            options={[{ value: "", label: "Not said" }, ...RELATIONSHIP_OPTIONS]}
+            disabled={busy}
+          />
+          {removing ? (
+            <div role="group" aria-label={`Remove ${child.name}`} className="space-y-2">
+              <p className="text-sm text-fg">
+                Remove {child.name} from this guardian? They will no longer see this pupil. The pupil and the guardian are both kept.
+              </p>
+              <div className="flex flex-wrap justify-end gap-2">
+                <Button variant="ghost" onClick={() => setRemoving(false)} disabled={busy}>
+                  Keep
+                </Button>
+                <Button variant="danger" loading={busy} onClick={() => onRemove(child)}>
+                  Yes, remove
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <div className="flex flex-wrap justify-end gap-2">
+              {!child.isMain && (
+                <Button variant="secondary" disabled={busy} onClick={() => onChange(child, { isMain: true })}>
+                  Make main contact
+                </Button>
+              )}
+              <Button variant="ghost" disabled={busy} onClick={() => setRemoving(true)}>
+                Remove from guardian
+              </Button>
+            </div>
+          )}
+        </div>
+      )}
       {asking && (
         <form
+          ref={reveal}
           onSubmit={submit}
           className="space-y-2 rounded-xl border border-line bg-surface-2 p-3"
           aria-label={`Block from ${child.name}`}
@@ -133,6 +202,8 @@ export function GuardianDialog({
   const [fieldProblems, setFieldProblems] = useState<Record<string, string | undefined>>({});
   const [busy, setBusy] = useState<string | null>(null);
   const [slip, setSlip] = useState<{ slip: GuardianSlip; signIn: SignIn } | null>(null);
+  // Adding children (task 0185): null while closed.
+  const [adding, setAdding] = useState<ChosenPupil[] | null>(null);
 
   const load = useCallback(async (id: string) => {
     const reply = await getJson(`/api/v1/guardians/${id}`);
@@ -150,6 +221,7 @@ export function GuardianDialog({
     setPhoto(null);
     setEditing(false);
     setSlip(null);
+    setAdding(null);
     setError(null);
     /* eslint-enable react-hooks/set-state-in-effect */
     void load(guardianId);
@@ -199,6 +271,45 @@ export function GuardianDialog({
     onChanged(`${g.name} can reach ${child.name} again.`);
   }
 
+  async function changeLink(child: GuardianChild, change: { relationship?: string | null; isMain?: true }) {
+    if (!g) return;
+    setBusy(child.studentId);
+    const reply = await sendJson(`/api/v1/guardians/${g.id}/children/${child.studentId}`, "PATCH", change);
+    setBusy(null);
+    if (!reply.ok) return setError(reply.message ?? GENERIC_ERROR);
+    setDetail((reply.data as { guardian: GuardianDetail }).guardian);
+    setError(null);
+    onChanged(
+      change.isMain ? `${g.name} is now the main contact for ${child.name}.` : `${g.name}'s relationship to ${child.name} is saved.`,
+    );
+  }
+
+  async function remove(child: GuardianChild) {
+    if (!g) return;
+    setBusy(child.studentId);
+    const reply = await sendJson(`/api/v1/guardians/${g.id}/children/${child.studentId}`, "DELETE");
+    setBusy(null);
+    if (!reply.ok) return setError(reply.message ?? GENERIC_ERROR);
+    onChanged(`${g.name} is no longer a guardian of ${child.name}.`);
+    // With no child left in reach, an administrator of one branch can no longer see this guardian: close instead of showing an error.
+    const after = await getJson(`/api/v1/guardians/${g.id}`);
+    if (!after.ok) return onClose();
+    setDetail(after.data as GuardianDetail);
+    setError(null);
+  }
+
+  async function addChildren() {
+    if (!g || !adding || adding.length === 0) return;
+    setBusy("add");
+    const reply = await sendJson(`/api/v1/guardians/${g.id}/children`, "POST", { children: childrenBody(adding) });
+    setBusy(null);
+    if (!reply.ok) return setError(reply.message ?? GENERIC_ERROR);
+    setDetail((reply.data as { guardian: GuardianDetail }).guardian);
+    setError(null);
+    onChanged(`${adding.length === 1 ? adding[0].name : `${adding.length} pupils`} added to ${g.name}.`);
+    setAdding(null);
+  }
+
   async function makeCode() {
     if (!g) return;
     setBusy("code");
@@ -213,7 +324,7 @@ export function GuardianDialog({
 
   return (
     <Dialog open={guardianId !== null} onClose={onClose} title={g ? `Guardian ${g.name}` : "Guardian"} wide>
-      {error && <Alert variant="error">{error}</Alert>}
+      {error && !adding && <Alert variant="error">{error}</Alert>}
       {!detail ? (
         !error && <p className="text-sm text-fg-muted">Loading…</p>
       ) : (
@@ -334,9 +445,30 @@ export function GuardianDialog({
           )}
 
           <section aria-labelledby="guardian-children" className="space-y-1">
-            <h3 id="guardian-children" className="text-sm font-semibold text-fg">
-              Children ({detail.children.length})
-            </h3>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 id="guardian-children" className="text-sm font-semibold text-fg">
+                Children ({detail.children.length})
+              </h3>
+              {!adding && !g!.archived && (
+                <Button variant="secondary" onClick={() => (setAdding([]), setError(null))}>
+                  Add children
+                </Button>
+              )}
+            </div>
+            {adding && (
+              <div role="group" aria-label="Add children" className="space-y-3 rounded-xl border border-line p-3">
+                <PupilPicker chosen={adding} onChange={setAdding} guardianId={g!.id} />
+                {error && <Alert variant="error">{error}</Alert>}
+                <div className="flex flex-wrap justify-end gap-2">
+                  <Button variant="ghost" onClick={() => (setAdding(null), setError(null))} disabled={busy === "add"}>
+                    Cancel
+                  </Button>
+                  <Button loading={busy === "add"} disabled={adding.length === 0} onClick={() => void addChildren()}>
+                    {adding.length > 1 ? `Add ${adding.length} pupils` : "Add pupil"}
+                  </Button>
+                </div>
+              </div>
+            )}
             {detail.children.length === 0 ? (
               <p className="text-sm text-fg-muted">No child in your branches is linked to this guardian.</p>
             ) : (
@@ -348,6 +480,8 @@ export function GuardianDialog({
                     busy={busy === child.studentId}
                     onBlock={block}
                     onUnblock={(c) => void unblock(c)}
+                    onChange={(c, change) => void changeLink(c, change)}
+                    onRemove={(c) => void remove(c)}
                   />
                 ))}
               </ul>

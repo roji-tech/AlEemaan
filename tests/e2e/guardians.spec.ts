@@ -63,9 +63,10 @@ test("Users > Guardians: the list, a guardian's children, blocking one with a re
 
   // Search narrows the list.
   await page.getByRole("searchbox", { name: "Search guardians" }).fill("okaf");
-  await expect(list.getByRole("listitem")).toHaveCount(1);
+  await expect(list.locator(":scope > li")).toHaveCount(1);
   await page.getByRole("searchbox", { name: "Search guardians" }).fill("");
-  await expect(list.getByRole("listitem")).toHaveCount(2);
+  // Direct children only: a card lists its pupils in a list of its own (task 0185).
+  await expect(list.locator(":scope > li")).toHaveCount(2);
 
   await page.getByRole("button", { name: "Open Mrs Yusuf" }).click();
   const dialog = page.getByRole("dialog", { name: "Guardian Mrs Yusuf" });
@@ -134,7 +135,7 @@ test("a pupil's Guardians: find a guardian by phone and link them, then unlink",
   await clickAction(page, "Guardians of Hauwa Newcomer");
   const dialog = page.getByRole("dialog", { name: "Guardians of Hauwa Newcomer" });
   await expect(dialog).toContainText("No guardian yet");
-  await dialog.getByLabel("Phone number or email").fill("+234 803 000 1111");
+  await dialog.getByLabel("Name, phone or email").fill("+234 803 000 1111");
   await dialog.getByRole("button", { name: "Find", exact: true }).click();
   const found = dialog.getByRole("list", { name: "Guardians found" });
   await expect(found).toContainText("Mrs Yusuf");

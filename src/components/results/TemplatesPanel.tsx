@@ -17,6 +17,7 @@ import { GradeScalesSection } from "@/components/results/GradeScalesSection";
 import { PreviewLink } from "@/components/results/PreviewLink";
 import { TemplateClassesDialog } from "@/components/results/TemplateClassesDialog";
 import { TemplateFormDialog, type TemplateFormMode } from "@/components/results/TemplateFormDialog";
+import { TemplateLooksDialog } from "@/components/results/TemplateLooksDialog";
 import { lookText, moveLines, type TemplateView, type TemplatesData } from "@/components/results/template-types";
 import { SCALE_SOURCE_TEXT } from "@/lib/results/templates-rules";
 import { UNCONFIRMED_NOTICE } from "@/lib/results/scale-confirmation";
@@ -39,6 +40,7 @@ export function TemplatesPanel({ branches, initialBranchId }: { branches: Branch
   const [notice, setNotice] = useNotice();
   const [form, setForm] = useState<TemplateFormMode | null>(null);
   const [classesOf, setClassesOf] = useState<TemplateView | null>(null);
+  const [looksOf, setLooksOf] = useState<TemplateView | null>(null);
   const [makeDefault, setMakeDefault] = useState<TemplateView | null>(null);
   const [detach, setDetach] = useState<TemplateView | null>(null);
   const [move, setMove] = useState<{ classGroupId: string; target: string | null; lines: string[] } | null>(null);
@@ -58,6 +60,7 @@ export function TemplatesPanel({ branches, initialBranchId }: { branches: Branch
   const done = async (text: string) => {
     setForm(null);
     setClassesOf(null);
+    setLooksOf(null);
     setNotice({ variant: "success", text });
     await load();
   };
@@ -119,6 +122,8 @@ export function TemplatesPanel({ branches, initialBranchId }: { branches: Branch
       : [
           { id: "edit", label: "Edit", ariaLabel: `Edit ${t.name}`, onSelect: () => setForm({ kind: "edit", template: t }) },
           { id: "duplicate", label: "Duplicate", ariaLabel: `Duplicate ${t.name}`, onSelect: () => setForm({ kind: "copy", template: t }) },
+          // Task 0184: the looks this template had before, and a way back to one.
+          { id: "look-history", label: "Earlier looks", ariaLabel: `Earlier looks of ${t.name}`, onSelect: () => setLooksOf(t) },
           ...(t.isDefault
             ? []
             : [{ id: "default", label: "Make the default", ariaLabel: `Make ${t.name} the default`, onSelect: () => setMakeDefault(t) }]),
@@ -355,6 +360,15 @@ export function TemplatesPanel({ branches, initialBranchId }: { branches: Branch
           onClose={() => setForm(null)}
           onDone={done}
           onChoicesChanged={load}
+        />
+      )}
+      {looksOf && data && (
+        <TemplateLooksDialog
+          key={looksOf.id}
+          template={looksOf}
+          layouts={data.choices.layouts}
+          onClose={() => setLooksOf(null)}
+          onDone={done}
         />
       )}
       {classesOf && data && (
