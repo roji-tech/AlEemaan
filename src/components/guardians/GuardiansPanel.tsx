@@ -3,6 +3,8 @@
 import { useSearchQuery } from "@/components/ui/useSearchQuery";
 import { useEffect, useState } from "react";
 import { Alert } from "@/components/ui/Alert";
+import { Avatar } from "@/components/ui/Avatar";
+import { Button } from "@/components/ui/Button";
 import { Collection, Item, ItemInitials } from "@/components/ui/Collection";
 import { ListToolbar } from "@/components/ui/ListToolbar";
 import { Pager } from "@/components/ui/Pager";
@@ -12,16 +14,45 @@ import { usePagedList } from "@/components/ui/usePagedList";
 import { useCollectionView } from "@/components/ui/useCollectionView";
 import { ViewToggle } from "@/components/ui/ViewToggle";
 import { initialsOf } from "@/components/shell/nav";
+import { AddGuardianDialog } from "./AddGuardianDialog";
 import { GuardianDialog } from "./GuardianDialog";
-import { codeText, type GuardianCard } from "./model";
+import { codeText, relationshipLabel, type GuardianCard } from "./model";
 
 // Users > Guardians (task 0113 D10; the maintainer 2026-11-19: "add Guardian to /users, and I wanna see all the children under a guardian when I click on it"). The guardians in reach,
 // searched by name, phone or e-mail; a card says how many children (and how many more in branches the viewer does not run), whether a code was made, and from how many children the
-// guardian is blocked. Opening one shows their children, with Block and Unblock (GuardianDialog).
+// guardian is blocked. Opening one shows their children, with Block and Unblock (GuardianDialog). Each card names the first few children, and "Add guardian" connects a person to several
+// pupils at once (task 0185).
 
 function Chip({ tone, children }: { tone: keyof typeof TONE; children: React.ReactNode }) {
   return (
     <span className={`rounded-full border px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap ${TONE[tone].chip}`}>{children}</span>
+  );
+}
+
+/// The children on a guardian's card: the first few by name and class, then how many more.
+function Kids({ guardian }: { guardian: GuardianCard }) {
+  if (guardian.kids.length === 0) return null;
+  const more = guardian.children - guardian.kids.length;
+  return (
+    <div className="space-y-1.5 border-t border-line pt-3">
+      <ul aria-label={`Pupils of ${guardian.name}`} className="space-y-2">
+        {guardian.kids.map((kid) => (
+          <li key={kid.studentId} className="flex items-center gap-2">
+            <Avatar initials={initialsOf(kid.name, kid.name)} src={kid.photoUrl} size="xs" />
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-medium wrap-break-word text-fg">{kid.name}</p>
+              <p className="text-xs wrap-break-word text-fg-muted">
+                {[kid.className ?? "No class", relationshipLabel(kid.relationship), kid.archived ? "Archived" : null]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </p>
+            </div>
+            {kid.blocked && <Chip tone="danger">Blocked</Chip>}
+          </li>
+        ))}
+      </ul>
+      {more > 0 && <p className="text-xs font-semibold text-fg-muted">+{more} more</p>}
+    </div>
   );
 }
 
@@ -30,6 +61,7 @@ export function GuardiansPanel({ onNotice }: { onNotice: (text: string) => void 
   const [q, setQ] = useState(searchText.trim());
   const [status, setStatus] = useState("");
   const [open, setOpen] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
   const layout = useCollectionView("users-guardians", { defaultView: "grid" });
   const list = usePagedList<GuardianCard>({ endpoint: "/api/v1/guardians", key: "guardians", filters: { q, status }, limit: layout.size });
 
@@ -68,9 +100,12 @@ export function GuardiansPanel({ onNotice }: { onNotice: (text: string) => void 
           ]}
         />
       </ListToolbar>
-      <p className="text-sm text-fg-muted" aria-live="polite">
-        {list.meta ? `${list.meta.total} ${list.meta.total === 1 ? "guardian" : "guardians"}${filtered ? " match" : ""}` : " "}
-      </p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-fg-muted" aria-live="polite">
+          {list.meta ? `${list.meta.total} ${list.meta.total === 1 ? "guardian" : "guardians"}${filtered ? " match" : ""}` : " "}
+        </p>
+        <Button onClick={() => setAdding(true)}>Add guardian</Button>
+      </div>
       {list.error ? (
         <Alert variant="error">{list.error}</Alert>
       ) : (
@@ -79,7 +114,7 @@ export function GuardiansPanel({ onNotice }: { onNotice: (text: string) => void 
           view={layout.view}
           state={list.items === null ? "loading" : list.items.length === 0 ? (filtered ? "nomatch" : "empty") : "ready"}
           loadingText="Loading guardians…"
-          emptyText="No guardians yet. A guardian is added with a pupil: on the pupil's form, or under Guardians in the pupil's Actions list."
+          emptyText="No guardians yet. Add one here with their children, or on a pupil's form."
           noMatchText="No guardian matches."
           onClear={clear}
         >
@@ -108,6 +143,7 @@ export function GuardiansPanel({ onNotice }: { onNotice: (text: string) => void 
                   {g.blocked > 0 && <Chip tone="danger">Blocked from {g.blocked}</Chip>}
                 </div>
               }
+              below={g.kids.length > 0 ? <Kids guardian={g} /> : undefined}
               actions={[{ id: "open", label: "Open", ariaLabel: `Open ${g.name}`, variant: "secondary", onClick: () => setOpen(g.id) }]}
             />
           ))}
@@ -125,6 +161,15 @@ export function GuardiansPanel({ onNotice }: { onNotice: (text: string) => void 
           onSize={layout.setSize}
         />
       )}
+      <AddGuardianDialog
+        open={adding}
+        onClose={() => setAdding(false)}
+        onDone={(text) => {
+          setAdding(false);
+          onNotice(text);
+          list.reload();
+        }}
+      />
       <GuardianDialog
         guardianId={open}
         onClose={() => setOpen(null)}

@@ -14,14 +14,14 @@ import {
   blockedText,
   codeText,
   relationshipLabel,
-  type GuardianMatch,
+  type GuardianCard,
   type PupilGuardian,
   type Relationship,
 } from "./model";
 
 // A pupil's guardians (task 0113 D9), from the pupil's Actions list: every guardian of the child with the relationship and the main contact, Allowed or Blocked; make one the main contact,
-// change the relationship, block (with a reason) or unblock, unlink; add a guardian found by whole phone or e-mail among those the administrator may see, or a new one. The API decides
-// every answer; this draws it.
+// change the relationship, block (with a reason) or unblock, unlink; add a guardian who is already here, found by name, phone or e-mail among those the administrator may see (task 0185),
+// or a new one. The API decides every answer; this draws it.
 
 function Chip({ tone, children }: { tone: keyof typeof TONE; children: React.ReactNode }) {
   return (
@@ -44,9 +44,9 @@ export function PupilGuardiansDialog({
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [blocking, setBlocking] = useState<{ id: string; reason: string; problem?: string } | null>(null);
-  // Adding: find by phone or e-mail first; then link a match, or make a new guardian.
+  // Adding: find a guardian by name, phone or e-mail first; then link a match, or make a new guardian.
   const [contact, setContact] = useState("");
-  const [matches, setMatches] = useState<GuardianMatch[] | null>(null);
+  const [matches, setMatches] = useState<GuardianCard[] | null>(null);
   const [relationship, setRelationship] = useState("");
   const [fresh, setFresh] = useState<{ name: string; phone: string; email: string } | null>(null);
   const [freshProblems, setFreshProblems] = useState<Record<string, string | undefined>>({});
@@ -115,18 +115,25 @@ export function PupilGuardiansDialog({
     onChanged(`${g.name} is blocked from ${pupil!.name}.`);
   }
 
+  /// What was typed, put in the field of a new guardian it looks like.
+  const startFresh = () => {
+    const typed = contact.trim();
+    const email = typed.includes("@");
+    const phone = !email && /^[\d\s+\-().]+$/.test(typed);
+    setFresh({ name: email || phone ? "" : typed, phone: phone ? typed : "", email: email ? typed : "" });
+  };
+
   async function find(event: FormEvent) {
     event.preventDefault();
     if (contact.trim().length < 3) return;
     setBusy("find");
-    const reply = await getJson(`/api/v1/guardians/match?contact=${encodeURIComponent(contact.trim())}`);
+    const reply = await getJson(`/api/v1/guardians?q=${encodeURIComponent(contact.trim())}&limit=10`);
     setBusy(null);
     if (!reply.ok) return setError(reply.message ?? GENERIC_ERROR);
-    const found = reply.data!.guardians as GuardianMatch[];
+    const found = reply.data!.guardians as GuardianCard[];
     setMatches(found);
     // Nothing found: start a new guardian with what was typed.
-    if (found.length === 0)
-      setFresh({ name: "", phone: contact.includes("@") ? "" : contact.trim(), email: contact.includes("@") ? contact.trim() : "" });
+    if (found.length === 0) startFresh();
   }
 
   async function link(body: Record<string, unknown>, who: string) {
@@ -265,12 +272,12 @@ export function PupilGuardiansDialog({
           <form onSubmit={(e) => void find(e)} className="flex flex-col gap-2 sm:flex-row sm:items-end">
             <div className="min-w-0 flex-1">
               <TextField
-                label="Phone number or email"
+                label="Name, phone or email"
                 value={contact}
                 onChange={(e) => (setContact(e.target.value), setMatches(null), setFresh(null))}
-                maxLength={254}
+                maxLength={100}
                 autoComplete="off"
-                hint="The whole number or address: a guardian you can already see is offered, so they are not typed twice."
+                hint="Look here first: a guardian who is already in the school (a brother's or sister's, say) is linked, not typed again."
               />
             </div>
             <Button type="submit" variant="secondary" loading={busy === "find"} disabled={contact.trim().length < 3}>
@@ -289,29 +296,26 @@ export function PupilGuardiansDialog({
                 <li key={m.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line p-3">
                   <div className="min-w-0">
                     <p className="font-semibold text-fg">{m.name}</p>
+                    <p className="text-xs break-all text-fg-muted">{[m.phone, m.email].filter(Boolean).join(" · ")}</p>
                     <p className="text-xs text-fg-muted">
-                      {m.children.length > 0 ? `Guardian of ${m.children.join(", ")}` : "No child in your branches yet"}
-                      {m.otherBranches > 0 ? `, and ${m.otherBranches} more elsewhere` : ""}
+                      {m.kids.length > 0 ? `Guardian of ${m.kids.map((k) => k.name).join(", ")}` : "No child in your branches yet"}
+                      {m.children > m.kids.length ? ` and ${m.children - m.kids.length} more` : ""}
+                      {m.otherBranches > 0 ? `, and ${m.otherBranches} elsewhere` : ""}
                     </p>
                   </div>
-                  <Button loading={busy === "link"} onClick={() => void link({ guardianId: m.id }, m.name)} aria-label={`Link ${m.name}`}>
-                    Link
-                  </Button>
+                  {guardians?.some((g) => g.guardianId === m.id) ? (
+                    <span className="text-xs font-semibold text-fg-muted">Already a guardian</span>
+                  ) : (
+                    <Button loading={busy === "link"} onClick={() => void link({ guardianId: m.id }, m.name)} aria-label={`Link ${m.name}`}>
+                      Link
+                    </Button>
+                  )}
                 </li>
               ))}
             </ul>
           )}
           {matches && !fresh && (
-            <Button
-              variant="ghost"
-              onClick={() =>
-                setFresh({
-                  name: "",
-                  phone: contact.includes("@") ? "" : contact.trim(),
-                  email: contact.includes("@") ? contact.trim() : "",
-                })
-              }
-            >
+            <Button variant="ghost" onClick={startFresh}>
               {matches.length > 0 ? "None of these: add a new guardian" : "Add a new guardian"}
             </Button>
           )}
@@ -327,9 +331,7 @@ export function PupilGuardiansDialog({
               className="space-y-3"
               aria-label="New guardian"
             >
-              {matches && matches.length === 0 && (
-                <p className="text-sm text-fg-muted">No guardian you can see has this number or address. Add them:</p>
-              )}
+              {matches && matches.length === 0 && <p className="text-sm text-fg-muted">No guardian you can see matches. Add them:</p>}
               <TextField
                 label="Guardian's name"
                 value={fresh.name}
