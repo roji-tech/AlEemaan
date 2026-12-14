@@ -69,8 +69,8 @@ function GuardianHalf({ slip, signIn }: { slip: AccessSlip; signIn: SignIn }) {
         <p className="text-xs text-fg-muted">The same code also opens: {slip.family.join(", ")}.</p>
       )}
       <p className="text-xs text-fg-muted">
-        Sign in at {where(signIn.guardian, signIn.school)} with {slip.name}&apos;s admission number ({slip.admissionNo}), or any of your
-        children&apos;s, and the guardian code.
+        Sign in at {where(signIn.guardian, signIn.school)} with your phone number or e-mail address (or a child&apos;s admission number) and
+        the guardian code.
       </p>
     </div>
   );
@@ -112,7 +112,8 @@ export function GuardianSlipCard({ slip, signIn }: { slip: GuardianSlip; signIn:
         <p className="text-sm text-fg-muted">No child is linked to this guardian yet, so the code opens nothing until one is.</p>
       )}
       <p className="mt-1 text-xs text-fg-muted">
-        Sign in at {where(signIn.guardian, signIn.school)} with any of these admission numbers and this code.
+        Sign in at {where(signIn.guardian, signIn.school)} with your phone number or e-mail address (or any of these admission numbers) and
+        this code.
       </p>
     </li>
   );

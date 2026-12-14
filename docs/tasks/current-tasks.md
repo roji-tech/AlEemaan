@@ -1010,3 +1010,11 @@ Asked: "why can't I see the stamp image default image on prod yet". A branch wit
 ## TASK-0186: Access codes last one term; past results by setting (requested 2026-12-14)
 
 [Task file](0186-term-access-codes-and-past-results.md). A pupil's or guardian's access code is made for the current term and stops when the school makes the next term current; new codes always hold a letter and a digit; Settings > Portal access has "Results of past terms" (on by default). **One migration, `20261214090000_access_code_term`: the maintainer runs it on production before the code is deployed there.**
+
+## TASK-0188: Guardians sign in with phone or e-mail and their code (requested 2026-12-14)
+
+[Task file](0188-guardian-sign-in-with-phone-or-email.md). At the parent sign-in (and the common portal sign-in) a guardian may type their own phone number or e-mail address with their access code, and reaches all their children. A child's admission number still works. The pupil sign-in does not take it. No migration.
+
+## TASK-0187: Several guardians when a pupil is registered (requested 2026-12-14)
+
+[Task file](0187-several-guardians-on-new-student.md). "Add another guardian" on the New student form, up to four beyond the main one; each is added through the pupil's guardians route after the pupil is registered. No migration.

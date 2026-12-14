@@ -42,6 +42,7 @@ import { PupilDetailsDialog, type EditedPupil } from "@/components/students/Pupi
 import { AccessCodesDialog } from "@/components/guardians/AccessCodesDialog";
 import { ClassSlipsDialog } from "@/components/guardians/ClassSlipsDialog";
 import { RELATIONSHIP_OPTIONS, type GuardianMatch } from "@/components/guardians/model";
+import { MoreGuardians, addExtras, checkExtras, type ExtraGuardian } from "@/components/students/MoreGuardians";
 import { PupilScholarshipsDialog } from "@/components/scholarships/PupilScholarshipsDialog";
 import { PupilFeeItemsDialog } from "@/components/finance/PupilFeeItemsDialog";
 import { TONE } from "@/components/ui/tone";
@@ -821,6 +822,8 @@ function StudentDialog({
   const [matches, setMatches] = useState<GuardianMatch[] | null>(null);
   const [chosenGuardian, setChosenGuardian] = useState<GuardianMatch | null>(null);
   const [finding, setFinding] = useState(false);
+  // Task 0187: guardians beyond the main one, on a new pupil.
+  const [extras, setExtras] = useState<ExtraGuardian[]>([]);
   async function findGuardian() {
     const contact = (f.guardianPhone.trim() || f.guardianEmail.trim()).slice(0, 254);
     if (contact.length < 3) return;
@@ -851,6 +854,10 @@ function StudentDialog({
     if (pending) return;
     setProblem(null);
     setFieldProblems({});
+    // Checked before anything is saved: a half-filled guardian must not leave the pupil registered without them.
+    const more = checkExtras(extras);
+    setExtras(more.rows);
+    if (!more.ok) return;
     if (!allowDuplicate) {
       setNamesake(null);
       setAskedAsDraft(asDraft);
@@ -908,10 +915,11 @@ function StudentDialog({
     if (reply.ok) {
       const made = (reply.data?.student as { id?: string } | undefined)?.id;
       const sent = !item && picture && made ? await uploadPhoto(`/api/v1/students/${made}/photo`, picture) : null;
+      const missed = !item && made ? await addExtras(made, more.rows) : [];
       setPending(false);
       const unplaced = f.className && canPlace && reply.data?.enrolled === false;
       return void (await onDone(
-        `${f.firstName} ${f.lastName} ${item ? "saved" : "registered"}${asDraft || item?.isDraft ? " as a draft" : ""}.${unplaced ? " They were not put in a class: this branch has no active academic session yet." : ""}${sent && !sent.ok ? ` The photo was not saved (${sent.message}) Add it from the pupil's page.` : ""}`,
+        `${f.firstName} ${f.lastName} ${item ? "saved" : "registered"}${asDraft || item?.isDraft ? " as a draft" : ""}.${unplaced ? " They were not put in a class: this branch has no active academic session yet." : ""}${sent && !sent.ok ? ` The photo was not saved (${sent.message}) Add it from the pupil's page.` : ""}${missed.length > 0 ? ` ${missed.join(" ")} Add them under Actions, Guardians.` : ""}`,
       ));
     }
     setPending(false);
@@ -1140,6 +1148,7 @@ function StudentDialog({
               </p>
             )}
           </fieldset>
+          {!item && <MoreGuardians rows={extras} onChange={setExtras} disabled={pending} />}
           {namesake && (
             <Alert variant="error">
               <p>{namesake}</p>

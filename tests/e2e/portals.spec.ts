@@ -69,7 +69,8 @@ for (const [portal, title] of HEADINGS) {
     await expect(page.locator(`[data-portal="${portal}"]`)).toBeVisible();
     if (portal === "student" || portal === "parent") {
       // The families' form first: admission number and code, with the e-mail sign-in one click away.
-      await expect(page.getByLabel("Admission number", { exact: true })).toBeVisible();
+      const field = portal === "parent" ? "Phone, email or a child's admission number" : "Admission number";
+      await expect(page.getByLabel(field, { exact: true })).toBeVisible();
       await expect(page.getByLabel("Password", { exact: true })).toHaveCount(0);
       await expectAccessible(page, `the ${portal} sign-in (families)`);
       await page.getByRole("button", { name: EMAIL_LINK }).click();
