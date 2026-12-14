@@ -1002,3 +1002,7 @@ Asked: "why can't I see the stamp image default image on prod yet". A branch wit
 ## TASK-0184: Earlier report card looks (requested 2026-12-11)
 
 [Task file](0183-show-each-ca-and-earlier-looks.md). Results > Templates > a template's menu > "Earlier looks" lists the looks it had (read from the audit log, so nothing new is stored) and goes back to one through the ordinary change of a template. No migration.
+
+## TASK-0185: Add guardians and link several pupils from Users > Guardians (requested 2026-12-14)
+
+[Task file](0185-guardians-tab-add-and-link-pupils.md). "Add guardian" on the tab with a multi-pupil search, "Add children" and per-child changes inside a guardian, children named on each card, and the pupil's Guardians dialog finds an existing guardian by name. No migration.

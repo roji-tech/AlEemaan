@@ -22,7 +22,45 @@ export type GuardianCard = {
   blocked: number;
   /// The small copy of their photograph (task 0144), when there is one.
   photoUrl?: string | null;
+  /// The first few of their children in reach (task 0185); `children` is how many there are.
+  kids: GuardianKid[];
 };
+
+export type GuardianKid = {
+  studentId: string;
+  name: string;
+  className: string | null;
+  relationship: Relationship | null;
+  blocked: boolean;
+  archived: boolean;
+  photoUrl?: string | null;
+};
+
+/// How many pupils one request may connect to a guardian (task 0185); the server holds the same number.
+export const MAX_CHILDREN_AT_ONCE = 20;
+
+/// One result of the pupil search (GET /api/v1/guardians/pupils).
+export type PupilChoice = {
+  id: string;
+  name: string;
+  admissionNo: string;
+  className: string | null;
+  branchName: string;
+  guardians: string[];
+  linked: boolean;
+  photoUrl?: string | null;
+};
+
+/// A pupil chosen to be connected, with what was said about them.
+export type ChosenPupil = PupilChoice & { relationship: "" | Relationship; isMain: boolean };
+
+/// The `children` of the two connect requests.
+export const childrenBody = (chosen: ChosenPupil[]) =>
+  chosen.map((c) => ({
+    studentId: c.id,
+    ...(c.relationship ? { relationship: c.relationship } : {}),
+    ...(c.isMain ? { isMain: true as const } : {}),
+  }));
 
 export type GuardianChild = {
   studentId: string;
