@@ -1014,3 +1014,7 @@ Asked: "why can't I see the stamp image default image on prod yet". A branch wit
 ## TASK-0188: Guardians sign in with phone or e-mail and their code (requested 2026-12-14)
 
 [Task file](0188-guardian-sign-in-with-phone-or-email.md). At the parent sign-in (and the common portal sign-in) a guardian may type their own phone number or e-mail address with their access code, and reaches all their children. A child's admission number still works. The pupil sign-in does not take it. No migration.
+
+## TASK-0187: Several guardians when a pupil is registered (requested 2026-12-14)
+
+[Task file](0187-several-guardians-on-new-student.md). "Add another guardian" on the New student form, up to four beyond the main one; each is added through the pupil's guardians route after the pupil is registered. No migration.

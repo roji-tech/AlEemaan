@@ -48,6 +48,7 @@ test("a new pupil is registered with three guardians, one of them a sibling's", 
   await third.getByLabel("Name").fill("Uncle Sani");
   await third.getByLabel("Email").fill("sani@example.com");
 
+  await page.setViewportSize({ width: 320, height: 640 }); // the narrowest common phone
   const axe = await new AxeBuilder({ page }).withTags(WCAG).analyze();
   expect(axe.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(" | ")}`)).toEqual([]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
