@@ -164,8 +164,16 @@ test("a pupil's Guardians: find a guardian by phone and link them, then unlink",
 
 test("a pupil's Access codes: a pupil code made, shown once; a class prints its slips", async ({ page }) => {
   const { branch, mrs } = await setUp(page);
-  const session = await db.academicSession.create({
-    data: { branchId: branch.id, label: "2026/2027", startDate: new Date("2026-09-01"), endDate: new Date("2027-07-20"), status: "ACTIVE" },
+  const session = await db.academicSession.upsert({
+    where: { branchId_label: { branchId: branch.id, label: "2026/2027" } },
+    update: {},
+    create: {
+      branchId: branch.id,
+      label: "2026/2027",
+      startDate: new Date("2026-09-01"),
+      endDate: new Date("2027-07-20"),
+      status: "ACTIVE",
+    },
   });
   const group = await db.classGroup.create({ data: { branchId: branch.id, name: "Basic 5", sortOrder: 1 } });
   const arm = await db.classArm.create({ data: { branchId: branch.id, classGroupId: group.id, name: "A" } });
