@@ -53,3 +53,4 @@ Unit: letters and digits; the term rule; the setting's default. API: a code work
 - API and integration, the areas this touches (159 tests): 157 passed, the 2 were the test setup above; the guardians file passes on rerun (27 of 27). The new term-code API tests pass.
 - Browser, desktop and phone (guardians, Guardians tab, portal access, report card, portals, portal accessibility): 59 passed.
 - Not run: the whole API and integration suite (about 2,400 tests, several hours).
+- **Phone layout (checked at 360px):** a long code tag pushed a guardian card past the screen, and the Guardian column of Settings > Portal access was off-screen (that one predates this task). Tags now wrap, the two practice selects sit under the table, and the page's intro says families sign in with a code. Guardians and portal-access browser tests rerun after the change, desktop and phone: 29 passed.
