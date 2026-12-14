@@ -5,7 +5,16 @@
 export const ACTORS = ["PUPIL", "GUARDIAN"] as const;
 export type Actor = (typeof ACTORS)[number];
 
-export const CAPABILITIES = ["overview", "results", "invoices", "materials", "submitWork", "takeQuizzes", "siblings"] as const;
+export const CAPABILITIES = [
+  "overview",
+  "results",
+  "pastResults",
+  "invoices",
+  "materials",
+  "submitWork",
+  "takeQuizzes",
+  "siblings",
+] as const;
 export type Capability = (typeof CAPABILITIES)[number];
 
 /// What the portal offers for practice questions. The practice feature itself arrives with the question bank (task 0032 slice 4); the choice is kept now so that it is
@@ -24,6 +33,7 @@ export const DEFAULT_PORTAL_ACCESS: PortalAccess = {
   pupil: {
     overview: true,
     results: true,
+    pastResults: true,
     invoices: false,
     materials: true,
     submitWork: true,
@@ -34,6 +44,7 @@ export const DEFAULT_PORTAL_ACCESS: PortalAccess = {
   guardian: {
     overview: true,
     results: true,
+    pastResults: true,
     invoices: true,
     materials: true,
     submitWork: false,

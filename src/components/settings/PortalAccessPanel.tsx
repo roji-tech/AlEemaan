@@ -23,6 +23,7 @@ import { useBranchSelection } from "@/components/ui/useBranchSelection";
 const AREAS: { key: Capability; label: string; hint?: string }[] = [
   { key: "overview", label: "Overview", hint: "Attendance and announcements." },
   { key: "results", label: "Academic results and report cards" },
+  { key: "pastResults", label: "Results of past terms", hint: "Off: only the current term's results are shown." },
   { key: "invoices", label: "Fees and invoices", hint: "Also hides the fee totals from the overview and results." },
   { key: "materials", label: "Coursework and learning materials", hint: "Reading only." },
   { key: "submitWork", label: "Hand in assignments" },

@@ -4,7 +4,7 @@ import { withAuth } from "@/lib/auth/with-auth";
 import { adminScope } from "@/lib/auth/branch-access";
 import { reserveAttempt } from "@/lib/auth/rate-limit";
 import { GUARDIAN_NOT_FOUND, NOT_EVERY_BRANCH, guardianAuthority } from "@/lib/guardians/service";
-import { issueGuardianCode, signInAddresses } from "@/lib/portal/access-codes";
+import { NoCurrentTerm, issueGuardianCode, signInAddresses } from "@/lib/portal/access-codes";
 
 type Context = { params: Promise<{ id: string }> };
 
@@ -22,8 +22,13 @@ export const POST = withAuth<Context>(
     if (!(await reserveAttempt(`access-code:${auth.userId}`, CODES_LIMIT))) {
       return noStore(fail("Several codes were made in the last few minutes. Please wait a few minutes.", 429, "RATE_LIMITED"));
     }
-    const made = await issueGuardianCode(auth.userId, id);
-    return noStore(made ? ok({ ...made, signIn: signInAddresses() }) : fail(GUARDIAN_NOT_FOUND, 404, "NOT_FOUND"));
+    try {
+      const made = await issueGuardianCode(auth.userId, id);
+      return noStore(made ? ok({ ...made, signIn: signInAddresses() }) : fail(GUARDIAN_NOT_FOUND, 404, "NOT_FOUND"));
+    } catch (error) {
+      if (error instanceof NoCurrentTerm) return noStore(fail(error.message, 409, "NO_CURRENT_TERM"));
+      throw error;
+    }
   },
   { roles: [Role.ADMIN] },
 );

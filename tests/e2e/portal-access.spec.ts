@@ -261,12 +261,15 @@ test.describe("the Settings screen", () => {
     await expect(box(page, "Guardian", "Hand in assignments")).not.toBeChecked();
     await expect(box(page, "Pupil", "Take quizzes")).toBeChecked();
     await expect(box(page, "Pupil", "Other children who share the guardian's contact")).not.toBeChecked();
+    await expect(box(page, "Pupil", "Results of past terms")).toBeChecked(); // task 0186: on unless the school turns it off
+    await expect(box(page, "Guardian", "Results of past terms")).toBeChecked();
     await expect(page.getByRole("button", { name: "Save changes" })).toBeDisabled(); // nothing to save yet
     await expect(page.getByText("Nothing has been changed for this branch.")).toBeVisible();
     await expectAccessible(page, "the Portal access panel");
     await noSideways(page, "the Portal access panel");
 
     await box(page, "Pupil", "Fees and invoices").check();
+    await box(page, "Guardian", "Results of past terms").uncheck();
     await expect(page.getByRole("button", { name: "Save changes" })).toBeEnabled();
     await page.getByRole("button", { name: "Save changes" }).click();
     await expect(page.getByText("Saved. It applies to every portal sign-in from now on.")).toBeVisible();
@@ -274,6 +277,7 @@ test.describe("the Settings screen", () => {
     await expect(page.getByText("Gave more access")).toBeVisible();
     const row = await db.settingValue.findFirstOrThrow({ where: { key: PORTAL_ACCESS_KEY } });
     expect((row.value as unknown as PortalAccess).pupil.invoices).toBe(true);
+    expect((row.value as unknown as PortalAccess).guardian.pastResults).toBe(false);
 
     // a reload shows the saved value; the pupil now has the fees section
     await page.reload();

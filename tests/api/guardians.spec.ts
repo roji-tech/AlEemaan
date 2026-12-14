@@ -3,6 +3,7 @@ import { test, expect } from "@playwright/test";
 import { Gender } from "@prisma/client";
 import { Role, createUser, db, resetDatabase, seedInstance } from "../support/db";
 import { api, cookieHeader, loginAs } from "../support/http";
+import { seedCurrentTerms } from "../support/terms";
 
 // Task 0113 over real HTTP: guardians as records of their own (linked to pupils by StudentGuardian), who may see and change them, blocking a guardian from one child, the guardian's
 // access code, the family sign-in through the links, class slips, and day or boarding. Who may do each is checked first. (The mirror is a pupil's old guardian columns, written only from the
@@ -16,6 +17,7 @@ test.afterAll(async () => {
 test.beforeEach(async () => {
   await resetDatabase();
   home = await seedInstance();
+  await seedCurrentTerms(); // an access code is made for the current term (task 0186)
   other = await db.branch.findFirstOrThrow({ where: { id: { not: home.id } }, orderBy: { name: "asc" } });
 });
 const asRole = async (role: Role, branchIds: string[] = [home.id]) => {

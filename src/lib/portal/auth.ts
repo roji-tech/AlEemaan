@@ -53,6 +53,8 @@ export interface PortalSessionPayload {
   /// The `portalVersion` of whoever signed in (the pupil, or the guardian) when the session was made (task 0113): a new code, a block or an unblock raises it and ends this session.
   /// Absent in sessions made before codes existed (= 0).
   version?: number;
+  /// Signed in with an access code (task 0186 D1): the session lasts only while the code's term is current. Absent after a date of birth, phone or e-mail.
+  byCode?: true;
   issuedAt: number;
   expiresAt: number;
 }
