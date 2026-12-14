@@ -5,6 +5,7 @@ import { TemplateReportCard, isTemplateLayout } from "@/components/results/Templ
 import { classText } from "@/lib/academics/report-card-rules";
 import { SignatureImage } from "@/components/signatures/SignatureImage";
 import type { CardSignatures } from "@/lib/signatures/rules";
+import { columnsToShow, partFor } from "@/lib/results/each-ca";
 
 // The report card as the school hands it out (Slice P2d): school header, student block, the subjects table, summary tiles, remarks, the grading legend and each
 // published subject's verification link. Pure presentation of what `GET students/[id]/report-card` returns; it prints cleanly (the shell is hidden by print styles).
@@ -23,6 +24,8 @@ export type Card = {
     name: string;
     arabicText?: string | null;
     caTotal: number;
+    /// Each CA of the subject (task 0183): name, what it is marked out of, and the score.
+    parts?: { name: string; max: number; score: number }[];
     exam: number;
     total: number;
     max: number;
@@ -68,6 +71,7 @@ export type Card = {
       nextTermDate?: boolean;
       classArm?: boolean;
       verifyLinks?: boolean;
+      eachCa?: boolean;
     };
   };
 };
@@ -95,6 +99,8 @@ export function ReportCard({ card, origin }: { card: Card; origin: string }) {
   if (isTemplateLayout(card.layout?.code)) return <TemplateReportCard card={card} origin={origin} />;
   const s = card.summary;
   const mark = (n: number) => (card.blank ? "" : fmt(n));
+  // "Show each CA" (task 0183): one column per CA in place of the CA total.
+  const caCols = columnsToShow(card.layout?.options, card.subjects);
   return (
     <article
       aria-label={`Report card for ${card.student.name}`}
@@ -158,9 +164,18 @@ export function ReportCard({ card, origin }: { card: Card; origin: string }) {
                 <th scope="col" className="py-1 pr-3 font-semibold">
                   Subject
                 </th>
-                <th scope="col" className="py-1 pr-3 font-semibold">
-                  CA
-                </th>
+                {caCols.length > 0 ? (
+                  caCols.map((col) => (
+                    <th key={col.name} scope="col" className="py-1 pr-3 font-semibold">
+                      {col.name}
+                      {col.max !== null ? ` (${fmt(col.max)})` : ""}
+                    </th>
+                  ))
+                ) : (
+                  <th scope="col" className="py-1 pr-3 font-semibold">
+                    CA
+                  </th>
+                )}
                 <th scope="col" className="py-1 pr-3 font-semibold">
                   Exam
                 </th>
@@ -184,7 +199,18 @@ export function ReportCard({ card, origin }: { card: Card; origin: string }) {
                   <th scope="row" className="py-1.5 pr-3 text-left font-medium">
                     {x.name}
                   </th>
-                  <td className="py-1.5 pr-3 tabular-nums">{mark(x.caTotal)}</td>
+                  {caCols.length > 0 ? (
+                    caCols.map((col) => {
+                      const part = partFor(x, col);
+                      return (
+                        <td key={col.name} className="py-1.5 pr-3 tabular-nums">
+                          {part ? mark(part.score) : "—"}
+                        </td>
+                      );
+                    })
+                  ) : (
+                    <td className="py-1.5 pr-3 tabular-nums">{mark(x.caTotal)}</td>
+                  )}
                   <td className="py-1.5 pr-3 tabular-nums">{mark(x.exam)}</td>
                   <td className="py-1.5 pr-3 font-semibold tabular-nums">{mark(x.total)}</td>
                   <td className="py-1.5 pr-3 tabular-nums">{mark(x.percent)}</td>
@@ -197,7 +223,7 @@ export function ReportCard({ card, origin }: { card: Card; origin: string }) {
                   <th scope="row" className="py-1.5 pr-3 text-left font-medium">
                     {n.name}
                   </th>
-                  <td colSpan={6} className="py-1.5 text-fg-muted print:text-black">
+                  <td colSpan={5 + Math.max(1, caCols.length)} className="py-1.5 text-fg-muted print:text-black">
                     Not offered
                   </td>
                 </tr>

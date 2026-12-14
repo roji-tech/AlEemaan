@@ -305,7 +305,20 @@ export type GuardianCard = {
   children: number;
   otherBranches: number;
   blocked: number;
+  /// The first few of the children in reach, for the card (task 0185); `children` is how many there are.
+  kids: GuardianKid[];
 };
+
+export type GuardianKid = {
+  studentId: string;
+  name: string;
+  className: string | null;
+  relationship: GuardianRelationship | null;
+  blocked: boolean;
+  archived: boolean;
+};
+
+export const KIDS_ON_A_CARD = 4;
 
 /// Users > Guardians (task 0113 D10): the guardians in reach, searched by name, phone (the national digits, so any way of writing it) or e-mail, a page at a time. A branch administrator's
 /// counts are of their own branches' children, with how many more there are elsewhere (no names).
@@ -337,7 +350,14 @@ export async function listGuardians(
       orderBy: [{ name: "asc" }, { id: "asc" }],
       skip: args.skip,
       take: args.take,
-      select: { id: true, name: true, phone: true, email: true, codeAt: true, children: { select: { branchId: true, blockedAt: true } } },
+      select: {
+        id: true,
+        name: true,
+        phone: true,
+        email: true,
+        codeAt: true,
+        children: { select: childSelect, orderBy: { createdAt: "asc" } },
+      },
     }),
     prisma.guardian.count({ where }),
   ]);
@@ -353,6 +373,14 @@ export async function listGuardians(
         children: mine.length,
         otherBranches: g.children.length - mine.length,
         blocked: mine.filter((c) => c.blockedAt).length,
+        kids: mine.slice(0, KIDS_ON_A_CARD).map((c) => ({
+          studentId: c.studentId,
+          name: [c.student.firstName, c.student.middleName, c.student.lastName].filter(Boolean).join(" "),
+          className: classOf(c),
+          relationship: c.relationship,
+          blocked: c.blockedAt !== null,
+          archived: c.student.archivedAt !== null,
+        })),
       };
     }),
     total,

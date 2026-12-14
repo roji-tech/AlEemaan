@@ -994,3 +994,15 @@
 ## TASK-0182: Settings shows the default school stamp (2026-12-10)
 
 Asked: "why can't I see the stamp image default image on prod yet". A branch with no uploaded stamp already printed the built-in one on published cards, but Settings > Report signatures showed an empty box. The box and the preview on paper now show it, marked "Default". Uploading replaces it; removing an upload brings it back.
+
+## TASK-0183: Show each CA on report cards (requested 2026-12-11)
+
+[Task file](0183-show-each-ca-and-earlier-looks.md). A template (or branch layout) switch "Show each CA": one column per CA, named as the scheme names them, in place of the single CA score, on the school cards, the plain card, the portal and the downloaded file. Off unless set. Preview shows the headings. No migration.
+
+## TASK-0184: Earlier report card looks (requested 2026-12-11)
+
+[Task file](0183-show-each-ca-and-earlier-looks.md). Results > Templates > a template's menu > "Earlier looks" lists the looks it had (read from the audit log, so nothing new is stored) and goes back to one through the ordinary change of a template. No migration.
+
+## TASK-0185: Add guardians and link several pupils from Users > Guardians (requested 2026-12-14)
+
+[Task file](0185-guardians-tab-add-and-link-pupils.md). "Add guardian" on the tab with a multi-pupil search, "Add children" and per-child changes inside a guardian, children named on each card, and the pupil's Guardians dialog finds an existing guardian by name. No migration.

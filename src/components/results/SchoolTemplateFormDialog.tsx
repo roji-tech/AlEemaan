@@ -37,6 +37,7 @@ export function SchoolTemplateFormDialog({
     nextTermDate: true,
     classArm: false,
     verifyLinks: false,
+    eachCa: false,
     ...(template?.layoutOptions ?? {}),
   });
   const [def, setDef] = useState<Definition>(() => JSON.parse(JSON.stringify(template?.definition ?? EMPTY_DEFINITION)) as Definition);

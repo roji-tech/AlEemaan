@@ -58,7 +58,7 @@ async function classSubjects(branchId: string, classGroupId: string): Promise<Sa
 /// reason is told.
 async function marksFor(branchId: string, template: { schemeId: string | null; gradeScaleId: string | null }, classGroupId: string | null) {
   const notes: string[] = [];
-  let scheme: { totalMax: { toString(): string } } | null = null;
+  let scheme: { totalMax: { toString(): string }; components?: { name: string; maxScore: { toString(): string } }[] } | null = null;
   let scale: { bands: Band[] } | null = null;
   if (classGroupId) {
     try {
@@ -81,7 +81,8 @@ async function marksFor(branchId: string, template: { schemeId: string | null; g
   scale ??= await branchDefaultScale(branchId);
   if (!scheme) notes.push("This branch has no marks scheme yet, so the card shows marks out of 100.");
   if (!scale) notes.push("This branch has no grade scale yet, so the card shows no grading key.");
-  return { totalMax: scheme ? num(scheme.totalMax) : 100, legend: scale ? legendOf(scale.bands) : [], notes };
+  const caParts = (scheme?.components ?? []).map((c) => ({ name: c.name, max: num(c.maxScore) }));
+  return { totalMax: scheme ? num(scheme.totalMax) : 100, caParts, legend: scale ? legendOf(scale.bands) : [], notes };
 }
 
 /// The term printed on the card: the branch's current one in the active session.
@@ -153,6 +154,7 @@ export async function previewBranchTemplates(
         period,
         subjects,
         totalMax: marks.totalMax,
+        caParts: marks.caParts,
         traits: template.traitGroups.filter((g) => g.traits.length > 0),
         legend: marks.legend,
         layout,
@@ -202,6 +204,7 @@ export async function previewSchoolTemplates(templateId?: string): Promise<Templ
         period: { id: "sample", label: "Term", session: "—" },
         subjects: sampleSubjects(layout.code),
         totalMax: definition.scheme?.totalMax ?? 100,
+        caParts: definition.scheme?.components.map((c) => ({ name: c.name, max: c.maxScore })),
         traits: definition.groups.map((g) => ({
           id: g.key,
           title: g.title,
