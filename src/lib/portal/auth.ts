@@ -53,6 +53,8 @@ export interface PortalSessionPayload {
   /// The `portalVersion` of whoever signed in (the pupil, or the guardian) when the session was made (task 0113): a new code, a block or an unblock raises it and ends this session.
   /// Absent in sessions made before codes existed (= 0).
   version?: number;
+  /// Signed in with an access code (task 0186 D1): the session lasts only while the code's term is current. Absent after a date of birth, phone or e-mail.
+  byCode?: true;
   issuedAt: number;
   expiresAt: number;
 }
@@ -137,6 +139,7 @@ function parsePayload(raw: unknown): PortalSessionPayload | null {
   if (!isContact(p.guardianPhone) || !isContact(p.guardianEmail)) return null;
   if (p.version !== undefined && !(typeof p.version === "number" && Number.isInteger(p.version) && p.version >= 0)) return null;
   if (p.guardianId !== undefined && !isId(p.guardianId)) return null;
+  if (p.byCode !== undefined && p.byCode !== true) return null;
   return {
     actor: p.actor === "PUPIL" ? "PUPIL" : "GUARDIAN",
     primaryStudentId: p.primaryStudentId,
@@ -145,6 +148,7 @@ function parsePayload(raw: unknown): PortalSessionPayload | null {
     ...(p.guardianEmail !== undefined ? { guardianEmail: p.guardianEmail } : {}),
     ...(p.guardianId !== undefined ? { guardianId: p.guardianId as string } : {}),
     ...(p.version !== undefined ? { version: p.version as number } : {}),
+    ...(p.byCode === true ? { byCode: true as const } : {}),
     issuedAt: p.issuedAt,
     expiresAt: p.expiresAt,
   };

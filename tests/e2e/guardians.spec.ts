@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { test, expect } from "../support/fixtures";
 import { Role, createUser, db, resetDatabase, seedInstance } from "../support/db";
+import { nextTerm, seedCurrentTerms } from "../support/terms";
 import { clickAction, signInThroughUi } from "./helpers";
 
 // Task 0113 on screen (the maintainer, 2026-11-19): Users > Guardians lists the guardians, opening one shows all their children, and an administrator blocks the guardian from some of them (with a
@@ -33,6 +34,7 @@ const pupil = (branchId: string, firstName: string, lastName: string, extra: Rec
 
 async function setUp(page: Page) {
   const branch = await seedInstance();
+  await seedCurrentTerms();
   const other = await db.branch.findFirstOrThrow({ where: { id: { not: branch.id } }, orderBy: { name: "asc" } });
   // A superadmin: every branch, so every child of a guardian is listed.
   const admin = await createUser({ role: Role.ADMIN, name: "Guardian Admin" });
@@ -126,6 +128,15 @@ test("a guardian's access code is made in their dialog, shown once with a slip t
   await page.getByRole("button", { name: "Open Mrs Yusuf" }).click();
   await expect(dialog.getByText(CODE)).toHaveCount(0);
   await expect(dialog).toContainText("Code made");
+  await expect(dialog).toContainText("for 1st Term 2026/2027");
+
+  // Task 0186: the school moves to its next term, and the screens say the code has ended.
+  await dialog.getByRole("button", { name: "Close", exact: true }).last().click();
+  for (const branch of await db.branch.findMany({ select: { id: true } })) await nextTerm(branch.id);
+  await page.reload();
+  const card = page.getByRole("list", { name: "Guardians" }).getByRole("listitem").filter({ hasText: "Mrs Yusuf" });
+  await expect(card).toContainText("Code ended");
+  await expectAccessible(page, "a guardian with an ended code");
 });
 
 test("a pupil's Guardians: find a guardian by phone and link them, then unlink", async ({ page }) => {
@@ -153,8 +164,16 @@ test("a pupil's Guardians: find a guardian by phone and link them, then unlink",
 
 test("a pupil's Access codes: a pupil code made, shown once; a class prints its slips", async ({ page }) => {
   const { branch, mrs } = await setUp(page);
-  const session = await db.academicSession.create({
-    data: { branchId: branch.id, label: "2026/2027", startDate: new Date("2026-09-01"), endDate: new Date("2027-07-20"), status: "ACTIVE" },
+  const session = await db.academicSession.upsert({
+    where: { branchId_label: { branchId: branch.id, label: "2026/2027" } },
+    update: {},
+    create: {
+      branchId: branch.id,
+      label: "2026/2027",
+      startDate: new Date("2026-09-01"),
+      endDate: new Date("2027-07-20"),
+      status: "ACTIVE",
+    },
   });
   const group = await db.classGroup.create({ data: { branchId: branch.id, name: "Basic 5", sortOrder: 1 } });
   const arm = await db.classArm.create({ data: { branchId: branch.id, classGroupId: group.id, name: "A" } });

@@ -6,12 +6,21 @@ import { portalBaseFromAppUrl, readPortalConfig } from "@/lib/portals";
 import type { AdminScope } from "@/lib/auth/branch-access";
 import { mayActForGuardian } from "@/lib/guardians/rules";
 import { formatCode, hashAccessCode, newAccessCode } from "./door";
+import { codeOpens, codeStatusOf } from "./code-term";
+import { currentTerms, type Term } from "./terms";
 
 // Access codes (task 0113 D7, D8; task 0094 D7, D9). A pupil code is the pupil's; a guardian code is the GUARDIAN's (one per parent, whatever the number of children: the maintainer's
 // "won't that be stressful?"). A code is shown ONCE, to print or copy; only its hash is kept. A new one stops the old one at once and ends its owner's open sessions (`portalVersion`).
 // Audited without the code. The caller has checked the authority (routes: withBranch "administer" for a pupil or a class; `mayActForGuardian` for a guardian).
 
 export const CLASS_SHEET_MAX = 100;
+
+/// A code is made for a term (task 0186 D1): with none marked current there is nothing to make it for. Routes answer 409 with this sentence.
+export class NoCurrentTerm extends Error {
+  constructor(message = "Set the current term first, under Academics: an access code is for one term.") {
+    super(message);
+  }
+}
 export type Which = "pupil" | "guardian" | "both";
 
 export type Slip = {
@@ -21,6 +30,8 @@ export type Slip = {
   className: string | null;
   branchName: string;
   pupilCode?: string;
+  /// The term the codes on this slip are for.
+  term?: string;
   /// The guardian half: whose it is, the code when one was made now, the other children it opens, or a note saying which code to use.
   guardianName?: string;
   guardianCode?: string;
@@ -58,27 +69,34 @@ export async function codeStatus(scope: AdminScope, studentId: string) {
       firstName: true,
       lastName: true,
       pupilCodeAt: true,
+      pupilCodePeriodId: true,
+      branchId: true,
       branch: { select: { name: true, studentLoginEnabled: true, parentLoginEnabled: true, legacyPortalSecrets: true } },
       guardians: {
         orderBy: [{ isMain: "desc" }, { createdAt: "asc" }],
         select: {
           isMain: true,
           blockedAt: true,
-          guardian: { select: { id: true, name: true, codeAt: true, children: { select: { branchId: true } } } },
+          guardian: { select: { id: true, name: true, codeAt: true, codePeriodIds: true, children: { select: { branchId: true } } } },
         },
       },
     },
   });
   if (!s) return null;
+  // Both codes are judged against THIS pupil's branch: the dialog is about opening this pupil.
+  const terms = await currentTerms([s.branchId]);
   return {
     name: `${s.firstName} ${s.lastName}`,
     pupil: s.pupilCodeAt?.toISOString() ?? null,
+    pupilCode: codeStatusOf(s.pupilCodeAt !== null, [s.pupilCodePeriodId], [s.branchId], terms),
+    term: terms.get(s.branchId)?.label ?? null,
     guardians: s.guardians.map((l) => ({
       guardianId: l.guardian.id,
       name: l.guardian.name,
       isMain: l.isMain,
       blocked: l.blockedAt !== null,
       codeAt: l.guardian.codeAt?.toISOString() ?? null,
+      code: codeStatusOf(l.guardian.codeAt !== null, l.guardian.codePeriodIds, [s.branchId], terms),
       canAct: mayActForGuardian(scope, [...new Set(l.guardian.children.map((c) => c.branchId))]),
     })),
     branch: {
@@ -93,6 +111,7 @@ export async function codeStatus(scope: AdminScope, studentId: string) {
 
 const PUPIL_SELECT = {
   id: true,
+  branchId: true,
   firstName: true,
   lastName: true,
   admissionNo: true,
@@ -108,6 +127,7 @@ const PUPIL_SELECT = {
           id: true,
           name: true,
           codeAt: true,
+          codePeriodIds: true,
           children: {
             select: {
               branchId: true,
@@ -123,6 +143,7 @@ const PUPIL_SELECT = {
 };
 type PupilRow = {
   id: string;
+  branchId: string;
   firstName: string;
   lastName: string;
   admissionNo: string;
@@ -133,6 +154,7 @@ type PupilRow = {
       id: string;
       name: string;
       codeAt: Date | null;
+      codePeriodIds: string[];
       children: {
         branchId: string;
         blockedAt: Date | null;
@@ -167,8 +189,8 @@ const otherChildren = (guardian: PupilRow["guardians"][number]["guardian"], exce
     .filter((c) => c.studentId !== exceptStudentId && !c.blockedAt && !c.student.archivedAt)
     .map((c) => `${c.student.firstName} ${c.student.lastName}`);
 
-type PupilWrite = { id: string; hash: string; at: Date };
-type GuardianWrite = { id: string; hash: string; at: Date };
+type PupilWrite = { id: string; hash: string; at: Date; termId: string };
+type GuardianWrite = { id: string; hash: string; at: Date; termIds: string[] };
 
 async function commit(actorUserId: string, pupils: PupilWrite[], guardians: GuardianWrite[]) {
   await prisma.$transaction(async (tx) => {
@@ -176,10 +198,13 @@ async function commit(actorUserId: string, pupils: PupilWrite[], guardians: Guar
     for (const p of pupils)
       await tx.studentRecord.update({
         where: { id: p.id },
-        data: { pupilCodeHash: p.hash, pupilCodeAt: p.at, portalVersion: { increment: 1 } },
+        data: { pupilCodeHash: p.hash, pupilCodeAt: p.at, pupilCodePeriodId: p.termId, portalVersion: { increment: 1 } },
       });
     for (const g of guardians)
-      await tx.guardian.update({ where: { id: g.id }, data: { codeHash: g.hash, codeAt: g.at, portalVersion: { increment: 1 } } });
+      await tx.guardian.update({
+        where: { id: g.id },
+        data: { codeHash: g.hash, codeAt: g.at, codePeriodIds: g.termIds, portalVersion: { increment: 1 } },
+      });
     const audits = [
       ...pupils.map((p) => ({
         actorUserId,
@@ -204,10 +229,14 @@ async function commit(actorUserId: string, pupils: PupilWrite[], guardians: Guar
 export async function regeneratePupilCode(actorUserId: string, studentId: string): Promise<Slip | null> {
   const pupil = await prisma.studentRecord.findFirst({ where: { id: studentId, ...LIVE_PUPIL }, select: PUPIL_SELECT });
   if (!pupil) return null;
+  const term = (await currentTerms([pupil.branchId])).get(pupil.branchId);
+  if (!term) throw new NoCurrentTerm();
   const code = newAccessCode();
-  await commit(actorUserId, [{ id: pupil.id, hash: hashAccessCode(code, pupil.id, "pupil"), at: new Date() }], []);
-  return { ...slipOf(pupil), pupilCode: formatCode(code) };
+  await commit(actorUserId, [{ id: pupil.id, hash: hashAccessCode(code, pupil.id, "pupil"), at: new Date(), termId: term.id }], []);
+  return { ...slipOf(pupil), pupilCode: formatCode(code), term: term.label };
 }
+
+const termLabels = (terms: ReadonlyMap<string, Term>): string => [...new Set([...terms.values()].map((t) => t.label))].join(", ");
 
 /// A guardian's new code (the caller checked `mayActForGuardian`): one code for all their children, named on the slip. Null when the guardian is unknown or archived.
 export async function issueGuardianCode(actorUserId: string, guardianId: string) {
@@ -223,6 +252,7 @@ export async function issueGuardianCode(actorUserId: string, guardianId: string)
           student: {
             select: {
               id: true,
+              branchId: true,
               firstName: true,
               lastName: true,
               admissionNo: true,
@@ -235,9 +265,18 @@ export async function issueGuardianCode(actorUserId: string, guardianId: string)
     },
   });
   if (!guardian) return null;
+  const terms = await currentTerms(guardian.children.map((c) => c.student.branchId));
+  if (terms.size === 0)
+    throw new NoCurrentTerm(
+      guardian.children.length === 0
+        ? "Link a pupil to this guardian first: a code is for the current term of their children's branch."
+        : undefined,
+    );
   const code = newAccessCode();
-  await commit(actorUserId, [], [{ id: guardian.id, hash: hashAccessCode(code, guardian.id, "guardian"), at: new Date() }]);
+  const termIds = [...terms.values()].map((t) => t.id);
+  await commit(actorUserId, [], [{ id: guardian.id, hash: hashAccessCode(code, guardian.id, "guardian"), at: new Date(), termIds }]);
   return {
+    term: termLabels(terms),
     guardianId: guardian.id,
     guardianName: guardian.name,
     code: formatCode(code),
@@ -270,15 +309,21 @@ export async function classPupils(branchId: string, classGroupId: string, classA
 /// do not run) is left to the school office. So a parent never holds two codes.
 export async function regenerateClass(actorUserId: string, scope: AdminScope, pupils: PupilRow[], which: Which): Promise<Slip[]> {
   const now = new Date();
+  // Every branch a sheet's code could open: the sheet's pupils and their guardians' other children.
+  const terms = await currentTerms(
+    pupils.flatMap((p) => [p.branchId, ...(p.guardians[0]?.guardian.children.map((c) => c.branchId) ?? [])]),
+  );
+  if (pupils.some((p) => !terms.has(p.branchId))) throw new NoCurrentTerm();
   const pupilWrites: PupilWrite[] = [];
   const guardianWrites: GuardianWrite[] = [];
   const madeNow = new Map<string, { code: string; first: string }>();
   const slips: Slip[] = [];
   for (const pupil of pupils) {
-    const slip = slipOf(pupil);
+    const term = terms.get(pupil.branchId)!;
+    const slip: Slip = { ...slipOf(pupil), term: term.label };
     if (which !== "guardian") {
       const code = newAccessCode();
-      pupilWrites.push({ id: pupil.id, hash: hashAccessCode(code, pupil.id, "pupil"), at: now });
+      pupilWrites.push({ id: pupil.id, hash: hashAccessCode(code, pupil.id, "pupil"), at: now, termId: term.id });
       slip.pupilCode = formatCode(code);
     }
     if (which !== "pupil") {
@@ -292,14 +337,15 @@ export async function regenerateClass(actorUserId: string, scope: AdminScope, pu
         if (already) {
           slip.guardianCode = formatCode(already.code);
           slip.guardianNote = `The same code as on ${already.first}'s slip: one code for all of ${guardian.name}'s children.`;
-        } else if (guardian.codeAt) {
+        } else if (guardian.codeAt && codeOpens(guardian.codePeriodIds, term.id)) {
           slip.guardianNote = "Use the guardian code you already have. Lost it? The school can make a new one.";
         } else if (!mayActForGuardian(scope, [...new Set(guardian.children.map((c) => c.branchId))])) {
           slip.guardianNote = "The school office will give the guardian code.";
         } else {
           const code = newAccessCode();
           madeNow.set(guardian.id, { code, first: `${pupil.firstName} ${pupil.lastName}` });
-          guardianWrites.push({ id: guardian.id, hash: hashAccessCode(code, guardian.id, "guardian"), at: now });
+          const termIds = [...new Set(guardian.children.flatMap((c) => terms.get(c.branchId)?.id ?? []).concat(term.id))];
+          guardianWrites.push({ id: guardian.id, hash: hashAccessCode(code, guardian.id, "guardian"), at: now, termIds });
           slip.guardianCode = formatCode(code);
         }
       }

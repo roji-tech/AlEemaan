@@ -1,4 +1,6 @@
 import { classLabel } from "@/lib/academics/class-label";
+import { codeStatusOf, type CodeStatus } from "@/lib/portal/code-term";
+import { currentTerms } from "@/lib/portal/terms";
 import { GuardianRelationship, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import type { AdminScope } from "@/lib/auth/branch-access";
@@ -302,6 +304,8 @@ export type GuardianCard = {
   phone: string | null;
   email: string | null;
   codeAt: string | null;
+  /// Whether that code still opens their children (task 0186 D1).
+  code: CodeStatus;
   children: number;
   otherBranches: number;
   blocked: number;
@@ -328,12 +332,16 @@ export async function listGuardians(
 ): Promise<{ items: GuardianCard[]; total: number }> {
   const { text, digits } = guardianQuery(args.q ?? "");
   const mine: Prisma.StudentGuardianWhereInput = scope.superAdmin ? {} : { branchId: { in: [...scope.branchIds] } };
+  const terms = await currentTerms();
   const where: Prisma.GuardianWhereInput = {
     archivedAt: null,
     ...guardianInScope(scope),
-    // "Blocked from a child" counts the viewer's own branches' children only; "No code yet" is the guardian's.
+    // "Blocked from a child" counts the viewer's own branches' children only; "No code" is the guardian's.
     ...(args.status === "blocked" ? { AND: [{ children: { some: { ...mine, blockedAt: { not: null } } } }] } : {}),
-    ...(args.status === "nocode" ? { codeHash: null } : {}),
+    // No code, or one whose terms have all ended (task 0186 D1).
+    ...(args.status === "nocode"
+      ? { AND: [{ OR: [{ codeHash: null }, { NOT: { codePeriodIds: { hasSome: [...terms.values()].map((t) => t.id) } } }] }] }
+      : {}),
     ...(text
       ? {
           OR: [
@@ -356,6 +364,7 @@ export async function listGuardians(
         phone: true,
         email: true,
         codeAt: true,
+        codePeriodIds: true,
         children: { select: childSelect, orderBy: { createdAt: "asc" } },
       },
     }),
@@ -370,6 +379,12 @@ export async function listGuardians(
         phone: g.phone,
         email: g.email,
         codeAt: g.codeAt?.toISOString() ?? null,
+        code: codeStatusOf(
+          g.codeAt !== null,
+          g.codePeriodIds,
+          g.children.map((c) => c.branchId),
+          terms,
+        ),
         children: mine.length,
         otherBranches: g.children.length - mine.length,
         blocked: mine.filter((c) => c.blockedAt).length,
@@ -435,6 +450,7 @@ export async function guardianDetail(scope: AdminScope, guardianId: string) {
       phone: true,
       email: true,
       codeAt: true,
+      codePeriodIds: true,
       archivedAt: true,
       children: { select: childSelect, orderBy: { createdAt: "asc" } },
     },
@@ -451,6 +467,7 @@ export async function guardianDetail(scope: AdminScope, guardianId: string) {
       phone: g.phone,
       email: g.email,
       codeAt: g.codeAt?.toISOString() ?? null,
+      code: codeStatusOf(g.codeAt !== null, g.codePeriodIds, allBranches, await currentTerms(allBranches)),
       archived: g.archivedAt !== null,
     },
     children: mine.map((c) => childOf(scope, c, names)),
@@ -503,10 +520,16 @@ export async function studentGuardians(scope: AdminScope, studentId: string) {
       blockedAt: true,
       blockedById: true,
       blockedReason: true,
-      guardian: { select: { name: true, phone: true, email: true, codeAt: true, children: { select: { branchId: true } } } },
+      guardian: {
+        select: { name: true, phone: true, email: true, codeAt: true, codePeriodIds: true, children: { select: { branchId: true } } },
+      },
     },
   });
   const names = await namesOf(links.map((l) => l.blockedById));
+  // Judged against THIS pupil's branch: the dialog is about opening this pupil.
+  const pupil = await prisma.studentRecord.findUnique({ where: { id: studentId }, select: { branchId: true } });
+  const branchOfPupil = pupil ? [pupil.branchId] : [];
+  const terms = await currentTerms(branchOfPupil);
   return links.map((l) => {
     const branches = [...new Set(l.guardian.children.map((c) => c.branchId))];
     return {
@@ -515,6 +538,7 @@ export async function studentGuardians(scope: AdminScope, studentId: string) {
       phone: l.guardian.phone,
       email: l.guardian.email,
       codeAt: l.guardian.codeAt?.toISOString() ?? null,
+      code: codeStatusOf(l.guardian.codeAt !== null, l.guardian.codePeriodIds, branchOfPupil, terms),
       relationship: l.relationship,
       isMain: l.isMain,
       blocked: l.blockedAt

@@ -1,5 +1,7 @@
 // The shapes the guardian screens read (task 0113 D9, D10), as the guardian API answers them, and the words they show. Client-safe.
 
+import type { CodeStatus } from "@/lib/portal/code-term";
+
 export type Relationship = "MOTHER" | "FATHER" | "GUARDIAN" | "OTHER";
 export const RELATIONSHIP_OPTIONS: { value: Relationship; label: string }[] = [
   { value: "MOTHER", label: "Mother" },
@@ -17,6 +19,7 @@ export type GuardianCard = {
   phone: string | null;
   email: string | null;
   codeAt: string | null;
+  code: CodeStatus;
   children: number;
   otherBranches: number;
   blocked: number;
@@ -77,7 +80,15 @@ export type GuardianChild = {
 };
 
 export type GuardianDetail = {
-  guardian: { id: string; name: string; phone: string | null; email: string | null; codeAt: string | null; archived: boolean };
+  guardian: {
+    id: string;
+    name: string;
+    phone: string | null;
+    email: string | null;
+    codeAt: string | null;
+    code: CodeStatus;
+    archived: boolean;
+  };
   children: GuardianChild[];
   otherBranches: number;
   can: { edit: boolean; code: boolean };
@@ -90,6 +101,7 @@ export type PupilGuardian = {
   phone: string | null;
   email: string | null;
   codeAt: string | null;
+  code: CodeStatus;
   relationship: Relationship | null;
   isMain: boolean;
   blocked: Blocked | null;
@@ -113,4 +125,18 @@ export const dayText = (iso: string): string => DAY.format(new Date(iso));
 export const blockedText = (b: Blocked): string =>
   `Blocked on ${dayText(b.at)}${b.by ? ` by ${b.by}` : ""}${b.reason ? `: ${b.reason}` : ""}`;
 
-export const codeText = (codeAt: string | null): string => (codeAt ? `Code made ${dayText(codeAt)}` : "No code yet");
+/// A code in a few words, for a chip or a line (task 0186 D1): none, ended, or the term it is for.
+export function codeText(code: CodeStatus): string {
+  if (code.state === "NONE") return "No code yet";
+  if (code.state === "ENDED") return "Code ended";
+  return code.state === "PARTLY" ? `Code for ${code.term}, not all children` : `Code for ${code.term}`;
+}
+export const codeTone = (code: CodeStatus) => (code.state === "CURRENT" ? "ok" : "warn");
+/// The same with the day it was made, for a guardian's details.
+export function codeLine(code: CodeStatus, codeAt: string | null): string {
+  if (!codeAt || code.state === "NONE") return "No code yet";
+  const made = `Code made ${dayText(codeAt)}`;
+  if (code.state === "ENDED") return `${made}. It has ended: make a new one.`;
+  if (code.state === "PARTLY") return `${made}, for ${code.term}. It does not open every child: make a new one.`;
+  return `${made}, for ${code.term}`;
+}

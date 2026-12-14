@@ -16,7 +16,7 @@ import { ViewToggle } from "@/components/ui/ViewToggle";
 import { initialsOf } from "@/components/shell/nav";
 import { AddGuardianDialog } from "./AddGuardianDialog";
 import { GuardianDialog } from "./GuardianDialog";
-import { codeText, relationshipLabel, type GuardianCard } from "./model";
+import { codeText, codeTone, relationshipLabel, type GuardianCard } from "./model";
 
 // Users > Guardians (task 0113 D10; the maintainer 2026-11-19: "add Guardian to /users, and I wanna see all the children under a guardian when I click on it"). The guardians in reach,
 // searched by name, phone or e-mail; a card says how many children (and how many more in branches the viewer does not run), whether a code was made, and from how many children the
@@ -24,9 +24,7 @@ import { codeText, relationshipLabel, type GuardianCard } from "./model";
 // pupils at once (task 0185).
 
 function Chip({ tone, children }: { tone: keyof typeof TONE; children: React.ReactNode }) {
-  return (
-    <span className={`rounded-full border px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap ${TONE[tone].chip}`}>{children}</span>
-  );
+  return <span className={`rounded-full border px-2 py-0.5 max-w-full text-[11px] font-semibold ${TONE[tone].chip}`}>{children}</span>;
 }
 
 /// The children on a guardian's card: the first few by name and class, then how many more.
@@ -96,7 +94,7 @@ export function GuardiansPanel({ onNotice }: { onNotice: (text: string) => void 
           options={[
             { value: "", label: "Everyone" },
             { value: "blocked", label: "Blocked from a child" },
-            { value: "nocode", label: "No code yet" },
+            { value: "nocode", label: "No code for this term" },
           ]}
         />
       </ListToolbar>
@@ -139,7 +137,7 @@ export function GuardiansPanel({ onNotice }: { onNotice: (text: string) => void 
                     {g.children} {g.children === 1 ? "child" : "children"}
                     {g.otherBranches > 0 ? ` (+${g.otherBranches} elsewhere)` : ""}
                   </Chip>
-                  <Chip tone={g.codeAt ? "ok" : "warn"}>{codeText(g.codeAt)}</Chip>
+                  <Chip tone={codeTone(g.code)}>{codeText(g.code)}</Chip>
                   {g.blocked > 0 && <Chip tone="danger">Blocked from {g.blocked}</Chip>}
                 </div>
               }

@@ -15,7 +15,7 @@ export async function GET(req: NextRequest, context?: { params?: Promise<{ stude
   const studentId = params!.studentId;
 
   try {
-    const results = await getStudentPortalResults(studentId, session.allowedStudentIds, access.invoices);
+    const results = await getStudentPortalResults(studentId, session.allowedStudentIds, access.invoices, access.pastResults);
     return noStore(ok(results));
   } catch (err: unknown) {
     console.error("Portal results error:", err);

@@ -1006,3 +1006,7 @@ Asked: "why can't I see the stamp image default image on prod yet". A branch wit
 ## TASK-0185: Add guardians and link several pupils from Users > Guardians (requested 2026-12-14)
 
 [Task file](0185-guardians-tab-add-and-link-pupils.md). "Add guardian" on the tab with a multi-pupil search, "Add children" and per-child changes inside a guardian, children named on each card, and the pupil's Guardians dialog finds an existing guardian by name. No migration.
+
+## TASK-0186: Access codes last one term; past results by setting (requested 2026-12-14)
+
+[Task file](0186-term-access-codes-and-past-results.md). A pupil's or guardian's access code is made for the current term and stops when the school makes the next term current; new codes always hold a letter and a digit; Settings > Portal access has "Results of past terms" (on by default). **One migration, `20261214090000_access_code_term`: the maintainer runs it on production before the code is deployed there.**

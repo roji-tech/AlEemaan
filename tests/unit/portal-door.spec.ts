@@ -33,6 +33,8 @@ test.describe("a code", () => {
       const code = newAccessCode();
       expect(code).toHaveLength(8);
       for (const ch of code) expect(ACCESS_CODE_ALPHABET).toContain(ch);
+      expect(code).toMatch(/[A-Z]/);
+      expect(code).toMatch(/[0-9]/);
     }
   });
   test("is printed as ABCD-EFGH and typed in any case, with or without the dash or spaces", () => {
