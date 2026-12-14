@@ -14,6 +14,7 @@ import {
   withStandingShown,
 } from "@/lib/portal/service";
 import { doorFor } from "@/lib/portal/door";
+import { contactOf } from "@/lib/portal/contact";
 import { classifyHost, readPortalConfig } from "@/lib/portals";
 import { hostFromHeaders } from "@/lib/auth/csrf";
 import { readJsonBody } from "@/lib/api/validate";
@@ -44,8 +45,12 @@ const PORTAL_IP_LIMIT = 30;
 const PORTAL_PAIR_LIMIT = 5;
 const PORTAL_PUPIL_LIMIT = 10;
 const RATE_LIMITED = "Too many sign-in attempts. Please try again in a few minutes.";
-/// Admission numbers match case-insensitively, so the limit's key must too (and ignore surrounding spaces), or changing the case would reset it.
-const keyOf = (admissionNo: string) => admissionNo.trim().toLowerCase();
+/// Admission numbers match case-insensitively, so the limit's key must too (and ignore surrounding spaces), or changing the case would reset it. A phone is one key however it is
+/// written (task 0188), or each spelling would get a fresh set of guesses.
+const keyOf = (typed: string) => {
+  const contact = contactOf(typed);
+  return contact && "phoneKey" in contact ? `phone:${contact.phoneKey}` : typed.trim().toLowerCase();
+};
 
 /**
  * POST /api/v1/portal/session

@@ -31,10 +31,20 @@ export type FamilyDoor = "PUPIL" | "GUARDIAN" | "ANY";
 /// know does not move; the student. and parent. addresses get the new wording.
 const COPY: Record<
   FamilyDoor,
-  { title: string; subtitle: string; secret: string; placeholder: string; hint: string; admissionLabel: string; button: string }
+  {
+    title: string;
+    subtitle: string;
+    secret: string;
+    placeholder: string;
+    hint: string;
+    admissionLabel: string;
+    admissionPlaceholder: string;
+    button: string;
+  }
 > = {
   PUPIL: {
     admissionLabel: "Admission number",
+    admissionPlaceholder: "e.g. 2025/0001",
     button: "Sign in",
     title: "Pupil sign-in",
     subtitle: "Results, coursework and practice",
@@ -43,16 +53,18 @@ const COPY: Record<
     hint: "The pupil code on the slip from the school. While your school allows it, your date of birth works too (like 2014-03-21).",
   },
   GUARDIAN: {
-    admissionLabel: "Admission number",
+    admissionLabel: "Phone, email or a child's admission number",
+    admissionPlaceholder: "e.g. 08012345678",
     button: "Sign in",
     title: "Parent sign-in",
     subtitle: "Your children's results, fees and progress",
     secret: "Guardian access code",
     placeholder: "e.g. ABCD-EFGH",
-    hint: "The guardian code on the slip from the school. While your school allows it, the phone number or e-mail address the school has for you works too (the whole number).",
+    hint: "The guardian code on the slip from the school. With a child's admission number, and while your school allows it, the phone number or e-mail address the school has for you works here too.",
   },
   ANY: {
-    admissionLabel: "Student Admission Number",
+    admissionLabel: "Student Admission Number, or guardian phone or email",
+    admissionPlaceholder: "e.g. 2025/0001 or 08012345678",
     button: "Access Student Portal",
     title: "AlEemaan Portal",
     subtitle: "Results, fees, coursework and progress",
@@ -168,7 +180,7 @@ export function PortalLoginCard({ onSuccess, door = "ANY", onUseEmail, heading, 
             autoComplete="username"
             value={admissionNo}
             onChange={(e) => setAdmissionNo(e.target.value)}
-            placeholder="e.g. 2025/0001"
+            placeholder={copy.admissionPlaceholder}
             className="w-full px-3.5 py-2.5 rounded-xl bg-field border border-line text-fg placeholder:text-fg-muted/60 text-sm focus:outline-none focus:ring-2 focus:ring-ring transition-shadow"
           />
         </div>
