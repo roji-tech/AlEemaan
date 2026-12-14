@@ -46,6 +46,7 @@ export function capForStanding(access: Access, actor: Actor, standing: StudentSt
   const invoicesOnly: Access = {
     overview: false,
     results: false,
+    pastResults: false,
     invoices: access.invoices,
     materials: false,
     submitWork: false,

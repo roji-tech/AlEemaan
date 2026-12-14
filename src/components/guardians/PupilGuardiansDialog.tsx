@@ -13,6 +13,7 @@ import {
   RELATIONSHIP_OPTIONS,
   blockedText,
   codeText,
+  codeTone,
   relationshipLabel,
   type GuardianCard,
   type PupilGuardian,
@@ -182,7 +183,7 @@ export function PupilGuardiansDialog({
                         {relationshipLabel(g.relationship) && <Chip tone="neutral">{relationshipLabel(g.relationship)}</Chip>}
                         {g.isMain && <Chip tone="brand">Main contact</Chip>}
                         {g.blocked ? <Chip tone="danger">Blocked</Chip> : <Chip tone="ok">Allowed</Chip>}
-                        <Chip tone={g.codeAt ? "ok" : "warn"}>{codeText(g.codeAt)}</Chip>
+                        <Chip tone={codeTone(g.code)}>{codeText(g.code)}</Chip>
                         {g.otherChildren > 0 && (
                           <Chip tone="neutral">
                             {g.otherChildren} other {g.otherChildren === 1 ? "child" : "children"}

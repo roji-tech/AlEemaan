@@ -49,6 +49,8 @@ model StudentRecord {
   /// who makes it. Null until one is issued. (A guardian's code is on the guardian.)
   pupilCodeHash String?
   pupilCodeAt   DateTime?
+  /// The term the pupil code was made for (task 0186 D1): it works only while that term is the branch's current one.
+  pupilCodePeriodId String?
   /// Raised whenever the pupil code is regenerated: a pupil sign-in made before carries the old number and ends at its next request (task 0094 D7, revocation).
   portalVersion Int       @default(0)
 
@@ -119,6 +121,8 @@ model Guardian {
   /// The guardian's access code (task 0113 D7): one per guardian, whatever the number of children. Only a slow, peppered hash; null until one is made.
   codeHash      String?
   codeAt        DateTime?
+  /// The terms the code was made for (task 0186 D1): the then current term of each branch the children were in. It opens a child only while their branch's current term is one of these.
+  codePeriodIds String[]  @default([])
   /// Raised by a new code, a block or an unblock: a guardian sign-in made before carries the old number and ends at its next request.
   portalVersion Int       @default(0)
   archivedAt    DateTime?

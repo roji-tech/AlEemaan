@@ -24,11 +24,13 @@ export const ACCESS_CODE_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
 export const ACCESS_CODE_LENGTH = 8;
 export type CodeKind = "pupil" | "guardian";
 
-/// A new random code, from the operating system's random source.
+/// A new random code, from the operating system's random source. Always letters AND digits (task 0186 D3): the rare draw of only one kind is drawn again.
 export function newAccessCode(): string {
-  let code = "";
-  for (let i = 0; i < ACCESS_CODE_LENGTH; i++) code += ACCESS_CODE_ALPHABET[crypto.randomInt(ACCESS_CODE_ALPHABET.length)];
-  return code;
+  for (;;) {
+    let code = "";
+    for (let i = 0; i < ACCESS_CODE_LENGTH; i++) code += ACCESS_CODE_ALPHABET[crypto.randomInt(ACCESS_CODE_ALPHABET.length)];
+    if (/[A-Z]/.test(code) && /[0-9]/.test(code)) return code;
+  }
 }
 
 /// What a person typed, as a code: upper case, spaces and dashes dropped. Null when it cannot be a code (so a date of birth or a phone number is never hashed as one).

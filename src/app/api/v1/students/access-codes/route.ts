@@ -7,7 +7,7 @@ import { withAuth, type AuthContext } from "@/lib/auth/with-auth";
 import { withBranch } from "@/lib/auth/with-branch";
 import { reserveAttempt } from "@/lib/auth/rate-limit";
 import { adminScope } from "@/lib/auth/branch-access";
-import { CLASS_SHEET_MAX, classPupils, regenerateClass, signInAddresses } from "@/lib/portal/access-codes";
+import { CLASS_SHEET_MAX, NoCurrentTerm, classPupils, regenerateClass, signInAddresses } from "@/lib/portal/access-codes";
 
 // GET  /api/v1/students/access-codes?branchId=&classGroupId=&classArmId=   how many pupils a class sheet would make codes for (and replace), before anyone confirms.
 // POST /api/v1/students/access-codes { branchId, classGroupId, classArmId?, which, expect }   new pupil codes for every live pupil of that class (or arm), and a code for each pupil's
@@ -71,8 +71,13 @@ export const POST = withAuth(
         if (!(await reserveAttempt(`access-code-sheet:${auth.userId}`, 10))) {
           return noStore(fail("Several class sheets were made in the last few minutes. Please wait a few minutes.", 429, "RATE_LIMITED"));
         }
-        const slips = await regenerateClass(auth.userId, await adminScope(auth.userId), pupils, input.which);
-        return noStore(ok({ slips, signIn: signInAddresses() }));
+        try {
+          const slips = await regenerateClass(auth.userId, await adminScope(auth.userId), pupils, input.which);
+          return noStore(ok({ slips, signIn: signInAddresses() }));
+        } catch (error) {
+          if (error instanceof NoCurrentTerm) return noStore(fail(error.message, 409, "NO_CURRENT_TERM"));
+          throw error;
+        }
       },
     ),
   ),

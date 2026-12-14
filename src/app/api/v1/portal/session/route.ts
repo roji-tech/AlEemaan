@@ -98,6 +98,11 @@ export async function POST(req: NextRequest) {
     for (const key of reserved) await refundAttempt(key);
     return noStore(fail(result.error ?? FAMILY_SIGNIN_CLOSED, 403, "LOGIN_CLOSED"));
   }
+  // The code was right but its term has ended (task 0186 D1): said plainly, and not counted as a failed guess either.
+  if (result.code === "CODE_ENDED") {
+    for (const key of reserved) await refundAttempt(key);
+    return noStore(fail(result.error!, 401, "CODE_ENDED"));
+  }
   if (!result.success || !result.sessionToken) {
     return noStore(fail(result.error || "Authentication failed", 401));
   }
