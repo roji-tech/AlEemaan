@@ -25,6 +25,7 @@ test.describe("the defaults are the maintainer's table", () => {
     expect(DEFAULT_PORTAL_ACCESS.pupil).toEqual({
       overview: true,
       results: true,
+      pastResults: true,
       invoices: false,
       materials: true,
       submitWork: true,
@@ -37,6 +38,7 @@ test.describe("the defaults are the maintainer's table", () => {
     expect(DEFAULT_PORTAL_ACCESS.guardian).toEqual({
       overview: true,
       results: true,
+      pastResults: true,
       invoices: true,
       materials: true,
       submitWork: false,
@@ -98,7 +100,14 @@ test.describe("the tabs", () => {
 test.describe("what the settings screen may send", () => {
   test("the screen's plain check agrees with the server's schema on the two rules", () => {
     const nothing = clone(DEFAULT_PORTAL_ACCESS);
-    Object.assign(nothing.guardian, { overview: false, results: false, invoices: false, materials: false, submitWork: false, takeQuizzes: false });
+    Object.assign(nothing.guardian, {
+      overview: false,
+      results: false,
+      invoices: false,
+      materials: false,
+      submitWork: false,
+      takeQuizzes: false,
+    });
     expect(portalAccessProblems(nothing).map((p) => p.path)).toEqual([["guardian"]]);
     const work = clone(DEFAULT_PORTAL_ACCESS);
     Object.assign(work.pupil, { materials: false });
@@ -228,4 +237,3 @@ test.describe("capGuardianPractice", () => {
     expect(JSON.stringify(access)).toBe(before);
   });
 });
-

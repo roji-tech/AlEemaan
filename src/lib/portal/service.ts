@@ -17,6 +17,9 @@ import { capForStanding, dayOf, studentStandingNow } from "@/lib/standing/rules"
 import { getPortalAccess, getPortalAccessByBranch } from "./access-service";
 import { LIVE_PUPIL } from "@/lib/drafts/live";
 import { verifyAccessCode, type Door } from "./door";
+import { codeOpens } from "./code-term";
+import { contactOf, type Contact } from "./contact";
+import { currentTerms } from "./terms";
 import { notTakenSubjectIds } from "@/lib/academics/optional-subjects";
 import { portalShowsNotOffered } from "@/lib/academics/not-offered";
 
@@ -24,7 +27,7 @@ export interface PortalAuthResult {
   success: boolean;
   error?: string;
   /// "LOGIN_CLOSED": the secret was right, but sign-in for this family's branch is switched off (task 0113, said plainly only after the secret).
-  code?: "LOGIN_CLOSED";
+  code?: "LOGIN_CLOSED" | "CODE_ENDED";
   sessionToken?: string;
   student?: Record<string, unknown>;
   siblingStudents?: Record<string, unknown>[];
@@ -37,6 +40,7 @@ export interface PortalAuthResult {
 export const NO_ACCESS: Access = {
   overview: false,
   results: false,
+  pastResults: false,
   invoices: false,
   materials: false,
   submitWork: false,
@@ -131,13 +135,30 @@ export async function sessionReach(session: PortalSessionPayload): Promise<strin
     if (!session.guardianId) return null;
     const guardian = await prisma.guardian.findUnique({
       where: { id: session.guardianId },
-      select: { portalVersion: true, archivedAt: true },
+      select: { portalVersion: true, archivedAt: true, codePeriodIds: true },
     });
     if (!guardian || guardian.archivedAt || (session.version ?? 0) !== guardian.portalVersion) return null;
-    const children = await guardianChildIds(session.guardianId);
+    let children = await guardianChildIds(session.guardianId);
+    // Task 0186 D1: a session opened by a code reaches only the children whose branch is still in the code's term.
+    if (session.byCode) children = await inCodeTerm(children, guardian.codePeriodIds);
     return children.includes(session.primaryStudentId) ? children : null;
   }
+  if (session.byCode) {
+    const me = await prisma.studentRecord.findUnique({
+      where: { id: session.primaryStudentId },
+      select: { branchId: true, pupilCodePeriodId: true },
+    });
+    if (!me || !codeOpens([me.pupilCodePeriodId], (await currentTerms([me.branchId])).get(me.branchId)?.id)) return null;
+  }
   return pupilSiblingIds(session.primaryStudentId);
+}
+
+/// Those of these pupils whose branch's current term is one the code was made for.
+async function inCodeTerm(studentIds: string[], codeTermIds: string[]): Promise<string[]> {
+  const rows = await prisma.studentRecord.findMany({ where: { id: { in: studentIds } }, select: { id: true, branchId: true } });
+  const terms = await currentTerms(rows.map((r) => r.branchId));
+  const open = new Set(rows.filter((r) => codeOpens(codeTermIds, terms.get(r.branchId)?.id)).map((r) => r.id));
+  return studentIds.filter((id) => open.has(id));
 }
 
 /// The one answer to every failed admission-number sign-in: an unknown number, an archived pupil and a wrong secret all say this, so the wording (and, as far as one
@@ -155,28 +176,47 @@ async function activeStudentIdsByAdmissionNo(admissionNo: string): Promise<strin
   return rows.map((row) => row.id);
 }
 
-type GuardianOfCandidate = { id: string; phone: string | null; email: string | null; codeHash: string | null; portalVersion: number };
+const GUARDIAN_SELECT = { id: true, phone: true, email: true, codeHash: true, codePeriodIds: true, portalVersion: true } as const;
+
+type GuardianOfCandidate = {
+  id: string;
+  phone: string | null;
+  email: string | null;
+  codeHash: string | null;
+  codePeriodIds: string[];
+  portalVersion: number;
+};
 type Candidate = {
   id: string;
   dateOfBirth: Date | null;
   pupilCodeHash: string | null;
+  pupilCodePeriodId: string | null;
   branch: { legacyPortalSecrets: boolean };
   guardians: { guardian: GuardianOfCandidate }[];
 };
-type Proven = { actor: "PUPIL" } | { actor: "GUARDIAN"; guardian: GuardianOfCandidate };
+type Proven = ({ actor: "PUPIL" } | { actor: "GUARDIAN"; guardian: GuardianOfCandidate }) & { byCode?: true };
+/// The right code, for a term that has ended (task 0186 D1).
+const ENDED = "ENDED";
 
 /// Who the secret proves, for this door (task 0113 D6, task 0094 D2, D3, D7, D9): the pupil, by the pupil's access code (or, while the branch allows it, the date of birth); or one of the
 /// child's ALLOWED guardians, by that guardian's access code (or, while the branch allows it, that guardian's FULL phone number or e-mail address). A blocked guardian proves nothing for
 /// this child: the same generic failure. A secret meant for the other door proves nothing here. `ANY` (portals off: one address for everyone) tries the pupil first.
-function provenActor(door: Door, secret: string, candidate: Candidate): Proven | null {
+function provenActor(door: Door, secret: string, candidate: Candidate, term: string | undefined): Proven | typeof ENDED | null {
+  let ended = false;
   const legacy = candidate.branch.legacyPortalSecrets;
   if (door === "PUPIL" || door === "ANY") {
-    if (verifyAccessCode(secret, candidate.pupilCodeHash, candidate.id, "pupil")) return { actor: "PUPIL" };
+    if (verifyAccessCode(secret, candidate.pupilCodeHash, candidate.id, "pupil")) {
+      if (codeOpens([candidate.pupilCodePeriodId], term)) return { actor: "PUPIL", byCode: true };
+      ended = true;
+    }
     if (legacy && matchesDateOfBirth(secret, candidate.dateOfBirth)) return { actor: "PUPIL" };
   }
   if (door === "GUARDIAN" || door === "ANY") {
     for (const { guardian } of candidate.guardians)
-      if (verifyAccessCode(secret, guardian.codeHash, guardian.id, "guardian")) return { actor: "GUARDIAN", guardian };
+      if (verifyAccessCode(secret, guardian.codeHash, guardian.id, "guardian")) {
+        if (codeOpens(guardian.codePeriodIds, term)) return { actor: "GUARDIAN", guardian, byCode: true };
+        ended = true;
+      }
     if (legacy) {
       const typed = secret.trim().toLowerCase();
       for (const { guardian } of candidate.guardians) {
@@ -185,24 +225,72 @@ function provenActor(door: Door, secret: string, candidate: Candidate): Proven |
       }
     }
   }
-  return null;
+  return ended ? ENDED : null;
+}
+
+/// A hash that matches no code: a phone or e-mail nobody has costs the same work as one somebody has, so the time taken does not say which.
+const NO_CODE = `s1$${"0".repeat(64)}`;
+
+/// The live guardians with this phone or e-mail who have a code, oldest first. A family may share a phone, so more than one; the code says which.
+async function guardiansByContact(contact: Contact): Promise<GuardianOfCandidate[]> {
+  const found =
+    "email" in contact
+      ? await prisma.$queryRaw<{ id: string }[]>`
+          SELECT "id" FROM "Guardian" WHERE lower("email") = ${contact.email} AND "archivedAt" IS NULL AND "codeHash" IS NOT NULL ORDER BY "createdAt" LIMIT 5`
+      : await prisma.$queryRaw<{ id: string }[]>`
+          SELECT "id" FROM "Guardian" WHERE "phoneKey" = ${contact.phoneKey} AND "archivedAt" IS NULL AND "codeHash" IS NOT NULL ORDER BY "createdAt" LIMIT 5`;
+  return prisma.guardian.findMany({
+    where: { id: { in: found.map((g) => g.id) } },
+    orderBy: { createdAt: "asc" },
+    select: GUARDIAN_SELECT,
+  });
+}
+
+/// A guardian who typed their phone or e-mail instead of an admission number (task 0188): only their access code proves them. Returns the child to open first (one whose branch is open to
+/// guardians, when there is one, so a closed branch is said only when every child's is closed), `ENDED` for the right code of an earlier term, or null.
+async function provenByContact(contact: Contact, secret: string, door: Door, clientKey: string) {
+  const guardians = await guardiansByContact(contact);
+  if (guardians.length === 0) verifyAccessCode(secret, NO_CODE, "nobody", "guardian");
+  const guardian = guardians.find((g) => verifyAccessCode(secret, g.codeHash, g.id, "guardian"));
+  if (!guardian) {
+    for (const g of guardians) await auditFamilyAttempt(g.id, door, "secret", clientKey, "Guardian");
+    return null;
+  }
+  const all = await guardianChildIds(guardian.id);
+  if (all.length === 0) return null;
+  const inTerm = await inCodeTerm(all, guardian.codePeriodIds);
+  if (inTerm.length === 0) return ENDED;
+  const rows = await prisma.studentRecord.findMany({ where: { id: { in: inTerm }, ...LIVE_PUPIL }, include: STUDENT_INCLUDE });
+  const ordered = inTerm.flatMap((id) => rows.find((r) => r.id === id) ?? []);
+  const withSomething = await reachableStudents(ordered, "GUARDIAN");
+  const student = withSomething.find((s) => familySignInOpen(s.branch, "GUARDIAN")) ?? withSomething[0];
+  if (!student) return null;
+  return { student, proven: { actor: "GUARDIAN" as const, guardian, byCode: true as const } };
 }
 
 /// Is family sign-in open in this branch for this actor (task 0091's per-branch switches, task 0094 D4/D8)?
 export const familySignInOpen = (branch: { studentLoginEnabled: boolean; parentLoginEnabled: boolean }, actor: Actor): boolean =>
   actor === "PUPIL" ? branch.studentLoginEnabled : branch.parentLoginEnabled;
 
+export const ACCESS_CODE_ENDED = "This access code was for an earlier term. Ask the school for a new one.";
+
 export const FAMILY_SIGNIN_CLOSED = "Sign-in for your school is closed at the moment. The school will tell you when it opens.";
 
 /// A failed or refused family sign-in leaves a trail (task 0094 D6): which pupil, which door, why. Never the secret. Best effort: a failure to write never changes the answer.
-async function auditFamilyAttempt(studentId: string, door: Door, why: "secret" | "closed", clientKey: string) {
+async function auditFamilyAttempt(
+  targetId: string,
+  door: Door,
+  why: "secret" | "closed",
+  clientKey: string,
+  targetType: "StudentRecord" | "Guardian" = "StudentRecord",
+) {
   try {
     await prisma.auditLog.create({
       data: {
         actorUserId: "family-sign-in",
         action: why === "closed" ? "PORTAL_SIGNIN_REFUSED" : "PORTAL_SIGNIN_FAILED",
-        targetType: "StudentRecord",
-        targetId: studentId,
+        targetType,
+        targetId,
         afterValue: { door, client: crypto.createHash("sha256").update(clientKey).digest("hex").slice(0, 16) },
       },
     });
@@ -243,24 +331,38 @@ export async function authenticatePortalViaAdmission(
       guardians: {
         where: { blockedAt: null, guardian: { archivedAt: null } },
         orderBy: [{ isMain: "desc" }, { createdAt: "asc" }],
-        select: { guardian: { select: { id: true, phone: true, email: true, codeHash: true, portalVersion: true } } },
+        select: { guardian: { select: GUARDIAN_SELECT } },
       },
     },
   });
 
-  let student: (typeof students)[number] | undefined;
+  // Without the guardians, which only this first search reads.
+  let student: Omit<(typeof students)[number], "guardians"> | undefined;
   let proven: Proven | null = null;
+  const terms = await currentTerms(students.map((s) => s.branchId));
+  let ended = false;
   for (const candidate of students) {
-    proven = provenActor(door, cleanSecret, candidate);
-    if (proven) {
+    const answer = provenActor(door, cleanSecret, candidate, terms.get(candidate.branchId)?.id);
+    if (answer === ENDED) ended = true;
+    else if (answer) {
+      proven = answer;
       student = candidate;
       break;
     }
   }
 
+  // Task 0188: not an admission number and its secret. A phone or e-mail and a guardian's code, at the doors that admit a guardian.
+  const contact = door === "PUPIL" ? null : contactOf(cleanAdmission);
+  if (!proven && contact) {
+    const answer = await provenByContact(contact, cleanSecret, door, clientKey);
+    if (answer === ENDED) ended = true;
+    else if (answer) ({ student, proven } = answer);
+  }
+
   if (!student || !proven) {
     for (const candidate of students) await auditFamilyAttempt(candidate.id, door, "secret", clientKey);
-    return { success: false, error: PORTAL_SIGNIN_FAILED };
+    // Said plainly only to somebody who holds the code itself: it tells a stranger nothing.
+    return ended ? { success: false, error: ACCESS_CODE_ENDED, code: "CODE_ENDED" } : { success: false, error: PORTAL_SIGNIN_FAILED };
   }
   const actor: Actor = proven.actor;
   // The secret was right: a closed branch is said plainly (it tells nothing a holder of the secret does not know).
@@ -274,7 +376,9 @@ export async function authenticatePortalViaAdmission(
   const reach =
     proven.actor === "GUARDIAN"
       ? siblings
-        ? await guardianChildIds(proven.guardian.id)
+        ? proven.byCode
+          ? await inCodeTerm(await guardianChildIds(proven.guardian.id), proven.guardian.codePeriodIds)
+          : await guardianChildIds(proven.guardian.id)
         : [student.id]
       : siblings
         ? await pupilSiblingIds(student.id)
@@ -299,6 +403,7 @@ export async function authenticatePortalViaAdmission(
     ...(proven.actor === "GUARDIAN"
       ? { guardianId: proven.guardian.id, version: proven.guardian.portalVersion }
       : { version: student.portalVersion }),
+    ...(proven.byCode ? { byCode: true as const } : {}),
     issuedAt: now,
     expiresAt: now + PORTAL_SESSION_MAX_AGE_SECONDS,
   };
@@ -453,11 +558,24 @@ export async function getStudentPortalOverview(studentId: string, allowedStudent
   };
 }
 
+/// The one term shown when past terms are off: the branch's current one, else the latest the pupil has published results in ("" when there is neither: nothing).
+async function shownPeriodId(studentId: string): Promise<string> {
+  const pupil = await prisma.studentRecord.findUnique({ where: { id: studentId }, select: { branchId: true } });
+  const current = pupil ? (await currentTerms([pupil.branchId])).get(pupil.branchId) : undefined;
+  if (current) return current.id;
+  const latest = await prisma.result.findFirst({
+    where: { studentId, status: { in: [ResultStatus.PUBLISHED, ResultStatus.LOCKED] } },
+    orderBy: { period: { startDate: "desc" } },
+    select: { periodId: true },
+  });
+  return latest?.periodId ?? "";
+}
+
 /**
  * Retrieves published academic results and report cards for a student.
  */
 /// `showFees` as for the overview: an actor who may not see money is told the report card is not available yet, in words that name no amount, and the answer carries none.
-export async function getStudentPortalResults(studentId: string, allowedStudentIds: string[], showFees: boolean) {
+export async function getStudentPortalResults(studentId: string, allowedStudentIds: string[], showFees: boolean, showPast: boolean) {
   if (!allowedStudentIds.includes(studentId)) {
     throw new Error("UNAUTHORIZED_STUDENT_ACCESS");
   }
@@ -487,10 +605,13 @@ export async function getStudentPortalResults(studentId: string, allowedStudentI
     };
   }
 
+  // Past terms off (task 0186 D2): the current term only, or the latest published one in a branch with no current term. Earlier terms are not read at all.
+  const onlyPeriodId = showPast ? undefined : await shownPeriodId(studentId);
   const results = await prisma.result.findMany({
     where: {
       studentId,
       status: { in: [ResultStatus.PUBLISHED, ResultStatus.LOCKED] },
+      ...(onlyPeriodId === undefined ? {} : { periodId: onlyPeriodId }),
     },
     include: {
       subject: true,

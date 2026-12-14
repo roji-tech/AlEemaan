@@ -14,6 +14,7 @@ import {
   withStandingShown,
 } from "@/lib/portal/service";
 import { doorFor } from "@/lib/portal/door";
+import { contactOf } from "@/lib/portal/contact";
 import { classifyHost, readPortalConfig } from "@/lib/portals";
 import { hostFromHeaders } from "@/lib/auth/csrf";
 import { readJsonBody } from "@/lib/api/validate";
@@ -44,8 +45,12 @@ const PORTAL_IP_LIMIT = 30;
 const PORTAL_PAIR_LIMIT = 5;
 const PORTAL_PUPIL_LIMIT = 10;
 const RATE_LIMITED = "Too many sign-in attempts. Please try again in a few minutes.";
-/// Admission numbers match case-insensitively, so the limit's key must too (and ignore surrounding spaces), or changing the case would reset it.
-const keyOf = (admissionNo: string) => admissionNo.trim().toLowerCase();
+/// Admission numbers match case-insensitively, so the limit's key must too (and ignore surrounding spaces), or changing the case would reset it. A phone is one key however it is
+/// written (task 0188), or each spelling would get a fresh set of guesses.
+const keyOf = (typed: string) => {
+  const contact = contactOf(typed);
+  return contact && "phoneKey" in contact ? `phone:${contact.phoneKey}` : typed.trim().toLowerCase();
+};
 
 /**
  * POST /api/v1/portal/session
@@ -97,6 +102,11 @@ export async function POST(req: NextRequest) {
   if (result.code === "LOGIN_CLOSED") {
     for (const key of reserved) await refundAttempt(key);
     return noStore(fail(result.error ?? FAMILY_SIGNIN_CLOSED, 403, "LOGIN_CLOSED"));
+  }
+  // The code was right but its term has ended (task 0186 D1): said plainly, and not counted as a failed guess either.
+  if (result.code === "CODE_ENDED") {
+    for (const key of reserved) await refundAttempt(key);
+    return noStore(fail(result.error!, 401, "CODE_ENDED"));
   }
   if (!result.success || !result.sessionToken) {
     return noStore(fail(result.error || "Authentication failed", 401));

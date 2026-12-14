@@ -7,6 +7,7 @@ import { PRACTICE_LEVELS, portalAccessProblems } from "./access";
 const accessSchema = z.strictObject({
   overview: z.boolean(),
   results: z.boolean(),
+  pastResults: z.boolean(),
   invoices: z.boolean(),
   materials: z.boolean(),
   submitWork: z.boolean(),

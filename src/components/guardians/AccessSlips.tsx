@@ -15,6 +15,8 @@ export type AccessSlip = {
   className: string | null;
   branchName: string;
   pupilCode?: string;
+  /// The term the codes on this slip are for (task 0186).
+  term?: string;
   guardianName?: string;
   guardianCode?: string;
   family?: string[];
@@ -23,8 +25,12 @@ export type AccessSlip = {
 export type GuardianSlip = {
   guardianName: string;
   code: string;
+  term?: string;
   children: { name: string; admissionNo: string; className: string | null; branchName: string }[];
 };
+
+/// "For 1st Term 2026/2027 only": on every slip, so a family knows the code ends with the term.
+const ForTerm = ({ term }: { term?: string }) => (term ? <p className="text-xs font-semibold text-fg">For {term} only.</p> : null);
 
 const where = (address: string | null, school: string | null) => address ?? school ?? "the school's website";
 
@@ -40,6 +46,7 @@ function PupilHalf({ slip, signIn }: { slip: AccessSlip; signIn: SignIn }) {
       <p className="text-sm">
         Pupil code <span className="font-mono text-lg font-bold tracking-wider text-fg">{slip.pupilCode}</span>
       </p>
+      <ForTerm term={slip.term} />
       <p className="text-xs text-fg-muted">Sign in at {where(signIn.pupil, signIn.school)} with the admission number and this code.</p>
     </div>
   );
@@ -56,13 +63,14 @@ function GuardianHalf({ slip, signIn }: { slip: AccessSlip; signIn: SignIn }) {
           Guardian code <span className="font-mono text-lg font-bold tracking-wider text-fg">{slip.guardianCode}</span>
         </p>
       ) : null}
+      {slip.guardianCode && <ForTerm term={slip.term} />}
       {slip.guardianNote && <p className="text-sm text-fg">{slip.guardianNote}</p>}
       {slip.family && slip.family.length > 0 && (
         <p className="text-xs text-fg-muted">The same code also opens: {slip.family.join(", ")}.</p>
       )}
       <p className="text-xs text-fg-muted">
-        Sign in at {where(signIn.guardian, signIn.school)} with {slip.name}&apos;s admission number ({slip.admissionNo}), or any of your
-        children&apos;s, and the guardian code.
+        Sign in at {where(signIn.guardian, signIn.school)} with your phone number or e-mail address (or a child&apos;s admission number) and
+        the guardian code.
       </p>
     </div>
   );
@@ -90,6 +98,7 @@ export function GuardianSlipCard({ slip, signIn }: { slip: GuardianSlip; signIn:
       <p className="text-sm">
         Guardian code <span className="font-mono text-lg font-bold tracking-wider text-fg">{slip.code}</span>
       </p>
+      <ForTerm term={slip.term} />
       {slip.children.length > 0 ? (
         <ul className="mt-1 text-sm text-fg-muted">
           {slip.children.map((c) => (
@@ -103,7 +112,8 @@ export function GuardianSlipCard({ slip, signIn }: { slip: GuardianSlip; signIn:
         <p className="text-sm text-fg-muted">No child is linked to this guardian yet, so the code opens nothing until one is.</p>
       )}
       <p className="mt-1 text-xs text-fg-muted">
-        Sign in at {where(signIn.guardian, signIn.school)} with any of these admission numbers and this code.
+        Sign in at {where(signIn.guardian, signIn.school)} with your phone number or e-mail address (or any of these admission numbers) and
+        this code.
       </p>
     </li>
   );
