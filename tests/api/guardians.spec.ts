@@ -567,8 +567,16 @@ test.describe("the family sign-in through the links", () => {
 
 test.describe("class slips", () => {
   const classOfPupils = async () => {
-    const session = await db.academicSession.create({
-      data: { branchId: home.id, label: "2026/2027", startDate: new Date("2026-09-01"), endDate: new Date("2027-07-20"), status: "ACTIVE" },
+    const session = await db.academicSession.upsert({
+      where: { branchId_label: { branchId: home.id, label: "2026/2027" } },
+      update: {},
+      create: {
+        branchId: home.id,
+        label: "2026/2027",
+        startDate: new Date("2026-09-01"),
+        endDate: new Date("2027-07-20"),
+        status: "ACTIVE",
+      },
     });
     const group = await db.classGroup.create({ data: { branchId: home.id, name: "Basic 4", sortOrder: 1 } });
     const arm = await db.classArm.create({ data: { branchId: home.id, classGroupId: group.id, name: "A" } });

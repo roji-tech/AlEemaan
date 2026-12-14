@@ -25,9 +25,7 @@ import {
 // or a new one. The API decides every answer; this draws it.
 
 function Chip({ tone, children }: { tone: keyof typeof TONE; children: React.ReactNode }) {
-  return (
-    <span className={`rounded-full border px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap ${TONE[tone].chip}`}>{children}</span>
-  );
+  return <span className={`rounded-full border px-2 py-0.5 max-w-full text-[11px] font-semibold ${TONE[tone].chip}`}>{children}</span>;
 }
 
 const REL_CHOICES = [{ value: "", label: "Not said" }, ...RELATIONSHIP_OPTIONS];

@@ -139,6 +139,7 @@ function parsePayload(raw: unknown): PortalSessionPayload | null {
   if (!isContact(p.guardianPhone) || !isContact(p.guardianEmail)) return null;
   if (p.version !== undefined && !(typeof p.version === "number" && Number.isInteger(p.version) && p.version >= 0)) return null;
   if (p.guardianId !== undefined && !isId(p.guardianId)) return null;
+  if (p.byCode !== undefined && p.byCode !== true) return null;
   return {
     actor: p.actor === "PUPIL" ? "PUPIL" : "GUARDIAN",
     primaryStudentId: p.primaryStudentId,
@@ -147,6 +148,7 @@ function parsePayload(raw: unknown): PortalSessionPayload | null {
     ...(p.guardianEmail !== undefined ? { guardianEmail: p.guardianEmail } : {}),
     ...(p.guardianId !== undefined ? { guardianId: p.guardianId as string } : {}),
     ...(p.version !== undefined ? { version: p.version as number } : {}),
+    ...(p.byCode === true ? { byCode: true as const } : {}),
     issuedAt: p.issuedAt,
     expiresAt: p.expiresAt,
   };
