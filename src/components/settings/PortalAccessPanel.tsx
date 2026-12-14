@@ -23,6 +23,7 @@ import { useBranchSelection } from "@/components/ui/useBranchSelection";
 const AREAS: { key: Capability; label: string; hint?: string }[] = [
   { key: "overview", label: "Overview", hint: "Attendance and announcements." },
   { key: "results", label: "Academic results and report cards" },
+  { key: "pastResults", label: "Results of past terms", hint: "Off: only the current term's results are shown." },
   { key: "invoices", label: "Fees and invoices", hint: "Also hides the fee totals from the overview and results." },
   { key: "materials", label: "Coursework and learning materials", hint: "Reading only." },
   { key: "submitWork", label: "Hand in assignments" },
@@ -134,9 +135,9 @@ export function PortalAccessPanel({ branches }: { branches: Branch[] }) {
         <div>
           <h2 className="text-lg font-bold text-fg">Portal access</h2>
           <p className="mt-1 text-sm text-fg-muted">
-            A pupil signs in to the portal with their date of birth; a guardian with their phone number or e-mail address, or from the link
-            they were sent. Choose what each may do. It is set for one branch at a time and applies at once, also to people who are already
-            signed in.
+            Families sign in with the access code the school gives them. Where a branch still allows it, a pupil&apos;s date of birth, or a
+            guardian&apos;s phone number or e-mail address, works too. Choose what each may do. It is set for one branch at a time and
+            applies at once, also to people who are already signed in.
           </p>
         </div>
 
@@ -170,15 +171,15 @@ export function PortalAccessPanel({ branches }: { branches: Branch[] }) {
             </div>
 
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[22rem] border-collapse text-left text-sm">
+              <table className="w-full border-collapse text-left text-sm">
                 <caption className="sr-only">What each person may do in the portal of this branch</caption>
                 <thead>
                   <tr className="border-b border-line text-xs font-semibold tracking-wide text-fg-2 uppercase">
-                    <th scope="col" className="py-2 pr-3">
+                    <th scope="col" className="py-2 pr-2 sm:pr-3">
                       Area
                     </th>
                     {ACTORS.map((actor) => (
-                      <th key={actor.key} scope="col" className="px-3 py-2 text-center">
+                      <th key={actor.key} scope="col" className="px-1 py-2 text-center sm:px-3">
                         {actor.label}
                       </th>
                     ))}
@@ -187,12 +188,12 @@ export function PortalAccessPanel({ branches }: { branches: Branch[] }) {
                 <tbody>
                   {AREAS.map((area) => (
                     <tr key={area.key} className="border-b border-line align-middle">
-                      <th scope="row" className="py-2 pr-3 font-medium text-fg">
+                      <th scope="row" className="py-2 pr-2 font-medium text-fg sm:pr-3">
                         {area.label}
                         {area.hint && <span className="block text-xs font-normal text-fg-muted">{area.hint}</span>}
                       </th>
                       {ACTORS.map((actor) => (
-                        <td key={actor.key} className="px-3 py-1">
+                        <td key={actor.key} className="px-1 py-1 sm:px-3">
                           <div className="flex justify-center">
                             <CheckboxField
                               checked={draft[actor.key][area.key]}
@@ -205,34 +206,37 @@ export function PortalAccessPanel({ branches }: { branches: Branch[] }) {
                       ))}
                     </tr>
                   ))}
-                  <tr className="align-middle">
-                    <th scope="row" className="py-2 pr-3 font-medium text-fg">
-                      Question practice
-                      <span className="block text-xs font-normal text-fg-muted">
-                        What a guardian gets is the lower of this and the school-wide ceiling set in the question bank settings (now:{" "}
-                        {PRACTICE_OPTIONS.find((o) => o.value === ceiling)?.label.toLowerCase()}).
-                      </span>
-                    </th>
-                    {ACTORS.map((actor) => (
-                      <td key={actor.key} className="px-3 py-2">
-                        <SelectField
-                          label={`${actor.label}: question practice`}
-                          hideLabel
-                          value={draft[actor.key].practice}
-                          onChange={(e) => set(actor.key, { practice: e.target.value as PracticeLevel })}
-                          options={PRACTICE_OPTIONS}
-                        />
-                        {actor.key === "guardian" && RANK.indexOf(draft.guardian.practice) > RANK.indexOf(ceiling) && (
-                          <p className="mt-1 text-xs text-fg-muted">
-                            The school-wide ceiling lowers this: guardians here get{" "}
-                            {PRACTICE_OPTIONS.find((o) => o.value === ceiling)?.label.toLowerCase()}.
-                          </p>
-                        )}
-                      </td>
-                    ))}
-                  </tr>
                 </tbody>
               </table>
+            </div>
+
+            {/* Outside the table: two selects side by side in its columns do not fit a phone. */}
+            <div className="space-y-3">
+              <div>
+                <h3 className="text-sm font-semibold text-fg">Question practice</h3>
+                <p className="text-xs text-fg-muted">
+                  What a guardian gets is the lower of this and the school-wide ceiling set in the question bank settings (now:{" "}
+                  {PRACTICE_OPTIONS.find((o) => o.value === ceiling)?.label.toLowerCase()}).
+                </p>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                {ACTORS.map((actor) => (
+                  <div key={actor.key}>
+                    <SelectField
+                      label={`${actor.label}: question practice`}
+                      value={draft[actor.key].practice}
+                      onChange={(e) => set(actor.key, { practice: e.target.value as PracticeLevel })}
+                      options={PRACTICE_OPTIONS}
+                    />
+                    {actor.key === "guardian" && RANK.indexOf(draft.guardian.practice) > RANK.indexOf(ceiling) && (
+                      <p className="mt-1 text-xs text-fg-muted">
+                        The school-wide ceiling lowers this: guardians here get{" "}
+                        {PRACTICE_OPTIONS.find((o) => o.value === ceiling)?.label.toLowerCase()}.
+                      </p>
+                    )}
+                  </div>
+                ))}
+              </div>
             </div>
 
             <div className="flex flex-wrap gap-3">

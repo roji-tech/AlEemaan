@@ -7,7 +7,7 @@ import { withBranch } from "@/lib/auth/with-branch";
 import { reserveAttempt } from "@/lib/auth/rate-limit";
 import { adminScope } from "@/lib/auth/branch-access";
 import { studentBranchId, studentNotFound } from "@/lib/students/scope";
-import { codeStatus, regeneratePupilCode, signInAddresses } from "@/lib/portal/access-codes";
+import { NoCurrentTerm, codeStatus, regeneratePupilCode, signInAddresses } from "@/lib/portal/access-codes";
 
 type Context = { params: Promise<{ id: string }> };
 
@@ -38,8 +38,15 @@ export const POST = withAuth<Context>(
         if (!(await reserveAttempt(`access-code:${auth.userId}`, CODES_LIMIT))) {
           return noStore(fail("Several codes were made in the last few minutes. Please wait a few minutes.", 429, "RATE_LIMITED"));
         }
-        const slip = await regeneratePupilCode(auth.userId, (await ctx.params).id);
-        return noStore(slip ? ok({ slip, signIn: signInAddresses() }) : fail("Restore this pupil before making a code.", 409, "CONFLICT"));
+        try {
+          const slip = await regeneratePupilCode(auth.userId, (await ctx.params).id);
+          return noStore(
+            slip ? ok({ slip, signIn: signInAddresses() }) : fail("Restore this pupil before making a code.", 409, "CONFLICT"),
+          );
+        } catch (error) {
+          if (error instanceof NoCurrentTerm) return noStore(fail(error.message, 409, "NO_CURRENT_TERM"));
+          throw error;
+        }
       },
     ),
   ),

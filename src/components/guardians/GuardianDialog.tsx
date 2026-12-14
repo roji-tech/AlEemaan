@@ -17,7 +17,7 @@ import {
   RELATIONSHIP_OPTIONS,
   blockedText,
   childrenBody,
-  codeText,
+  codeLine,
   relationshipLabel,
   type ChosenPupil,
   type GuardianChild,
@@ -30,9 +30,7 @@ import { PupilPicker } from "./PupilPicker";
 // is required) or Unblock, and their access code (Make code / New code), shown once in a printable slip. Every answer comes from the API, which decides; this only draws it.
 
 function Chip({ tone, children }: { tone: keyof typeof TONE; children: React.ReactNode }) {
-  return (
-    <span className={`rounded-full border px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap ${TONE[tone].chip}`}>{children}</span>
-  );
+  return <span className={`rounded-full border px-2 py-0.5 max-w-full text-[11px] font-semibold ${TONE[tone].chip}`}>{children}</span>;
 }
 
 /// A panel opened under a row can start below the screen on a phone, where a tap then seems to do nothing: bring it into view. Outside the component, so it runs once per opening.
@@ -316,10 +314,10 @@ export function GuardianDialog({
     const reply = await sendJson(`/api/v1/guardians/${g.id}/access-code`, "POST", {});
     setBusy(null);
     if (!reply.ok) return setError(reply.message ?? GENERIC_ERROR);
-    const data = reply.data as { guardianName: string; code: string; children: GuardianSlip["children"]; signIn: SignIn };
-    setSlip({ slip: { guardianName: data.guardianName, code: data.code, children: data.children }, signIn: data.signIn });
+    const data = reply.data as { guardianName: string; code: string; term: string; children: GuardianSlip["children"]; signIn: SignIn };
+    setSlip({ slip: { guardianName: data.guardianName, code: data.code, term: data.term, children: data.children }, signIn: data.signIn });
     await load(g.id);
-    onChanged(`A new code was made for ${data.guardianName}. Their earlier code no longer works.`);
+    onChanged(`A new code was made for ${data.guardianName}, for ${data.term}. Their earlier code no longer works.`);
   }
 
   return (
@@ -394,7 +392,7 @@ export function GuardianDialog({
                   <dt className="text-fg-muted">Email</dt>
                   <dd className="break-all text-fg">{g!.email ?? "Not given"}</dd>
                   <dt className="text-fg-muted">Access code</dt>
-                  <dd className="text-fg">{codeText(g!.codeAt)}</dd>
+                  <dd className="text-fg">{codeLine(g!.code, g!.codeAt)}</dd>
                 </dl>
                 <div className="flex flex-wrap gap-2">
                   {detail.can.edit && (

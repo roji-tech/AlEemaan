@@ -67,6 +67,7 @@ test.describe("what a standing does to the portal: it only narrows", () => {
     expect(kept.invoices).toBe(true);
     expect(allowedTabs(kept)).toEqual(["finance"]);
     expect([kept.overview, kept.results, kept.materials, kept.submitWork, kept.takeQuizzes]).toEqual([false, false, false, false, false]);
+    expect(kept.pastResults).toBe(false);
     // The sibling switch is the branch's own: it opens nothing of this child, so the guardian still sees their other children in the same sign-in.
     expect(kept.siblings).toBe(guardian.siblings);
     expect(kept.practice).toBe("NONE");
@@ -77,7 +78,7 @@ test.describe("what a standing does to the portal: it only narrows", () => {
   });
 
   test("a standing never gives more than the branch gave, for any access and any standing", () => {
-    const keys = ["overview", "results", "invoices", "materials", "submitWork", "takeQuizzes", "siblings"] as const;
+    const keys = ["overview", "results", "pastResults", "invoices", "materials", "submitWork", "takeQuizzes", "siblings"] as const;
     for (const base of [pupil, guardian, { ...pupil, invoices: true }, { ...guardian, results: false }] as Access[]) {
       for (const actor of ["PUPIL", "GUARDIAN"] as const) {
         for (const standing of ["ACTIVE", "SUSPENDED", "EXPELLED"] as const) {

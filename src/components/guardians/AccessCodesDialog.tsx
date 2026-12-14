@@ -7,6 +7,7 @@ import { Dialog } from "@/components/ui/Dialog";
 import { GENERIC_ERROR, getJson, sendJson } from "@/components/auth/postJson";
 import { GuardianSlipCard, SlipCard, SlipSheet, type AccessSlip, type GuardianSlip, type SignIn } from "./AccessSlips";
 import { codeText } from "./model";
+import type { CodeStatus } from "@/lib/portal/code-term";
 
 // A pupil's access codes (task 0113 D7; task 0094 D9: "the Students screen's Access code dialog shows both and regenerates each on its own"): the pupil code, and each guardian's code (one
 // per guardian, for all their children). A new code is shown ONCE, with a slip to print; the old one stops at once and its owner's open sessions end. A guardian whose children are in a
@@ -15,7 +16,18 @@ import { codeText } from "./model";
 type Status = {
   name: string;
   pupil: string | null;
-  guardians: { guardianId: string; name: string; isMain: boolean; blocked: boolean; codeAt: string | null; canAct: boolean }[];
+  pupilCode: CodeStatus;
+  /// The pupil's branch's current term, which a code made now is for; null when none is set.
+  term: string | null;
+  guardians: {
+    guardianId: string;
+    name: string;
+    isMain: boolean;
+    blocked: boolean;
+    codeAt: string | null;
+    code: CodeStatus;
+    canAct: boolean;
+  }[];
   branch: { name: string; studentOpen: boolean; parentOpen: boolean; legacy: boolean };
   signIn: SignIn;
 };
@@ -71,10 +83,10 @@ export function AccessCodesDialog({
     const reply = await sendJson(`/api/v1/guardians/${g.guardianId}/access-code`, "POST", {});
     setBusy(null);
     if (!reply.ok) return setError(reply.message ?? GENERIC_ERROR);
-    const data = reply.data as { guardianName: string; code: string; children: GuardianSlip["children"] };
+    const data = reply.data as { guardianName: string; code: string; term: string; children: GuardianSlip["children"] };
     setGuardianSlips((all) => [
       ...all.filter((s) => s.guardianName !== data.guardianName),
-      { guardianName: data.guardianName, code: data.code, children: data.children },
+      { guardianName: data.guardianName, code: data.code, term: data.term, children: data.children },
     ]);
     await load(pupil.id);
     onChanged(`A new code was made for ${data.guardianName}. Their earlier code no longer works.`);
@@ -100,11 +112,18 @@ export function AccessCodesDialog({
                     : `Guardian sign-in is switched off for ${status.branch.name}: guardian codes work once it is switched on.`}
               </Alert>
             )}
+            {status.term ? (
+              <p className="text-sm text-fg-muted">A code made now is for {status.term}: it stops when the next term becomes current.</p>
+            ) : (
+              <Alert variant="info">
+                {status.branch.name} has no current term, so no code can be made. Set the current term under Academics.
+              </Alert>
+            )}
             <ul aria-label="Codes" className="divide-y divide-line rounded-2xl border border-line">
               <li className="flex flex-wrap items-center justify-between gap-3 p-3">
                 <div>
                   <p className="font-semibold text-fg">Pupil code</p>
-                  <p className="text-sm text-fg-muted">{codeText(status.pupil)}</p>
+                  <p className="text-sm text-fg-muted">{codeText(status.pupilCode)}</p>
                 </div>
                 <Button variant="secondary" loading={busy === "pupil"} onClick={() => void newPupilCode()}>
                   {status.pupil ? "New pupil code" : "Make pupil code"}
@@ -118,7 +137,7 @@ export function AccessCodesDialog({
                       {g.isMain ? " (main contact)" : ""}
                     </p>
                     <p className="text-sm text-fg-muted">
-                      {g.blocked ? "Blocked from this pupil" : codeText(g.codeAt)}
+                      {g.blocked ? "Blocked from this pupil" : codeText(g.code)}
                       {!g.canAct ? ". Has children in a branch you do not run: a superadmin makes this code." : ""}
                     </p>
                   </div>
