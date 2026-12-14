@@ -43,3 +43,14 @@ One migration (two new columns and the backfill). Production is migrated by the 
 ## Tests
 
 Unit: letters and digits; the term rule; the setting's default. API: a code works, stops at the next term, says why; a new code works; a session ends; a second branch; no current term; past results on and off. Browser: the screens say the term and ended codes; the setting switch.
+
+## Results (2026-12-14)
+
+- **Found by the new API test and fixed:** reading a portal session rebuilt its contents field by field and dropped "signed in with a code", so such a session outlived its term. PR #477 was merged before this fix was pushed; it follows in its own pull request.
+- **Test setup:** two older class-slip specs created the same 2026/2027 session that the new term helper creates; they now reuse it.
+- Build, typecheck, lint and Prettier pass.
+- Unit: 1801 passed; the one failure (a test database without the new migration) passes once migrated.
+- API and integration, the areas this touches (159 tests): 157 passed, the 2 were the test setup above; the guardians file passes on rerun (27 of 27). The new term-code API tests pass.
+- Browser, desktop and phone (guardians, Guardians tab, portal access, report card, portals, portal accessibility): 59 passed.
+- Not run: the whole API and integration suite (about 2,400 tests, several hours).
+- **Phone layout (checked at 360px):** a long code tag pushed a guardian card past the screen, and the Guardian column of Settings > Portal access was off-screen (that one predates this task). Tags now wrap, the two practice selects sit under the table, and the page's intro says families sign in with a code. Guardians and portal-access browser tests rerun after the change, desktop and phone: 29 passed.
