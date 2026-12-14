@@ -18,6 +18,7 @@ import { getPortalAccess, getPortalAccessByBranch } from "./access-service";
 import { LIVE_PUPIL } from "@/lib/drafts/live";
 import { verifyAccessCode, type Door } from "./door";
 import { codeOpens } from "./code-term";
+import { contactOf, type Contact } from "./contact";
 import { currentTerms } from "./terms";
 import { notTakenSubjectIds } from "@/lib/academics/optional-subjects";
 import { portalShowsNotOffered } from "@/lib/academics/not-offered";
@@ -175,6 +176,8 @@ async function activeStudentIdsByAdmissionNo(admissionNo: string): Promise<strin
   return rows.map((row) => row.id);
 }
 
+const GUARDIAN_SELECT = { id: true, phone: true, email: true, codeHash: true, codePeriodIds: true, portalVersion: true } as const;
+
 type GuardianOfCandidate = {
   id: string;
   phone: string | null;
@@ -225,6 +228,46 @@ function provenActor(door: Door, secret: string, candidate: Candidate, term: str
   return ended ? ENDED : null;
 }
 
+/// A hash that matches no code: a phone or e-mail nobody has costs the same work as one somebody has, so the time taken does not say which.
+const NO_CODE = `s1$${"0".repeat(64)}`;
+
+/// The live guardians with this phone or e-mail who have a code, oldest first. A family may share a phone, so more than one; the code says which.
+async function guardiansByContact(contact: Contact): Promise<GuardianOfCandidate[]> {
+  const found =
+    "email" in contact
+      ? await prisma.$queryRaw<{ id: string }[]>`
+          SELECT "id" FROM "Guardian" WHERE lower("email") = ${contact.email} AND "archivedAt" IS NULL AND "codeHash" IS NOT NULL ORDER BY "createdAt" LIMIT 5`
+      : await prisma.$queryRaw<{ id: string }[]>`
+          SELECT "id" FROM "Guardian" WHERE "phoneKey" = ${contact.phoneKey} AND "archivedAt" IS NULL AND "codeHash" IS NOT NULL ORDER BY "createdAt" LIMIT 5`;
+  return prisma.guardian.findMany({
+    where: { id: { in: found.map((g) => g.id) } },
+    orderBy: { createdAt: "asc" },
+    select: GUARDIAN_SELECT,
+  });
+}
+
+/// A guardian who typed their phone or e-mail instead of an admission number (task 0188): only their access code proves them. Returns the child to open first (one whose branch is open to
+/// guardians, when there is one, so a closed branch is said only when every child's is closed), `ENDED` for the right code of an earlier term, or null.
+async function provenByContact(contact: Contact, secret: string, door: Door, clientKey: string) {
+  const guardians = await guardiansByContact(contact);
+  if (guardians.length === 0) verifyAccessCode(secret, NO_CODE, "nobody", "guardian");
+  const guardian = guardians.find((g) => verifyAccessCode(secret, g.codeHash, g.id, "guardian"));
+  if (!guardian) {
+    for (const g of guardians) await auditFamilyAttempt(g.id, door, "secret", clientKey, "Guardian");
+    return null;
+  }
+  const all = await guardianChildIds(guardian.id);
+  if (all.length === 0) return null;
+  const inTerm = await inCodeTerm(all, guardian.codePeriodIds);
+  if (inTerm.length === 0) return ENDED;
+  const rows = await prisma.studentRecord.findMany({ where: { id: { in: inTerm }, ...LIVE_PUPIL }, include: STUDENT_INCLUDE });
+  const ordered = inTerm.flatMap((id) => rows.find((r) => r.id === id) ?? []);
+  const withSomething = await reachableStudents(ordered, "GUARDIAN");
+  const student = withSomething.find((s) => familySignInOpen(s.branch, "GUARDIAN")) ?? withSomething[0];
+  if (!student) return null;
+  return { student, proven: { actor: "GUARDIAN" as const, guardian, byCode: true as const } };
+}
+
 /// Is family sign-in open in this branch for this actor (task 0091's per-branch switches, task 0094 D4/D8)?
 export const familySignInOpen = (branch: { studentLoginEnabled: boolean; parentLoginEnabled: boolean }, actor: Actor): boolean =>
   actor === "PUPIL" ? branch.studentLoginEnabled : branch.parentLoginEnabled;
@@ -234,14 +277,20 @@ export const ACCESS_CODE_ENDED = "This access code was for an earlier term. Ask 
 export const FAMILY_SIGNIN_CLOSED = "Sign-in for your school is closed at the moment. The school will tell you when it opens.";
 
 /// A failed or refused family sign-in leaves a trail (task 0094 D6): which pupil, which door, why. Never the secret. Best effort: a failure to write never changes the answer.
-async function auditFamilyAttempt(studentId: string, door: Door, why: "secret" | "closed", clientKey: string) {
+async function auditFamilyAttempt(
+  targetId: string,
+  door: Door,
+  why: "secret" | "closed",
+  clientKey: string,
+  targetType: "StudentRecord" | "Guardian" = "StudentRecord",
+) {
   try {
     await prisma.auditLog.create({
       data: {
         actorUserId: "family-sign-in",
         action: why === "closed" ? "PORTAL_SIGNIN_REFUSED" : "PORTAL_SIGNIN_FAILED",
-        targetType: "StudentRecord",
-        targetId: studentId,
+        targetType,
+        targetId,
         afterValue: { door, client: crypto.createHash("sha256").update(clientKey).digest("hex").slice(0, 16) },
       },
     });
@@ -282,12 +331,13 @@ export async function authenticatePortalViaAdmission(
       guardians: {
         where: { blockedAt: null, guardian: { archivedAt: null } },
         orderBy: [{ isMain: "desc" }, { createdAt: "asc" }],
-        select: { guardian: { select: { id: true, phone: true, email: true, codeHash: true, codePeriodIds: true, portalVersion: true } } },
+        select: { guardian: { select: GUARDIAN_SELECT } },
       },
     },
   });
 
-  let student: (typeof students)[number] | undefined;
+  // Without the guardians, which only this first search reads.
+  let student: Omit<(typeof students)[number], "guardians"> | undefined;
   let proven: Proven | null = null;
   const terms = await currentTerms(students.map((s) => s.branchId));
   let ended = false;
@@ -299,6 +349,14 @@ export async function authenticatePortalViaAdmission(
       student = candidate;
       break;
     }
+  }
+
+  // Task 0188: not an admission number and its secret. A phone or e-mail and a guardian's code, at the doors that admit a guardian.
+  const contact = door === "PUPIL" ? null : contactOf(cleanAdmission);
+  if (!proven && contact) {
+    const answer = await provenByContact(contact, cleanSecret, door, clientKey);
+    if (answer === ENDED) ended = true;
+    else if (answer) ({ student, proven } = answer);
   }
 
   if (!student || !proven) {
