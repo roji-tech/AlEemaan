@@ -21,6 +21,8 @@ export type AccessSlip = {
   guardianCode?: string;
   family?: string[];
   guardianNote?: string;
+  /// Cleared for fees this term (task 0191): for the person at the desk, on screen only; it is never drawn on the printed slip.
+  cleared?: boolean;
 };
 export type GuardianSlip = {
   guardianName: string;
@@ -77,10 +79,19 @@ function GuardianHalf({ slip, signIn }: { slip: AccessSlip; signIn: SignIn }) {
 }
 
 /// One pupil's slip: the halves that were made (a class sheet of pupil codes only has no guardian half).
-export function SlipCard({ slip, signIn }: { slip: AccessSlip; signIn: SignIn }) {
+export function SlipCard({ slip, signIn, showClearance = false }: { slip: AccessSlip; signIn: SignIn; showClearance?: boolean }) {
   const guardian = Boolean(slip.guardianCode || slip.guardianNote);
   return (
     <li className="break-inside-avoid rounded-xl border border-dashed border-line-strong p-4">
+      {showClearance && slip.cleared !== undefined && (
+        <p className="mb-2 print:hidden">
+          <span
+            className={`rounded-full border px-2 py-0.5 text-[11px] font-semibold ${slip.cleared ? "border-ok-line bg-ok-bg text-ok-fg" : "border-line bg-surface text-fg-muted"}`}
+          >
+            {slip.cleared ? "Fees cleared" : "Fees not cleared"}
+          </span>
+        </p>
+      )}
       <div className={`grid gap-4 ${slip.pupilCode && guardian ? "sm:grid-cols-2 print:grid-cols-2" : ""}`}>
         {slip.pupilCode && <PupilHalf slip={slip} signIn={signIn} />}
         {guardian && <GuardianHalf slip={slip} signIn={signIn} />}

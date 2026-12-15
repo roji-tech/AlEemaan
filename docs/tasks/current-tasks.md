@@ -1026,3 +1026,7 @@ Asked: "why can't I see the stamp image default image on prod yet". A branch wit
 ## TASK-0190: Import guardians and their children from Excel or CSV (requested 2026-12-15)
 
 [Task file](0190-import-guardians-from-a-file.md). Users > Guardians > "Add many": one row is one guardian and one child (by admission number, in the branch chosen); the same phone or e-mail and name is one guardian; reviewed row by row, fixed in a grid, saved all or nothing. No migration.
+
+## TASK-0191: Mark pupils as cleared for fees; show it at results and PIN handout (requested 2026-12-15)
+
+[Task file](0191-fees-cleared-mark.md). A per-term "cleared" mark (school fees and other fees) set by administrators in Finance > Clearance; shown on the report-card roster and the access-slip dialog, with "only cleared" choices. Identifies only; nothing is withheld.
