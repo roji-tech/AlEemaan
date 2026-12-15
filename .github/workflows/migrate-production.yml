@@ -2,6 +2,9 @@ name: Migrate production
 
 # Manual only, never on a push or merge: Vercel deploys `prod` on its own, so run this BEFORE merging a release that carries a migration into `prod`.
 #   gh workflow run migrate-production.yml --ref prod -f confirm="migrate production"
+# A release that carries a NEW migration cannot be applied from `prod` before it is merged (the files are not there yet), so name the branch that holds them:
+#   gh workflow run migrate-production.yml --ref prod -f source=master -f confirm="migrate production"
+# The workflow itself, the secret and the `production` Environment rule still belong to `prod`: `source` only decides which branch's migration files `migrate deploy` reads.
 # The `production` GitHub Environment allows deployments from `prod` only.
 on:
   workflow_dispatch:
@@ -9,6 +12,13 @@ on:
       confirm:
         description: 'Type "migrate production" to run migrations on the real production database'
         required: true
+      source:
+        description: "Branch whose migration files are applied (prod = what is already released; master = the release about to be promoted)"
+        type: choice
+        options:
+          - prod
+          - master
+        default: prod
 
 concurrency:
   group: migrate-production
@@ -35,6 +45,14 @@ jobs:
           echo "::error::Run this from the prod branch (was ${{ github.ref }})."
           exit 1
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ inputs.source }}
+      - name: Say which commit is migrating production
+        env:
+          SOURCE: ${{ inputs.source }}
+        run: |
+          echo "Applying the migrations of $SOURCE at $(git rev-parse --short HEAD)"
+          ls prisma/migrations | tail -5
       - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
