@@ -32,7 +32,8 @@ export function ClassSlipsDialog({
   const [classGroupId, setClassGroupId] = useState("");
   const [classArmId, setClassArmId] = useState("");
   const [which, setWhich] = useState<Which>("both");
-  const [count, setCount] = useState<{ count: number; tooMany: boolean; max: number } | null>(null);
+  const [count, setCount] = useState<{ count: number; tooMany: boolean; max: number; cleared: number | null } | null>(null);
+  const [clearedOnly, setClearedOnly] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<{ slips: AccessSlip[]; signIn: SignIn } | null>(null);
@@ -45,22 +46,26 @@ export function ClassSlipsDialog({
     void getJson(`/api/v1/students/access-codes?${params}`, controller.signal).then((reply) => {
       if (controller.signal.aborted) return;
       if (reply.ok) {
-        setCount(reply.data as { count: number; tooMany: boolean; max: number });
+        setCount(reply.data as { count: number; tooMany: boolean; max: number; cleared: number | null });
         setError(null);
       } else setError(reply.message ?? GENERIC_ERROR);
     });
     return () => controller.abort();
   }, [open, branchId, classGroupId, classArmId]);
 
+  // How many slips this makes: every pupil, or only those cleared for fees this term (task 0191: it identifies only, so "every pupil" stays the default).
+  const makes = count ? (clearedOnly && count.cleared !== null ? count.cleared : count.count) : 0;
+
   async function make() {
-    if (!count || count.tooMany || count.count === 0) return;
+    if (!count || count.tooMany || makes === 0) return;
     setBusy(true);
     const reply = await sendJson("/api/v1/students/access-codes", "POST", {
       branchId,
       classGroupId,
       ...(classArmId ? { classArmId } : {}),
       which,
-      expect: count.count,
+      expect: makes,
+      ...(clearedOnly && count.cleared !== null ? { clearedOnly: true } : {}),
     });
     setBusy(false);
     if (!reply.ok) return setError(reply.message ?? GENERIC_ERROR);
@@ -118,23 +123,37 @@ export function ClassSlipsDialog({
                 ]}
               />
             </div>
+            {count && !count.tooMany && count.cleared !== null && count.count > 0 && (
+              <SelectField
+                label="Pupils"
+                value={clearedOnly ? "cleared" : "all"}
+                onChange={(e) => setClearedOnly(e.target.value === "cleared")}
+                hint={`${count.cleared} of ${count.count} cleared for fees this term. A pupil who is not cleared still gets slips unless you choose this.`}
+                options={[
+                  { value: "all", label: "Every pupil of the class" },
+                  { value: "cleared", label: `Only pupils cleared for fees (${count.cleared})` },
+                ]}
+              />
+            )}
             {count && (
               <p className="text-sm text-fg" aria-live="polite">
                 {count.tooMany
                   ? `More than ${count.max} pupils: choose one arm at a time.`
                   : count.count === 0
                     ? "No pupils in this class yet."
-                    : `${count.count} ${count.count === 1 ? "pupil" : "pupils"} in ${className}. ${
-                        which !== "guardian" ? "Every pupil gets a new pupil code; any pupil code made before stops working. " : ""
-                      }${which !== "pupil" ? "A guardian who already has a code keeps it." : ""}`}
+                    : makes === 0
+                      ? "No pupil of this class is cleared for fees yet. Mark them under Finance > Clearance, or choose every pupil."
+                      : `${makes} ${makes === 1 ? "pupil" : "pupils"} in ${className}. ${
+                          which !== "guardian" ? "Every pupil gets a new pupil code; any pupil code made before stops working. " : ""
+                        }${which !== "pupil" ? "A guardian who already has a code keeps it." : ""}`}
               </p>
             )}
             <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
               <Button variant="ghost" onClick={onClose} disabled={busy}>
                 Cancel
               </Button>
-              <Button onClick={() => void make()} loading={busy} disabled={!count || count.tooMany || count.count === 0}>
-                {count && !count.tooMany && count.count > 0 ? `Make ${whatText} for ${count.count}` : "Make codes"}
+              <Button onClick={() => void make()} loading={busy} disabled={!count || count.tooMany || makes === 0}>
+                {count && !count.tooMany && makes > 0 ? `Make ${whatText} for ${makes}` : "Make codes"}
               </Button>
             </div>
           </>
@@ -147,7 +166,7 @@ export function ClassSlipsDialog({
             <Button onClick={() => window.print()}>Print the slips</Button>
             <ul aria-label="Access slips" className="space-y-3">
               {result.slips.map((slip) => (
-                <SlipCard key={slip.studentId} slip={slip} signIn={result.signIn} />
+                <SlipCard key={slip.studentId} slip={slip} signIn={result.signIn} showClearance />
               ))}
             </ul>
             <SlipSheet>

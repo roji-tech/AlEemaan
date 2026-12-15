@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { GuardianRelationship, Role } from "@prisma/client";
+import { relationshipNoteField } from "@/lib/guardians/relationship-note";
 import { prisma } from "@/lib/db";
 import { fail, noStore, ok } from "@/lib/api/envelope";
 import { validate, type Parsed } from "@/lib/api/validate";
@@ -18,7 +19,12 @@ type Context = { params: Promise<{ id: string }> };
 // A superadmin or an administrator of the pupil's branch (another branch's pupil is the same 404 as an unknown one). Audited.
 const relationship = z.enum(GuardianRelationship).nullable().optional();
 const body = z.union([
-  z.strictObject({ guardianId: z.string().trim().min(1).max(64), relationship, isMain: z.boolean().optional() }),
+  z.strictObject({
+    guardianId: z.string().trim().min(1).max(64),
+    relationship,
+    relationshipNote: relationshipNoteField,
+    isMain: z.boolean().optional(),
+  }),
   z
     .strictObject({
       name: z.string().trim().min(2, "Write the guardian's name.").max(100),
@@ -28,6 +34,7 @@ const body = z.union([
         .nullable()
         .optional(),
       relationship,
+      relationshipNote: relationshipNoteField,
       isMain: z.boolean().optional(),
     })
     .refine((b) => Boolean(b.phone?.trim() || b.email?.trim()), {
@@ -73,6 +80,7 @@ export const POST = withAuth<Context>(
             branchId,
             guardianId,
             relationship: input.relationship,
+            relationshipNote: input.relationshipNote,
             isMain: input.isMain,
             actorUserId: auth.userId,
           });

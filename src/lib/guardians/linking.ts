@@ -1,7 +1,7 @@
 import { classLabel } from "@/lib/academics/class-label";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
-import type { AdminScope } from "@/lib/auth/branch-access";
+import { mayAdminister, type AdminScope } from "@/lib/auth/branch-access";
 import { withPhotos } from "@/lib/photos/service";
 import { GuardianError, linkGuardian, type GuardianCard } from "./service";
 import { mayManageLink } from "./rules";
@@ -52,6 +52,7 @@ export async function linkChildren(
       branchId: branchOf.get(child.studentId)!,
       guardianId,
       relationship: child.relationship,
+      relationshipNote: child.relationshipNote,
       isMain: child.isMain,
       actorUserId,
     });
@@ -74,13 +75,15 @@ export type PupilChoiceRow = {
 export const PUPIL_CHOICES = 10;
 
 /// The pupil search of the Guardians tab: live pupils in the branches the caller ADMINISTERS (not those they only teach in), whose names or admission number hold every word typed.
-export async function pupilChoices(scope: AdminScope, q: string, guardianId?: string): Promise<PupilChoiceRow[]> {
+export async function pupilChoices(scope: AdminScope, q: string, guardianId?: string, branchId?: string): Promise<PupilChoiceRow[]> {
   const words = q.trim().split(/\s+/).filter(Boolean).slice(0, 5);
   if (words.join("").length < 2) return [];
+  // One branch asked for (task 0189): only if the caller administers it, else nothing is found (a branch that is not theirs is not told apart from one that does not exist).
+  if (branchId && !mayAdminister(scope, branchId)) return [];
   const rows = await prisma.studentRecord.findMany({
     where: {
       archivedAt: null,
-      ...(scope.superAdmin ? {} : { branchId: { in: [...scope.branchIds] } }),
+      ...(branchId ? { branchId } : scope.superAdmin ? {} : { branchId: { in: [...scope.branchIds] } }),
       AND: words.map((word) => ({
         OR: [
           { firstName: { contains: word, mode: Prisma.QueryMode.insensitive } },
@@ -116,6 +119,15 @@ export async function pupilChoices(scope: AdminScope, q: string, guardianId?: st
     guardians: s.guardians.filter((g) => g.guardianId !== guardianId).map((g) => g.guardian.name),
     linked: s.guardians.some((g) => g.guardianId === guardianId),
   }));
+}
+
+/// The branches the caller administers, for the branch filter of the pupil search (task 0189): every branch for a superadmin.
+export async function administeredBranches(scope: AdminScope): Promise<{ id: string; name: string }[]> {
+  return prisma.branch.findMany({
+    where: scope.superAdmin ? {} : { id: { in: [...scope.branchIds] } },
+    orderBy: { name: "asc" },
+    select: { id: true, name: true },
+  });
 }
 
 /// The tab's cards with each named child's picture (one look-up for the whole page).

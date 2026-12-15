@@ -66,6 +66,7 @@ model Branch {
   feeStructures           FeeStructure[]
   feeOptOuts              StudentFeeOptOut[]
   feeHandovers            FeeItemHandover[]
+  feeClearances           FeeClearance[]
   invoices                Invoice[]
   payments                Payment[]
   invoiceDiscounts        InvoiceDiscount[]

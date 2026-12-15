@@ -4,21 +4,12 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
-import { SelectField } from "@/components/ui/SelectField";
 import { TextField } from "@/components/ui/TextField";
 import { TextAreaField } from "@/components/ui/TextAreaField";
 import { TONE } from "@/components/ui/tone";
 import { GENERIC_ERROR, getJson, problemFor, sendJson } from "@/components/auth/postJson";
-import {
-  RELATIONSHIP_OPTIONS,
-  blockedText,
-  codeText,
-  codeTone,
-  relationshipLabel,
-  type GuardianCard,
-  type PupilGuardian,
-  type Relationship,
-} from "./model";
+import { blockedText, codeText, codeTone, relationshipLabel, type GuardianCard, type PupilGuardian, type Relationship } from "./model";
+import { RelationshipField, SavedRelationship } from "./RelationshipField";
 
 // A pupil's guardians (task 0113 D9), from the pupil's Actions list: every guardian of the child with the relationship and the main contact, Allowed or Blocked; make one the main contact,
 // change the relationship, block (with a reason) or unblock, unlink; add a guardian who is already here, found by name, phone or e-mail among those the administrator may see (task 0185),
@@ -27,8 +18,6 @@ import {
 function Chip({ tone, children }: { tone: keyof typeof TONE; children: React.ReactNode }) {
   return <span className={`rounded-full border px-2 py-0.5 max-w-full text-[11px] font-semibold ${TONE[tone].chip}`}>{children}</span>;
 }
-
-const REL_CHOICES = [{ value: "", label: "Not said" }, ...RELATIONSHIP_OPTIONS];
 
 export function PupilGuardiansDialog({
   pupil,
@@ -46,7 +35,8 @@ export function PupilGuardiansDialog({
   // Adding: find a guardian by name, phone or e-mail first; then link a match, or make a new guardian.
   const [contact, setContact] = useState("");
   const [matches, setMatches] = useState<GuardianCard[] | null>(null);
-  const [relationship, setRelationship] = useState("");
+  const [relationship, setRelationship] = useState<"" | Relationship>("");
+  const [relationshipNote, setRelationshipNote] = useState("");
   const [fresh, setFresh] = useState<{ name: string; phone: string; email: string } | null>(null);
   const [freshProblems, setFreshProblems] = useState<Record<string, string | undefined>>({});
 
@@ -68,6 +58,7 @@ export function PupilGuardiansDialog({
     setMatches(null);
     setFresh(null);
     setRelationship("");
+    setRelationshipNote("");
     /* eslint-enable react-hooks/set-state-in-effect */
     void load(pupil.id);
   }, [pupil, load]);
@@ -139,7 +130,8 @@ export function PupilGuardiansDialog({
     setBusy("link");
     const reply = await sendJson(`/api/v1/students/${pupil!.id}/guardians`, "POST", {
       ...body,
-      relationship: (relationship || null) as Relationship | null,
+      relationship: relationship || null,
+      ...(relationship === "OTHER" && relationshipNote.trim() ? { relationshipNote: relationshipNote.trim() } : {}),
     });
     setBusy(null);
     if (!reply.ok) {
@@ -151,6 +143,7 @@ export function PupilGuardiansDialog({
     setMatches(null);
     setFresh(null);
     setRelationship("");
+    setRelationshipNote("");
     setError(null);
     onChanged(`${who} is now a guardian of ${pupil!.name}.`);
   }
@@ -178,7 +171,9 @@ export function PupilGuardiansDialog({
                         {[g.phone, g.email].filter(Boolean).join(" · ") || "No phone or email"}
                       </p>
                       <div className="mt-1 flex flex-wrap gap-1.5">
-                        {relationshipLabel(g.relationship) && <Chip tone="neutral">{relationshipLabel(g.relationship)}</Chip>}
+                        {relationshipLabel(g.relationship, g.relationshipNote) && (
+                          <Chip tone="neutral">{relationshipLabel(g.relationship, g.relationshipNote)}</Chip>
+                        )}
                         {g.isMain && <Chip tone="brand">Main contact</Chip>}
                         {g.blocked ? <Chip tone="danger">Blocked</Chip> : <Chip tone="ok">Allowed</Chip>}
                         <Chip tone={codeTone(g.code)}>{codeText(g.code)}</Chip>
@@ -224,13 +219,14 @@ export function PupilGuardiansDialog({
                       </Button>
                     </div>
                   </div>
-                  <SelectField
+                  <SavedRelationship
+                    key={`${g.relationship}|${g.relationshipNote}`}
                     label={`Relationship of ${g.name}`}
-                    value={g.relationship ?? ""}
-                    onChange={(e) =>
-                      void change(g, { relationship: e.target.value || null }, `${g.name}'s relationship to ${pupil.name} is saved.`)
+                    relationship={g.relationship}
+                    note={g.relationshipNote}
+                    onSave={(rel, note) =>
+                      void change(g, { relationship: rel, relationshipNote: note }, `${g.name}'s relationship to ${pupil.name} is saved.`)
                     }
-                    options={REL_CHOICES}
                     disabled={busy !== null}
                   />
                   {blocking?.id === g.guardianId && (
@@ -283,11 +279,11 @@ export function PupilGuardiansDialog({
               Find
             </Button>
           </form>
-          <SelectField
+          <RelationshipField
             label="Relationship to the pupil"
             value={relationship}
-            onChange={(e) => setRelationship(e.target.value)}
-            options={REL_CHOICES}
+            note={relationshipNote}
+            onChange={(rel, note) => (setRelationship(rel), setRelationshipNote(note))}
           />
           {matches && matches.length > 0 && (
             <ul aria-label="Guardians found" className="space-y-2">

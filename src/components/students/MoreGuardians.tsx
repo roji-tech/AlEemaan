@@ -1,11 +1,11 @@
 "use client";
 
 import { Button } from "@/components/ui/Button";
-import { SelectField } from "@/components/ui/SelectField";
 import { TextField } from "@/components/ui/TextField";
 import { sendJson } from "@/components/auth/postJson";
 import { say } from "@/components/academics/common";
-import { RELATIONSHIP_OPTIONS } from "@/components/guardians/model";
+import type { Relationship } from "@/components/guardians/model";
+import { RelationshipField } from "@/components/guardians/RelationshipField";
 
 // The guardians beyond the main one on the New student form (task 0187). The pupil is registered first; each of these is then added through the pupil's own guardians route, which checks
 // the authority and reuses a guardian already known by that phone and name.
@@ -17,7 +17,8 @@ export type ExtraGuardian = {
   name: string;
   phone: string;
   email: string;
-  relationship: string;
+  relationship: "" | Relationship;
+  relationshipNote: string;
   problems: { name?: string; phone?: string };
 };
 
@@ -46,6 +47,7 @@ export async function addExtras(studentId: string, rows: ExtraGuardian[]): Promi
       phone: g.phone.trim() || null,
       email: g.email.trim() || null,
       ...(g.relationship ? { relationship: g.relationship } : {}),
+      ...(g.relationship === "OTHER" && g.relationshipNote.trim() ? { relationshipNote: g.relationshipNote.trim() } : {}),
     });
     if (!reply.ok) failed.push(`${g.name.trim()} was not added as a guardian (${say(reply, "that didn't work")})`);
   }
@@ -61,8 +63,10 @@ export function MoreGuardians({
   onChange: (rows: ExtraGuardian[]) => void;
   disabled: boolean;
 }) {
-  const set = (key: number, field: "name" | "phone" | "email" | "relationship", value: string) =>
+  const set = (key: number, field: "name" | "phone" | "email", value: string) =>
     onChange(rows.map((g) => (g.key === key ? { ...g, [field]: value, problems: {} } : g)));
+  const setRelationship = (key: number, relationship: "" | Relationship, relationshipNote: string) =>
+    onChange(rows.map((g) => (g.key === key ? { ...g, relationship, relationshipNote } : g)));
   return (
     <div className="space-y-3">
       {rows.map((g, i) => (
@@ -96,11 +100,11 @@ export function MoreGuardians({
             autoComplete="off"
             disabled={disabled}
           />
-          <SelectField
+          <RelationshipField
             label="Relationship (optional)"
             value={g.relationship}
-            onChange={(e) => set(g.key, "relationship", e.target.value)}
-            options={[{ value: "", label: "Not said" }, ...RELATIONSHIP_OPTIONS]}
+            note={g.relationshipNote}
+            onChange={(relationship, note) => setRelationship(g.key, relationship, note)}
             disabled={disabled}
           />
           <div className="flex justify-end">
@@ -120,7 +124,10 @@ export function MoreGuardians({
           variant="secondary"
           disabled={disabled}
           onClick={() =>
-            onChange([...rows, { key: (rows.at(-1)?.key ?? 0) + 1, name: "", phone: "", email: "", relationship: "", problems: {} }])
+            onChange([
+              ...rows,
+              { key: (rows.at(-1)?.key ?? 0) + 1, name: "", phone: "", email: "", relationship: "", relationshipNote: "", problems: {} },
+            ])
           }
         >
           Add another guardian
