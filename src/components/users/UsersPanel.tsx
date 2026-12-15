@@ -504,7 +504,7 @@ export function UsersPanel({
 
       {tab === "guardians" && (
         <section role="tabpanel" id={panelId("users", "guardians")} aria-labelledby={tabId("users", "guardians")}>
-          <GuardiansPanel onNotice={(text) => setNotice({ variant: "success", text })} />
+          <GuardiansPanel branches={branches} onNotice={(text) => setNotice({ variant: "success", text })} />
         </section>
       )}
 

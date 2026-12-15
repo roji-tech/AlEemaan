@@ -1,12 +1,14 @@
 import { z } from "zod";
 import { GuardianRelationship } from "@prisma/client";
 import { MAX_CHILDREN_AT_ONCE } from "@/components/guardians/model";
+import { relationshipNoteField } from "./relationship-note";
 
 // What Users > Guardians sends to connect pupils to a guardian (task 0185). Pure rules, no database: who may link which pupil is asked in ./linking.
 
 const child = z.strictObject({
   studentId: z.string().trim().min(1).max(64),
   relationship: z.enum(GuardianRelationship).nullable().optional(),
+  relationshipNote: relationshipNoteField,
   // Only ever "make them the main contact": leaving it out keeps the rule (the first guardian of a pupil is the main contact).
   isMain: z.literal(true).optional(),
 });

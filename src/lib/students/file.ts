@@ -38,7 +38,7 @@ export async function pupilFile(userId: string, id: string) {
           list.map((g) => ({
             key: g.guardianId,
             name: g.name,
-            role: relationshipLabel(g.relationship),
+            role: relationshipLabel(g.relationship, g.relationshipNote),
             main: g.isMain,
             blocked: g.blocked !== null,
             phone: g.phone,

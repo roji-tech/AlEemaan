@@ -5,6 +5,7 @@ import { GuardianRelationship, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import type { AdminScope } from "@/lib/auth/branch-access";
 import { cleanEmail, cleanPhone, guardianQuery, mayActForGuardian, mayManageLink, mirrorOf, phoneKey, sameName } from "./rules";
+import { noteFor } from "./relationship-note";
 
 // Guardians as records of their own (task 0113 D1-D5, D9, D10). Every write that changes who a child's guardians are, or what a guardian's details are, ends with `syncGuardianMirror`
 // for each child it touched, so the pupil's old guardian columns (read by broadcasts, programs, exports, finance and the lookup tool) always show the first allowed guardian.
@@ -102,6 +103,8 @@ export async function linkGuardian(
     branchId: string;
     guardianId: string;
     relationship?: GuardianRelationship | null;
+    /// What "Other" is; stored only with Other, and cleared whenever the relationship is set to anything else.
+    relationshipNote?: string | null;
     isMain?: boolean;
     actorUserId: string;
   },
@@ -117,18 +120,32 @@ export async function linkGuardian(
   const link = existing
     ? await tx.studentGuardian.update({
         where: { id: existing.id },
-        data: { isMain, ...(input.relationship !== undefined ? { relationship: input.relationship } : {}) },
+        data: {
+          isMain,
+          ...(input.relationship !== undefined
+            ? { relationship: input.relationship, relationshipNote: noteFor(input.relationship, input.relationshipNote) }
+            : {}),
+        },
         select: { id: true },
       })
     : await tx.studentGuardian.create({
-        data: { studentId, guardianId, branchId: input.branchId, relationship: input.relationship ?? null, isMain },
+        data: {
+          studentId,
+          guardianId,
+          branchId: input.branchId,
+          relationship: input.relationship ?? null,
+          relationshipNote: noteFor(input.relationship, input.relationshipNote),
+          isMain,
+        },
         select: { id: true },
       });
   await audit(tx, input.actorUserId, existing ? "GUARDIAN_LINK_CHANGED" : "GUARDIAN_LINKED", "StudentGuardian", link.id, {
     studentId,
     guardianId,
     isMain,
-    ...(input.relationship !== undefined ? { relationship: input.relationship } : {}),
+    ...(input.relationship !== undefined
+      ? { relationship: input.relationship, relationshipNote: noteFor(input.relationship, input.relationshipNote) }
+      : {}),
   });
   await syncGuardianMirror(tx, studentId);
   return link;
@@ -223,6 +240,7 @@ export async function applyMainGuardianFields(
     phone?: string | null;
     email?: string | null;
     relationship?: GuardianRelationship | null;
+    relationshipNote?: string | null;
     actorUserId: string;
   },
 ): Promise<void> {
@@ -250,6 +268,7 @@ export async function applyMainGuardianFields(
         guardianId: main.guardianId,
         isMain: true,
         relationship: input.relationship,
+        relationshipNote: input.relationshipNote,
         actorUserId,
       });
     return;
@@ -261,6 +280,7 @@ export async function applyMainGuardianFields(
     guardianId: found.id,
     isMain: true,
     relationship: input.relationship,
+    relationshipNote: input.relationshipNote,
     actorUserId,
   });
   if (main && main.guardianId !== found.id) await unlinkGuardian(tx, { studentId: student.id, guardianId: main.guardianId, actorUserId });
@@ -273,6 +293,7 @@ const childSelect = {
   studentId: true,
   branchId: true,
   relationship: true,
+  relationshipNote: true,
   isMain: true,
   blockedAt: true,
   blockedById: true,
@@ -318,6 +339,7 @@ export type GuardianKid = {
   name: string;
   className: string | null;
   relationship: GuardianRelationship | null;
+  relationshipNote: string | null;
   blocked: boolean;
   archived: boolean;
 };
@@ -393,6 +415,7 @@ export async function listGuardians(
           name: [c.student.firstName, c.student.middleName, c.student.lastName].filter(Boolean).join(" "),
           className: classOf(c),
           relationship: c.relationship,
+          relationshipNote: c.relationshipNote,
           blocked: c.blockedAt !== null,
           archived: c.student.archivedAt !== null,
         })),
@@ -411,6 +434,7 @@ export type GuardianChild = {
   branchName: string;
   archived: boolean;
   relationship: GuardianRelationship | null;
+  relationshipNote: string | null;
   isMain: boolean;
   blocked: { at: string; by: string | null; reason: string | null } | null;
   canManage: boolean;
@@ -432,6 +456,7 @@ const childOf = (scope: AdminScope, row: ChildRow, names: Map<string, string>): 
   branchName: row.student.branch.name,
   archived: row.student.archivedAt !== null,
   relationship: row.relationship,
+  relationshipNote: row.relationshipNote,
   isMain: row.isMain,
   blocked: row.blockedAt
     ? { at: row.blockedAt.toISOString(), by: row.blockedById ? (names.get(row.blockedById) ?? null) : null, reason: row.blockedReason }
@@ -516,6 +541,7 @@ export async function studentGuardians(scope: AdminScope, studentId: string) {
     select: {
       guardianId: true,
       relationship: true,
+      relationshipNote: true,
       isMain: true,
       blockedAt: true,
       blockedById: true,
@@ -540,6 +566,7 @@ export async function studentGuardians(scope: AdminScope, studentId: string) {
       codeAt: l.guardian.codeAt?.toISOString() ?? null,
       code: codeStatusOf(l.guardian.codeAt !== null, l.guardian.codePeriodIds, branchOfPupil, terms),
       relationship: l.relationship,
+      relationshipNote: l.relationshipNote,
       isMain: l.isMain,
       blocked: l.blockedAt
         ? { at: l.blockedAt.toISOString(), by: l.blockedById ? (names.get(l.blockedById) ?? null) : null, reason: l.blockedReason }

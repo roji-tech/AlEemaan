@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { GuardianRelationship, Role } from "@prisma/client";
+import { relationshipNoteField } from "@/lib/guardians/relationship-note";
 import { prisma } from "@/lib/db";
 import { fail, noStore, ok } from "@/lib/api/envelope";
 import { validate, type Parsed } from "@/lib/api/validate";
@@ -21,6 +22,7 @@ const body = z
     blocked: z.boolean().optional(),
     reason: z.string().trim().max(500).optional(),
     relationship: z.enum(GuardianRelationship).nullable().optional(),
+    relationshipNote: relationshipNoteField,
     isMain: z.literal(true).optional(),
   })
   .refine((b) => b.blocked !== undefined || b.relationship !== undefined || b.isMain !== undefined, { message: "Nothing to change." })
@@ -48,6 +50,7 @@ export const PATCH = withAuth<Context>(
               branchId,
               guardianId,
               relationship: change.relationship,
+              relationshipNote: change.relationshipNote,
               isMain: change.isMain,
               actorUserId: auth.userId,
             });
