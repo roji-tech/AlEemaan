@@ -285,3 +285,24 @@ model FeeItemHandover {
   @@unique([studentId, feeStructureId])
   @@index([branchId, feeStructureId])
 }
+
+/// That a pupil is cleared for a term (task 0191): school fees and any other fees, marked by a person (an administrator of the branch). One per pupil and term; presence is the mark, undone by deleting
+/// it (the audit log keeps who did what). It identifies only: a report card or an access code is never withheld because of it. Financial: administrators of the branch and superadmins; teachers and the
+/// family portal never read it.
+model FeeClearance {
+  id              String   @id @default(cuid())
+  branchId        String
+  studentId       String
+  periodId        String
+  clearedByUserId String
+  note            String?  @db.VarChar(300)
+  createdAt       DateTime @default(now())
+
+  branch  Branch         @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  student StudentRecord  @relation(fields: [branchId, studentId], references: [branchId, id], onDelete: Cascade)
+  period  AcademicPeriod @relation(fields: [branchId, periodId], references: [branchId, id], onDelete: Cascade)
+
+  @@unique([branchId, id])
+  @@unique([studentId, periodId])
+  @@index([branchId, periodId])
+}

@@ -253,6 +253,14 @@ const FINANCE = tabs("/finance", "Finance", "page", [
     keywords: ["scholarship", "bursary", "award", "free place", "full scholarship", "hafiz", "merit", "paid by scholarship"],
     steps: ["Open Finance", "Choose the Scholarships tab", "Add a type with its share, then give it to a pupil from Students"],
   },
+  {
+    id: "clearance",
+    title: "Clearance",
+    summary:
+      "Mark the pupils who have cleared their school fees and other fees for a term. The mark shows when report cards are made and access slips are handed out.",
+    keywords: ["cleared", "clearance", "fees cleared", "paid up", "owing", "debtors", "pin handout", "report card", "withhold"],
+    steps: ["Open Finance", "Choose the Clearance tab", "Pick the term and class, tick the pupils, then Mark cleared"],
+  },
 ]).map((d) => ({ ...d, only: "admin" as const }));
 
 const USERS = tabs("/users", "Users", "page", [

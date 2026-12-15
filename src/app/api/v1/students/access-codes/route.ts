@@ -8,9 +8,12 @@ import { withBranch } from "@/lib/auth/with-branch";
 import { reserveAttempt } from "@/lib/auth/rate-limit";
 import { adminScope } from "@/lib/auth/branch-access";
 import { CLASS_SHEET_MAX, NoCurrentTerm, classPupils, regenerateClass, signInAddresses } from "@/lib/portal/access-codes";
+import { currentTerms } from "@/lib/portal/terms";
+import { clearedIds } from "@/lib/finance/clearance";
 
-// GET  /api/v1/students/access-codes?branchId=&classGroupId=&classArmId=   how many pupils a class sheet would make codes for (and replace), before anyone confirms.
-// POST /api/v1/students/access-codes { branchId, classGroupId, classArmId?, which, expect }   new pupil codes for every live pupil of that class (or arm), and a code for each pupil's
+// GET  /api/v1/students/access-codes?branchId=&classGroupId=&classArmId=   how many pupils a class sheet would make codes for (and replace), before anyone confirms; and how many of them
+//                                       are cleared for fees this term (`cleared`, task 0191; null when the branch has no current term).
+// POST /api/v1/students/access-codes { branchId, classGroupId, classArmId?, which, expect, clearedOnly? }   new pupil codes for every live pupil of that class (or arm), and a code for each pupil's
 //                                       main guardian who has none (one per guardian across the sheet, task 0113 D8), returned ONCE as slips to print.
 // Task 0113 (task 0094 3a: "Print access codes for this class"). An administrator of that branch or a superadmin (403 for a branch named that is not theirs). `expect` must equal the
 // count the screen showed, so a class that changed in between is not replaced blind. At most CLASS_SHEET_MAX pupils (choose an arm beyond that). Audited per pupil, without codes.
@@ -22,6 +25,8 @@ const body = z.strictObject({
   classArmId: id.optional(),
   which: z.enum(["pupil", "guardian", "both"]),
   expect: z.number().int().min(1).max(CLASS_SHEET_MAX),
+  /// Task 0191: only the pupils cleared for fees this term (`expect` is then THEIR number). It identifies only: without it every pupil of the class gets a code, as before.
+  clearedOnly: z.boolean().optional(),
 });
 
 async function classOf(branchId: string, classGroupId: string, classArmId?: string) {
@@ -41,8 +46,21 @@ export const GET = withAuth(
       async (_req, _auth, _ctx, { query: q }) => {
         if (!(await classOf(q.branchId, q.classGroupId, q.classArmId))) return noStore(fail("No such class.", 404, "NOT_FOUND"));
         const pupils = await classPupils(q.branchId, q.classGroupId, q.classArmId);
+        const term = (await currentTerms([q.branchId])).get(q.branchId);
+        const cleared = term
+          ? await clearedIds(
+              q.branchId,
+              term.id,
+              pupils.map((p) => p.id),
+            )
+          : null;
         return noStore(
-          ok({ count: Math.min(pupils.length, CLASS_SHEET_MAX + 1), tooMany: pupils.length > CLASS_SHEET_MAX, max: CLASS_SHEET_MAX }),
+          ok({
+            count: Math.min(pupils.length, CLASS_SHEET_MAX + 1),
+            tooMany: pupils.length > CLASS_SHEET_MAX,
+            max: CLASS_SHEET_MAX,
+            cleared: cleared ? pupils.filter((p) => cleared.has(p.id)).length : null,
+          }),
         );
       },
     ),
@@ -58,8 +76,19 @@ export const POST = withAuth(
       async (_req, auth, _ctx, { body: input }) => {
         if (!(await classOf(input.branchId, input.classGroupId, input.classArmId)))
           return noStore(fail("No such class.", 404, "NOT_FOUND"));
-        const pupils = await classPupils(input.branchId, input.classGroupId, input.classArmId);
-        if (pupils.length > CLASS_SHEET_MAX) return noStore(fail(TOO_MANY, 413, "TOO_MANY"));
+        const everyone = await classPupils(input.branchId, input.classGroupId, input.classArmId);
+        if (everyone.length > CLASS_SHEET_MAX) return noStore(fail(TOO_MANY, 413, "TOO_MANY"));
+        // The mark is read for the same term the codes are made for. With no current term nothing can be filtered on, so a request that asks for it is refused, not answered with everyone.
+        const term = (await currentTerms([input.branchId])).get(input.branchId);
+        const cleared = term
+          ? await clearedIds(
+              input.branchId,
+              term.id,
+              everyone.map((p) => p.id),
+            )
+          : null;
+        if (input.clearedOnly && !cleared) return noStore(fail(new NoCurrentTerm().message, 409, "NO_CURRENT_TERM"));
+        const pupils = input.clearedOnly && cleared ? everyone.filter((p) => cleared.has(p.id)) : everyone;
         if (pupils.length !== input.expect)
           return noStore(
             fail(
@@ -73,7 +102,13 @@ export const POST = withAuth(
         }
         try {
           const slips = await regenerateClass(auth.userId, await adminScope(auth.userId), pupils, input.which);
-          return noStore(ok({ slips, signIn: signInAddresses() }));
+          // `cleared` is for the person at the desk, on screen only: the slip that is printed and handed to a family never says it.
+          return noStore(
+            ok({
+              slips: slips.map((s) => ({ ...s, ...(cleared ? { cleared: cleared.has(s.studentId) } : {}) })),
+              signIn: signInAddresses(),
+            }),
+          );
         } catch (error) {
           if (error instanceof NoCurrentTerm) return noStore(fail(error.message, 409, "NO_CURRENT_TERM"));
           throw error;

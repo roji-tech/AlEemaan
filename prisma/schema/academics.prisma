@@ -62,6 +62,7 @@ model AcademicPeriod {
   remarks          ReportRemark[]
   feeStructures    FeeStructure[]
   invoices         Invoice[]
+  feeClearances    FeeClearance[]
   breaks           AcademicBreak[]
   traitRatings     TraitRating[]
   reportAttendance ReportAttendance[]

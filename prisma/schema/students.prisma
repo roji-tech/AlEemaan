@@ -42,17 +42,17 @@ model StudentRecord {
 
   /// A read-only MIRROR of the pupil's first allowed guardian (task 0113 D3): written only by `syncGuardianMirror` (lib/guardians/service.ts) from the `guardians` links, main contact
   /// first, and empty when every guardian is blocked. Kept so the readers (broadcasts, programs, exports, finance, the lookup tool) work unchanged until they move to the links.
-  guardianName  String?
-  guardianPhone String?
-  guardianEmail String?
+  guardianName      String?
+  guardianPhone     String?
+  guardianEmail     String?
   /// The pupil's school-issued access code (task 0113, task 0094 D7/D9) for the student. sign-in. Only a slow, peppered hash is kept; the code itself is shown once to the administrator
   /// who makes it. Null until one is issued. (A guardian's code is on the guardian.)
-  pupilCodeHash String?
-  pupilCodeAt   DateTime?
+  pupilCodeHash     String?
+  pupilCodeAt       DateTime?
   /// The term the pupil code was made for (task 0186 D1): it works only while that term is the branch's current one.
   pupilCodePeriodId String?
   /// Raised whenever the pupil code is regenerated: a pupil sign-in made before carries the old number and ends at its next request (task 0094 D7, revocation).
-  portalVersion Int       @default(0)
+  portalVersion     Int       @default(0)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @default(now()) @updatedAt
@@ -68,6 +68,7 @@ model StudentRecord {
   feeAdmission          FeeAdmission?
   feeOptOuts            StudentFeeOptOut[]
   feeHandovers          FeeItemHandover[]
+  feeClearances         FeeClearance[]
   assignmentSubmissions AssignmentSubmission[]
   quizAttempts          QuizAttempt[]
   guardianLinkTokens    GuardianLinkToken[]
@@ -140,19 +141,19 @@ model Guardian {
 /// A child and one of their guardians (task 0113 D1, D5). `branchId` is the child's branch, kept equal to it by the foreign key on (branch, pupil), which follows a change of branch.
 /// A blocked link (the maintainer: "block access to some students under a guardian"): that guardian cannot sign in with this child, does not see them, and is not this child's contact.
 model StudentGuardian {
-  id            String                @id @default(cuid())
-  studentId     String
-  guardianId    String
-  branchId      String
-  relationship  GuardianRelationship?
+  id               String                @id @default(cuid())
+  studentId        String
+  guardianId       String
+  branchId         String
+  relationship     GuardianRelationship?
   /// What "Other" is, in words (task 0189): kept only with OTHER.
-  relationshipNote String? @db.VarChar(60)
+  relationshipNote String?               @db.VarChar(60)
   /// The child's main contact (at most one per child is kept by the service).
-  isMain        Boolean               @default(false)
-  blockedAt     DateTime?
-  blockedById   String?
-  blockedReason String?
-  createdAt     DateTime              @default(now())
+  isMain           Boolean               @default(false)
+  blockedAt        DateTime?
+  blockedById      String?
+  blockedReason    String?
+  createdAt        DateTime              @default(now())
 
   student  StudentRecord @relation(fields: [branchId, studentId], references: [branchId, id], onDelete: Cascade, onUpdate: Cascade)
   guardian Guardian      @relation(fields: [guardianId], references: [id], onDelete: Cascade)

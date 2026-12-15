@@ -1,3 +1,4 @@
+import { clearedIds } from "@/lib/finance/clearance";
 import { classLabel } from "@/lib/academics/class-label";
 import { Prisma, Role } from "@prisma/client";
 import { z } from "zod";
@@ -467,13 +468,22 @@ export async function entryOptions(userId: string, role: Role, branchId: string)
 }
 
 /// The students of an arm for a term (the report-card picker): enrolled in the arm in the term's session, active, not archived.
-export async function armRoster(branchId: string, classArmId: string, periodId: string) {
+export async function armRoster(branchId: string, classArmId: string, periodId: string, withClearance = false) {
   const period = await prisma.academicPeriod.findFirst({ where: { id: periodId, branchId }, select: { sessionId: true } });
   if (!period) throw new ConflictError("That term does not exist in this branch.");
   const rows = await rosterOf(branchId, period.sessionId, classArmId);
+  // Fee clearance (task 0191) is financial: only a caller who may see it asks for it, so a class teacher's roster carries no `cleared` at all.
+  const cleared = withClearance
+    ? await clearedIds(
+        branchId,
+        periodId,
+        rows.map((r) => r.student.id),
+      )
+    : null;
   return rows.map(({ student }) => ({
     id: student.id,
     name: [student.firstName, student.middleName, student.lastName].filter(Boolean).join(" "),
     admissionNo: student.admissionNo,
+    ...(cleared ? { cleared: cleared.has(student.id) } : {}),
   }));
 }
