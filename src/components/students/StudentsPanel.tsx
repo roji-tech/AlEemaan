@@ -41,7 +41,8 @@ import { PupilGuardiansDialog } from "@/components/guardians/PupilGuardiansDialo
 import { PupilDetailsDialog, type EditedPupil } from "@/components/students/PupilDetailsDialog";
 import { AccessCodesDialog } from "@/components/guardians/AccessCodesDialog";
 import { ClassSlipsDialog } from "@/components/guardians/ClassSlipsDialog";
-import { RELATIONSHIP_OPTIONS, type GuardianMatch } from "@/components/guardians/model";
+import type { GuardianMatch, Relationship } from "@/components/guardians/model";
+import { RelationshipField } from "@/components/guardians/RelationshipField";
 import { MoreGuardians, addExtras, checkExtras, type ExtraGuardian } from "@/components/students/MoreGuardians";
 import { PupilScholarshipsDialog } from "@/components/scholarships/PupilScholarshipsDialog";
 import { PupilFeeItemsDialog } from "@/components/finance/PupilFeeItemsDialog";
@@ -816,6 +817,7 @@ function StudentDialog({
     guardianPhone: item?.guardianPhone ?? "",
     guardianEmail: item?.guardianEmail ?? "",
     guardianRelationship: "",
+    guardianRelationshipNote: "",
     residence: item?.residence ?? "",
   });
   // Task 0113 D9: an existing guardian found by phone or e-mail (offered instead of typing them again), and the one chosen.
@@ -889,6 +891,9 @@ function StudentDialog({
       dateOfBirth: f.dateOfBirth,
       ...guardian,
       ...(f.guardianRelationship ? { guardianRelationship: f.guardianRelationship } : {}),
+      ...(f.guardianRelationship === "OTHER" && f.guardianRelationshipNote.trim()
+        ? { guardianRelationshipNote: f.guardianRelationshipNote.trim() }
+        : {}),
       residence: f.residence || null,
       ...(f.admissionNo.trim() ? { admissionNo: f.admissionNo.trim() } : {}),
       allowDuplicate,
@@ -1134,11 +1139,14 @@ function StudentDialog({
                 )}
               </>
             )}
-            <SelectField
+            <RelationshipField
               label="Relationship to the pupil (optional)"
-              value={f.guardianRelationship}
-              onChange={(e) => set("guardianRelationship", e.target.value)}
-              options={[{ value: "", label: item ? "Leave as it is" : "Not said" }, ...RELATIONSHIP_OPTIONS]}
+              value={f.guardianRelationship as "" | Relationship}
+              note={f.guardianRelationshipNote}
+              onChange={(relationship, note) =>
+                setF((prev) => ({ ...prev, guardianRelationship: relationship, guardianRelationshipNote: note }))
+              }
+              none={item ? "Leave as it is" : "Not said"}
               disabled={pending}
             />
             {item && (

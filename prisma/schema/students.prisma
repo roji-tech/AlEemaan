@@ -145,6 +145,8 @@ model StudentGuardian {
   guardianId    String
   branchId      String
   relationship  GuardianRelationship?
+  /// What "Other" is, in words (task 0189): kept only with OTHER.
+  relationshipNote String? @db.VarChar(60)
   /// The child's main contact (at most one per child is kept by the service).
   isMain        Boolean               @default(false)
   blockedAt     DateTime?

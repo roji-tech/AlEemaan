@@ -15,6 +15,8 @@ import { useCollectionView } from "@/components/ui/useCollectionView";
 import { ViewToggle } from "@/components/ui/ViewToggle";
 import { initialsOf } from "@/components/shell/nav";
 import { AddGuardianDialog } from "./AddGuardianDialog";
+import { BulkImportDialog } from "@/components/bulk/BulkImportDialog";
+import { guardianEntity } from "@/lib/bulk/guardians";
 import { GuardianDialog } from "./GuardianDialog";
 import { codeText, codeTone, relationshipLabel, type GuardianCard } from "./model";
 
@@ -40,7 +42,7 @@ function Kids({ guardian }: { guardian: GuardianCard }) {
             <div className="min-w-0 flex-1">
               <p className="text-sm font-medium wrap-break-word text-fg">{kid.name}</p>
               <p className="text-xs wrap-break-word text-fg-muted">
-                {[kid.className ?? "No class", relationshipLabel(kid.relationship), kid.archived ? "Archived" : null]
+                {[kid.className ?? "No class", relationshipLabel(kid.relationship, kid.relationshipNote), kid.archived ? "Archived" : null]
                   .filter(Boolean)
                   .join(" · ")}
               </p>
@@ -54,12 +56,22 @@ function Kids({ guardian }: { guardian: GuardianCard }) {
   );
 }
 
-export function GuardiansPanel({ onNotice }: { onNotice: (text: string) => void }) {
+export function GuardiansPanel({
+  branches,
+  onNotice,
+}: {
+  /// The branches the caller administers, for "Add many" (task 0190): the file is for one branch at a time.
+  branches: readonly { id: string; name: string }[];
+  onNotice: (text: string) => void;
+}) {
   const [searchText, setSearchText] = useSearchQuery();
   const [q, setQ] = useState(searchText.trim());
   const [status, setStatus] = useState("");
   const [open, setOpen] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
+  // "Add many" (task 0190): whether the dialog is open, the branch the file is for, and a key that gives each opening a clean dialog.
+  const [bulk, setBulk] = useState<{ open: boolean; key: number }>({ open: false, key: 0 });
+  const [bulkBranch, setBulkBranch] = useState(branches[0]?.id ?? "");
   const layout = useCollectionView("users-guardians", { defaultView: "grid" });
   const list = usePagedList<GuardianCard>({ endpoint: "/api/v1/guardians", key: "guardians", filters: { q, status }, limit: layout.size });
 
@@ -102,7 +114,14 @@ export function GuardiansPanel({ onNotice }: { onNotice: (text: string) => void 
         <p className="text-sm text-fg-muted" aria-live="polite">
           {list.meta ? `${list.meta.total} ${list.meta.total === 1 ? "guardian" : "guardians"}${filtered ? " match" : ""}` : " "}
         </p>
-        <Button onClick={() => setAdding(true)}>Add guardian</Button>
+        <div className="flex flex-wrap gap-2">
+          {branches.length > 0 && (
+            <Button variant="secondary" onClick={() => setBulk((b) => ({ open: true, key: b.key + 1 }))}>
+              Add many
+            </Button>
+          )}
+          <Button onClick={() => setAdding(true)}>Add guardian</Button>
+        </div>
       </div>
       {list.error ? (
         <Alert variant="error">{list.error}</Alert>
@@ -157,6 +176,27 @@ export function GuardiansPanel({ onNotice }: { onNotice: (text: string) => void 
           size={layout.size}
           sizes={layout.sizes}
           onSize={layout.setSize}
+        />
+      )}
+      {branches.length > 0 && (
+        <BulkImportDialog
+          key={bulk.key}
+          open={bulk.open}
+          onClose={() => setBulk((b) => ({ ...b, open: false }))}
+          entity={guardianEntity}
+          title="Add guardians in bulk"
+          description={`Into ${branches.find((b) => b.id === bulkBranch)?.name ?? "the branch"}. One row is one guardian and one child, found by admission number in this branch: write the same guardian again for each of their children. A guardian already here with that phone or e-mail and name is reused. For children of another branch, choose that branch and add a file for it. Nothing is saved until you press Save.`}
+          endpoint="/api/v1/guardians/import"
+          context={{ branchId: bulkBranch }}
+          noun={{ one: "guardian link", many: "guardian links" }}
+          branchName={branches.find((b) => b.id === bulkBranch)?.name}
+          branchChoices={branches}
+          branchId={bulkBranch}
+          onBranchChange={setBulkBranch}
+          onSaved={(count) => {
+            onNotice(`${count} ${count === 1 ? "guardian link" : "guardian links"} added.`);
+            list.reload();
+          }}
         />
       )}
       <AddGuardianDialog

@@ -9,7 +9,9 @@ export const RELATIONSHIP_OPTIONS: { value: Relationship; label: string }[] = [
   { value: "GUARDIAN", label: "Guardian" },
   { value: "OTHER", label: "Other" },
 ];
-export const relationshipLabel = (r: Relationship | null): string | null => RELATIONSHIP_OPTIONS.find((o) => o.value === r)?.label ?? null;
+/// "Other" with its words is shown as the words ("Uncle"): the label alone would say nothing.
+export const relationshipLabel = (r: Relationship | null, note?: string | null): string | null =>
+  r === "OTHER" && note ? note : (RELATIONSHIP_OPTIONS.find((o) => o.value === r)?.label ?? null);
 
 export type Blocked = { at: string; by: string | null; reason: string | null };
 
@@ -34,6 +36,7 @@ export type GuardianKid = {
   name: string;
   className: string | null;
   relationship: Relationship | null;
+  relationshipNote: string | null;
   blocked: boolean;
   archived: boolean;
   photoUrl?: string | null;
@@ -55,13 +58,14 @@ export type PupilChoice = {
 };
 
 /// A pupil chosen to be connected, with what was said about them.
-export type ChosenPupil = PupilChoice & { relationship: "" | Relationship; isMain: boolean };
+export type ChosenPupil = PupilChoice & { relationship: "" | Relationship; relationshipNote?: string; isMain: boolean };
 
 /// The `children` of the two connect requests.
 export const childrenBody = (chosen: ChosenPupil[]) =>
   chosen.map((c) => ({
     studentId: c.id,
     ...(c.relationship ? { relationship: c.relationship } : {}),
+    ...(c.relationship === "OTHER" && c.relationshipNote?.trim() ? { relationshipNote: c.relationshipNote.trim() } : {}),
     ...(c.isMain ? { isMain: true as const } : {}),
   }));
 
@@ -74,6 +78,7 @@ export type GuardianChild = {
   branchName: string;
   archived: boolean;
   relationship: Relationship | null;
+  relationshipNote: string | null;
   isMain: boolean;
   blocked: Blocked | null;
   canManage: boolean;
@@ -103,6 +108,7 @@ export type PupilGuardian = {
   codeAt: string | null;
   code: CodeStatus;
   relationship: Relationship | null;
+  relationshipNote: string | null;
   isMain: boolean;
   blocked: Blocked | null;
   otherChildren: number;
