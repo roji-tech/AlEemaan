@@ -21,7 +21,16 @@ const toMatch = (g: GuardianCard): GuardianMatch => ({
   otherBranches: g.otherBranches,
 });
 
-export function GuardianDropdown({ onChoose }: { onChoose: (guardian: GuardianMatch) => void }) {
+export function GuardianDropdown({
+  onChoose,
+  exclude = [],
+  disabled = false,
+}: {
+  onChoose: (guardian: GuardianMatch) => void;
+  /// Guardians chosen elsewhere on the same form (task 0193): not offered again.
+  exclude?: string[];
+  disabled?: boolean;
+}) {
   const panel = useId();
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
@@ -56,6 +65,7 @@ export function GuardianDropdown({ onChoose }: { onChoose: (guardian: GuardianMa
   }, [open, asked]);
 
   const found = open && answer?.q === asked ? answer : null;
+  const offered = (found?.guardians ?? []).filter((g) => !exclude.includes(g.id));
 
   return (
     <div
@@ -69,7 +79,7 @@ export function GuardianDropdown({ onChoose }: { onChoose: (guardian: GuardianMa
         }
       }}
     >
-      <Button variant="secondary" aria-expanded={open} aria-controls={panel} onClick={() => setOpen(!open)}>
+      <Button variant="secondary" disabled={disabled} aria-expanded={open} aria-controls={panel} onClick={() => setOpen(!open)}>
         Choose an existing guardian <span aria-hidden="true">{open ? "▴" : "▾"}</span>
       </Button>
       {open && (
@@ -94,12 +104,12 @@ export function GuardianDropdown({ onChoose }: { onChoose: (guardian: GuardianMa
           </p>
           {!found && <p className="text-sm text-fg-muted">Looking…</p>}
           {found?.error && <p className="text-sm text-danger-fg">{found.error}</p>}
-          {found && !found.error && found.guardians.length === 0 && (
+          {found && !found.error && offered.length === 0 && (
             <p className="text-sm text-fg-muted">{asked ? "No guardian matches." : "No guardian yet."}</p>
           )}
-          {found && found.guardians.length > 0 && (
+          {offered.length > 0 && (
             <ul aria-label="Existing guardians" className="max-h-56 divide-y divide-line overflow-y-auto rounded-xl border border-line">
-              {found.guardians.map((g) => (
+              {offered.map((g) => (
                 <li key={g.id}>
                   <button
                     type="button"

@@ -43,7 +43,8 @@ import { AccessCodesDialog } from "@/components/guardians/AccessCodesDialog";
 import { ClassSlipsDialog } from "@/components/guardians/ClassSlipsDialog";
 import type { GuardianMatch, Relationship } from "@/components/guardians/model";
 import { RelationshipField } from "@/components/guardians/RelationshipField";
-import { MoreGuardians, addExtras, checkExtras, type ExtraGuardian } from "@/components/students/MoreGuardians";
+import { ChosenGuardian, MoreGuardians, addExtras, checkExtras, type ExtraGuardian } from "@/components/students/MoreGuardians";
+import { GuardianDropdown } from "@/components/guardians/GuardianDropdown";
 import { PupilScholarshipsDialog } from "@/components/scholarships/PupilScholarshipsDialog";
 import { PupilFeeItemsDialog } from "@/components/finance/PupilFeeItemsDialog";
 import { TONE } from "@/components/ui/tone";
@@ -1067,17 +1068,16 @@ function StudentDialog({
           <fieldset className="space-y-4 rounded-2xl border border-line p-4">
             <legend className="px-1 text-sm font-semibold text-fg">Main guardian</legend>
             {chosenGuardian ? (
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-surface-2 p-3">
-                <p className="text-sm text-fg">
-                  <span className="font-semibold">{chosenGuardian.name}</span>
-                  {chosenGuardian.children.length > 0 ? `, already the guardian of ${chosenGuardian.children.join(", ")}` : ""}
-                </p>
-                <Button variant="ghost" onClick={() => setChosenGuardian(null)} disabled={pending}>
-                  Not this guardian
-                </Button>
-              </div>
+              <ChosenGuardian guardian={chosenGuardian} onUndo={() => setChosenGuardian(null)} disabled={pending} />
             ) : (
               <>
+                {!item && (
+                  <GuardianDropdown
+                    onChoose={(m) => (setChosenGuardian(m), setMatches(null))}
+                    exclude={extras.flatMap((g) => (g.existing ? [g.existing.id] : []))}
+                    disabled={pending}
+                  />
+                )}
                 <TextField
                   label="Guardian name (optional)"
                   value={f.guardianName}
@@ -1156,7 +1156,9 @@ function StudentDialog({
               </p>
             )}
           </fieldset>
-          {!item && <MoreGuardians rows={extras} onChange={setExtras} disabled={pending} />}
+          {!item && (
+            <MoreGuardians rows={extras} onChange={setExtras} disabled={pending} taken={chosenGuardian ? [chosenGuardian.id] : []} />
+          )}
           {namesake && (
             <Alert variant="error">
               <p>{namesake}</p>

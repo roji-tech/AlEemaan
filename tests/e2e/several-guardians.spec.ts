@@ -64,3 +64,55 @@ test("a new pupil is registered with three guardians, one of them a sibling's", 
   expect(links.find((l) => l.guardian.name === "Mrs Bello")).toMatchObject({ relationship: "MOTHER", guardian: { id: mother.id } });
   expect(await db.guardian.count()).toBe(3); // the sibling's mother is not made a second time
 });
+
+test("on New student, guardians already here are chosen from the dropdown, each only once", async ({ page }) => {
+  const branch = await seedInstance();
+  const sibling = await db.studentRecord.create({
+    data: { branchId: branch.id, firstName: "Amina", lastName: "Bello", gender: "FEMALE", admissionNo: "SEV/001" },
+  });
+  const guardian = (name: string, phone: string) => db.guardian.create({ data: { name, phone, phoneKey: phone.slice(1) } });
+  const mother = await guardian("Mrs Bello", "08030005555");
+  const father = await guardian("Mr Bello", "08030006666");
+  for (const g of [mother, father])
+    await db.studentGuardian.create({
+      data: { studentId: sibling.id, branchId: branch.id, guardianId: g.id, isMain: g.id === mother.id },
+    });
+  await signInThroughUi(page, await createUser({ role: Role.ADMIN, name: "Guardian Admin" }));
+
+  await page.goto(`/students?branch=${branch.id}`);
+  await page.getByRole("button", { name: "New student" }).click();
+  const dialog = page.getByRole("dialog", { name: "New student" });
+  await dialog.getByLabel("First name", { exact: true }).fill("Musa");
+  await dialog.getByLabel("Last name").fill("Bello");
+  await dialog.getByLabel("Gender").selectOption("MALE");
+
+  const main = dialog.getByRole("group", { name: "Main guardian" });
+  await main.getByRole("button", { name: "Choose an existing guardian" }).click();
+  await expect(main.getByRole("list", { name: "Existing guardians" }).getByRole("listitem")).toHaveCount(2);
+  await main.getByRole("button", { name: "Mrs Bello" }).click();
+  await expect(main).toContainText("08030005555");
+
+  await dialog.getByRole("button", { name: "Add another guardian" }).click();
+  const second = dialog.getByRole("group", { name: "Guardian 2" });
+  await second.getByRole("button", { name: "Choose an existing guardian" }).click();
+  const found = second.getByRole("list", { name: "Existing guardians" });
+  // The main guardian is not offered a second time.
+  await expect(found.getByRole("listitem")).toHaveCount(1);
+  await page.setViewportSize({ width: 320, height: 640 });
+  const axe = await new AxeBuilder({ page }).withTags(WCAG).analyze();
+  expect(axe.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(" | ")}`)).toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+  await found.getByRole("button", { name: "Mr Bello" }).click();
+  await expect(second).toContainText("Mr Bello");
+
+  await dialog.getByRole("button", { name: "Register student" }).click();
+  await expect(dialog).toBeHidden();
+  await expect.poll(() => db.studentGuardian.count({ where: { student: { firstName: "Musa" } } })).toBe(2);
+  const links = await db.studentGuardian.findMany({
+    where: { student: { firstName: "Musa" } },
+    select: { isMain: true, guardianId: true },
+  });
+  expect(links.filter((l) => l.isMain).map((l) => l.guardianId)).toEqual([mother.id]);
+  expect(links.map((l) => l.guardianId).sort()).toEqual([mother.id, father.id].sort());
+  expect(await db.guardian.count()).toBe(2);
+});
