@@ -6,6 +6,7 @@ import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
 import { TextField } from "@/components/ui/TextField";
+import { GuardianDropdown } from "./GuardianDropdown";
 import { childrenBody, type ChosenPupil, type GuardianMatch } from "./model";
 import { PupilPicker } from "./PupilPicker";
 
@@ -103,6 +104,8 @@ function Form({ onClose, onDone }: { onClose: () => void; onDone: (text: string)
           </div>
         ) : (
           <>
+            <GuardianDropdown onChoose={(g) => (setExisting(g), setProblems({}), setError(null))} />
+            <p className="text-xs text-fg-muted">Or write a new guardian:</p>
             <TextField
               label="Name"
               value={person.name}

@@ -1030,3 +1030,7 @@ Asked: "why can't I see the stamp image default image on prod yet". A branch wit
 ## TASK-0191: Mark pupils as cleared for fees; show it at results and PIN handout (requested 2026-12-15)
 
 [Task file](0191-fees-cleared-mark.md). A per-term "cleared" mark (school fees and other fees) set by administrators in Finance > Clearance; shown on the report-card roster and the access-slip dialog, with "only cleared" choices. Identifies only; nothing is withheld.
+
+## TASK-0192: Choose an existing guardian from a dropdown in Add guardian (requested 2026-12-16)
+
+[Task file](0192-guardian-dropdown.md). A searchable dropdown of guardians (name and phone) in Users > Guardians > "Add guardian". No migration.
