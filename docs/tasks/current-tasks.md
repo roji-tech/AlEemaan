@@ -1034,3 +1034,7 @@ Asked: "why can't I see the stamp image default image on prod yet". A branch wit
 ## TASK-0192: Choose an existing guardian from a dropdown in Add guardian (requested 2026-12-16)
 
 [Task file](0192-guardian-dropdown.md). A searchable dropdown of guardians (name and phone) in Users > Guardians > "Add guardian". No migration.
+
+## TASK-0193: The guardian dropdown on the New student form (requested 2026-12-16)
+
+[Task file](0193-guardian-dropdown-new-student.md). The dropdown of task 0192 for the main guardian and each extra guardian on New student. No migration.
