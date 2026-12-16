@@ -132,3 +132,34 @@ test("a guardian already here is offered by phone, and a pupil's Guardians finds
   await expect(dialog.getByRole("list", { name: "Guardians of Hauwa Sani" })).toContainText("Mr Sani");
   expect(await db.studentGuardian.count()).toBe(2);
 });
+
+test("an existing guardian is chosen from the dropdown, by name and phone number", async ({ page }) => {
+  await setUp(page);
+  await db.guardian.create({ data: { name: "Mr Sani", phone: "08036667777", phoneKey: "8036667777" } });
+  await db.guardian.create({ data: { name: "Mrs Bello", phone: "08031112222", phoneKey: "8031112222" } });
+  await page.getByRole("button", { name: "Add guardian" }).click();
+  const add = page.getByRole("dialog", { name: "Add guardian" });
+  const toggle = add.getByRole("button", { name: "Choose an existing guardian" });
+  const found = add.getByRole("list", { name: "Existing guardians" });
+
+  // Escape closes the list and leaves the dialog open.
+  await toggle.click();
+  await expect(found).toContainText("Mr Sani");
+  await expect(found).toContainText("08031112222");
+  await page.keyboard.press("Escape");
+  await expect(found).toBeHidden();
+  await expect(add).toBeVisible();
+
+  await toggle.click();
+  await add.getByRole("searchbox", { name: "Search guardians" }).fill("6667777");
+  await expect(found.getByRole("listitem")).toHaveCount(1);
+  await expectAccessible(page, "the guardian dropdown");
+  await fits(page);
+  await found.getByRole("button", { name: "Mr Sani" }).click();
+  await expect(add).toContainText("08036667777");
+  await choose(add, "Amina");
+  await add.getByRole("button", { name: "Add pupils" }).click();
+  await expect(add).toBeHidden();
+  await expect(page.getByRole("list", { name: "Pupils of Mr Sani" })).toContainText("Amina Sani");
+  expect(await db.guardian.count()).toBe(2);
+});
