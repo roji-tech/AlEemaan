@@ -3,6 +3,7 @@ import { classLabel } from "@/lib/academics/class-label";
 import { z } from "zod";
 import { resolveArmId } from "@/lib/academics/structure";
 import { prisma } from "@/lib/db";
+import { relationshipNoteField } from "@/lib/guardians/relationship-note";
 import { Gender, EnrollmentStatus, SessionStatus, StandingState, Prisma, GuardianRelationship, Residence } from "@prisma/client";
 import { adminScope } from "@/lib/auth/branch-access";
 import { applyMainGuardianFields, guardianInScope, linkGuardian } from "@/lib/guardians/service";
@@ -33,6 +34,7 @@ export const studentInputSchema = z.object({
   // whole phone and name in reach or make one. Either way the guardian is linked as the main contact; the pupil's own three columns are a mirror of the links.
   guardianId: z.string().trim().min(1).max(64).optional(),
   guardianRelationship: z.enum(GuardianRelationship).nullable().optional(),
+  guardianRelationshipNote: relationshipNoteField,
   guardianName: z.string().trim().max(100).nullable().optional(),
   guardianPhone: z.string().trim().max(40).nullable().optional(),
   guardianEmail: z.string().trim().email("Invalid guardian email").nullable().optional().or(z.literal("")),
@@ -62,6 +64,7 @@ export const studentUpdateSchema = z.object({
   admissionNo: z.string().trim().max(40).optional(),
   allowDuplicate: z.boolean().optional().default(false),
   guardianRelationship: z.enum(GuardianRelationship).nullable().optional(),
+  guardianRelationshipNote: relationshipNoteField,
   guardianName: z.string().trim().max(100).nullable().optional(),
   guardianPhone: z.string().trim().max(40).nullable().optional(),
   guardianEmail: z.string().trim().email().nullable().optional().or(z.literal("")),
@@ -255,6 +258,7 @@ export async function createStudent(
           branchId: input.branchId,
           guardianId: guardian.id,
           relationship: input.guardianRelationship,
+          relationshipNote: input.guardianRelationshipNote,
           isMain: true,
           actorUserId,
         });
@@ -265,6 +269,7 @@ export async function createStudent(
           phone: input.guardianPhone ?? null,
           email: input.guardianEmail ?? null,
           relationship: input.guardianRelationship,
+          relationshipNote: input.guardianRelationshipNote,
           actorUserId,
         });
       }
@@ -420,7 +425,8 @@ export async function updateStudent(
       input.guardianName !== undefined ||
       input.guardianPhone !== undefined ||
       input.guardianEmail !== undefined ||
-      input.guardianRelationship !== undefined;
+      input.guardianRelationship !== undefined ||
+      input.guardianRelationshipNote !== undefined;
     if (guardianChanged)
       await applyMainGuardianFields(tx, await adminScope(actorUserId), {
         student: updated,
@@ -428,6 +434,7 @@ export async function updateStudent(
         phone: input.guardianPhone,
         email: input.guardianEmail,
         relationship: input.guardianRelationship,
+        relationshipNote: input.guardianRelationshipNote,
         actorUserId,
       });
     const saved = guardianChanged ? await tx.studentRecord.findUniqueOrThrow({ where: { id } }) : updated;

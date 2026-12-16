@@ -327,6 +327,8 @@ const BRANCH_CHECKED_ELSEWHERE: Record<string, string> = {
 /// join this list without someone writing why; the aim is for it to shrink.
 const STRUCTURE = /withBranch[(<]/;
 const NOT_WRAPPED: Record<string, string> = {
+  "GET v1/guardians/pupils/route.ts":
+    "administrators only; `branchId` is an OPTIONAL filter that narrows a search already limited to every branch the caller administers (adminScope), so there is no one branch to resolve a grant for; a branch the caller does not administer finds no pupils (pupilChoices answers an empty list), it is never read",
   "GET v1/members/[id]/branches/route.ts":
     "superadmin only (withAuth superAdmin), and the match is the PUT's body schema below this GET: the PUT sets a role in SEVERAL branches at once, each named in the body and checked to exist; no one branch to resolve a grant for",
   "PUT v1/account/branch/route.ts":

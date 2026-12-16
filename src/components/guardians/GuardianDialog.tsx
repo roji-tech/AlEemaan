@@ -9,12 +9,10 @@ import { Button } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
 import { TextField } from "@/components/ui/TextField";
 import { TextAreaField } from "@/components/ui/TextAreaField";
-import { SelectField } from "@/components/ui/SelectField";
 import { TONE } from "@/components/ui/tone";
 import { GENERIC_ERROR, getJson, problemFor, sendJson } from "@/components/auth/postJson";
 import { GuardianSlipCard, SlipSheet, type GuardianSlip, type SignIn } from "./AccessSlips";
 import {
-  RELATIONSHIP_OPTIONS,
   blockedText,
   childrenBody,
   codeLine,
@@ -22,8 +20,10 @@ import {
   type ChosenPupil,
   type GuardianChild,
   type GuardianDetail,
+  type Relationship,
 } from "./model";
 import { PupilPicker } from "./PupilPicker";
+import { SavedRelationship } from "./RelationshipField";
 
 // One guardian, opened from Users > Guardians (task 0113 D10; the maintainer: "I wanna see all the children under a guardian when I click on it, and I want the superadmin/admin to be able
 // to block access to some students under a guardian"). Children are added here, several at once, and each link's relationship and main contact changed or removed (task 0185). Their details (Edit when the caller may: task 0113 D4), every child in the caller's reach with Allowed or Blocked and Block (a reason
@@ -48,7 +48,7 @@ function ChildRow({
   busy: boolean;
   onBlock: (child: GuardianChild, reason: string) => Promise<string | null>;
   onUnblock: (child: GuardianChild) => void;
-  onChange: (child: GuardianChild, change: { relationship?: string | null; isMain?: true }) => void;
+  onChange: (child: GuardianChild, change: { relationship?: Relationship | null; relationshipNote?: string | null; isMain?: true }) => void;
   onRemove: (child: GuardianChild) => void;
 }) {
   const [asking, setAsking] = useState(false);
@@ -56,7 +56,7 @@ function ChildRow({
   const [removing, setRemoving] = useState(false);
   const [reason, setReason] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
-  const relation = relationshipLabel(child.relationship);
+  const relation = relationshipLabel(child.relationship, child.relationshipNote);
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (reason.trim().length < 3) return setProblem("Say why this guardian is blocked.");
@@ -117,11 +117,12 @@ function ChildRow({
       </div>
       {changing && (
         <div ref={reveal} className="space-y-3 rounded-xl border border-line bg-surface-2 p-3">
-          <SelectField
+          <SavedRelationship
+            key={`${child.relationship}|${child.relationshipNote}`}
             label={`Relationship to ${child.name}`}
-            value={child.relationship ?? ""}
-            onChange={(e) => onChange(child, { relationship: e.target.value || null })}
-            options={[{ value: "", label: "Not said" }, ...RELATIONSHIP_OPTIONS]}
+            relationship={child.relationship}
+            note={child.relationshipNote}
+            onSave={(relationship, relationshipNote) => onChange(child, { relationship, relationshipNote })}
             disabled={busy}
           />
           {removing ? (
@@ -269,7 +270,10 @@ export function GuardianDialog({
     onChanged(`${g.name} can reach ${child.name} again.`);
   }
 
-  async function changeLink(child: GuardianChild, change: { relationship?: string | null; isMain?: true }) {
+  async function changeLink(
+    child: GuardianChild,
+    change: { relationship?: Relationship | null; relationshipNote?: string | null; isMain?: true },
+  ) {
     if (!g) return;
     setBusy(child.studentId);
     const reply = await sendJson(`/api/v1/guardians/${g.id}/children/${child.studentId}`, "PATCH", change);

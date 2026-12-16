@@ -20,7 +20,19 @@ import { classLabel } from "@/lib/academics/class-label";
 
 type Term = { id: string; label: string; session: string; isCurrent: boolean };
 type Group = { id: string; name: string; arms: { id: string; name: string; isDefault?: boolean }[] };
-type Student = { id: string; name: string; admissionNo: string };
+/// `cleared` (fees, task 0191) is only there for an administrator: the roster leaves it out for a class teacher.
+type Student = { id: string; name: string; admissionNo: string; cleared?: boolean };
+
+/// Who is cleared for fees this term, for an administrator. It identifies only: a report card is made whatever it says.
+function ClearedBadge({ cleared }: { cleared: boolean }) {
+  return (
+    <span
+      className={`rounded-full border px-2 py-0.5 text-[11px] font-semibold ${cleared ? "border-ok-line bg-ok-bg text-ok-fg" : "border-line bg-surface text-fg-muted"}`}
+    >
+      {cleared ? "Fees cleared" : "Fees not cleared"}
+    </span>
+  );
+}
 
 export function CardsPanel({
   branches,
@@ -268,6 +280,16 @@ export function CardsPanel({
             ]}
           />
         </div>
+        {students && students.some((s) => s.cleared !== undefined) && (
+          <p className="flex flex-wrap items-center gap-2 text-sm text-fg-muted" role="status">
+            <span>
+              {students.filter((s) => s.cleared).length} of {students.length} cleared for fees this term.
+            </span>
+            {students.find((s) => s.id === studentId)?.cleared !== undefined && (
+              <ClearedBadge cleared={students.find((s) => s.id === studentId)!.cleared === true} />
+            )}
+          </p>
+        )}
         {viewable && groups.length > 0 && armOptions.length === 0 && (
           <p className="text-sm text-fg-muted">
             You are not a class teacher or subject teacher of any class in this branch, so there are no report cards for you to open here.
@@ -612,6 +634,15 @@ function BulkCardsDialog({
             <button type="button" onClick={() => setSelected(students.map((s) => s.id))} className="font-semibold text-fg underline">
               Select all
             </button>
+            {students.some((s) => s.cleared !== undefined) && (
+              <button
+                type="button"
+                onClick={() => setSelected(students.filter((s) => s.cleared).map((s) => s.id))}
+                className="font-semibold text-fg underline"
+              >
+                Select cleared
+              </button>
+            )}
             <button type="button" onClick={() => setSelected([])} className="font-semibold text-fg underline">
               Clear
             </button>
@@ -627,8 +658,11 @@ function BulkCardsDialog({
                 onChange={() => toggle(s.id)}
                 className="h-4 w-4 rounded border-line"
               />
-              <label htmlFor={`bulk-${s.id}`} className="flex-1 cursor-pointer text-fg">
-                {s.name} <span className="text-xs text-fg-muted">({s.admissionNo})</span>
+              <label htmlFor={`bulk-${s.id}`} className="flex flex-1 flex-wrap items-center gap-x-2 gap-y-1 cursor-pointer text-fg">
+                <span className="break-words">
+                  {s.name} <span className="text-xs text-fg-muted">({s.admissionNo})</span>
+                </span>
+                {s.cleared !== undefined && <ClearedBadge cleared={s.cleared} />}
               </label>
             </li>
           ))}

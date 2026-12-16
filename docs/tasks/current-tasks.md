@@ -1018,3 +1018,15 @@ Asked: "why can't I see the stamp image default image on prod yet". A branch wit
 ## TASK-0187: Several guardians when a pupil is registered (requested 2026-12-14)
 
 [Task file](0187-several-guardians-on-new-student.md). "Add another guardian" on the New student form, up to four beyond the main one; each is added through the pupil's guardians route after the pupil is registered. No migration.
+
+## TASK-0189: Add guardian: pick the branch, add every child at once, say what "Other" is (requested 2026-12-15)
+
+[Task file](0189-guardian-add-branch-and-other-relationship.md). The pupil search of Add guardian has a branch filter (several branches) and "Add all shown"; choosing "Other" as the relationship asks for it in words ("Uncle"), shown wherever the relationship is. **One migration, `20261215090000_guardian_relationship_note` (one nullable column): the maintainer runs it on production.**
+
+## TASK-0190: Import guardians and their children from Excel or CSV (requested 2026-12-15)
+
+[Task file](0190-import-guardians-from-a-file.md). Users > Guardians > "Add many": one row is one guardian and one child (by admission number, in the branch chosen); the same phone or e-mail and name is one guardian; reviewed row by row, fixed in a grid, saved all or nothing. No migration.
+
+## TASK-0191: Mark pupils as cleared for fees; show it at results and PIN handout (requested 2026-12-15)
+
+[Task file](0191-fees-cleared-mark.md). A per-term "cleared" mark (school fees and other fees) set by administrators in Finance > Clearance; shown on the report-card roster and the access-slip dialog, with "only cleared" choices. Identifies only; nothing is withheld.
