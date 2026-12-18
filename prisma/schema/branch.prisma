@@ -114,6 +114,7 @@ model Branch {
   notOfferedLines           ReportNotOffered[]
   classCoTeachers           ClassArmCoTeacher[]
   staffNotifications        StaffNotification[]
+  guardianSuggestions       GuardianSuggestion[]
 }
 
 enum Role {

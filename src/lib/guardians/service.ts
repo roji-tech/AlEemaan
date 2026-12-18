@@ -64,7 +64,7 @@ const audit = (tx: Tx, actorUserId: string, action: string, targetType: string, 
 
 export type GuardianFields = { name: string; phone?: string | null; email?: string | null };
 
-const cleanName = (name: string) => name.trim().replace(/\s+/g, " ").slice(0, 100);
+export const cleanName = (name: string) => name.trim().replace(/\s+/g, " ").slice(0, 100);
 
 /// The guardian with this whole phone number (or, with no phone, this e-mail) AND the same name, among those the administrator may see; else a new one (task 0113 D9). Two people who
 /// share a phone but have different names stay two guardians. Never looks outside the administrator's reach, so it never confirms that someone is a guardian in another branch.

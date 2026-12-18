@@ -11,6 +11,8 @@ import { CURRENT_PLACE } from "@/lib/students/visibility";
 // for each teacher and branch, which names no pupil. A notice keeps the names of what changed, never the values. It is written after the change is saved and never fails that change.
 
 export type PupilNoticeKind = "PUPIL_ADDED" | "PUPIL_CHANGED" | "PUPIL_PHOTO";
+/// What a notice can be about: a pupil changed by a class teacher, or a guardian a class teacher suggested (task 0194).
+export type NoticeKind = PupilNoticeKind | "GUARDIAN_SUGGESTED";
 
 const EMAIL_EVERY_MS = 60 * 60 * 1000;
 const KEEP_MS = 90 * 24 * 60 * 60 * 1000;
@@ -32,7 +34,9 @@ const administratorsOf = (branchId: string, except: string) =>
   });
 
 /// A person's name as the branch knows them: their staff record there, else their account.
-async function namesOf(pairs: readonly { branchId: string; userId: string }[]): Promise<(branchId: string, userId: string) => string> {
+export async function namesOf(
+  pairs: readonly { branchId: string; userId: string }[],
+): Promise<(branchId: string, userId: string) => string> {
   const userIds = [...new Set(pairs.map((p) => p.userId))];
   const [records, users] = await Promise.all([
     prisma.staffRecord.findMany({
@@ -110,6 +114,31 @@ export async function noticePupilChange(input: {
   }
 }
 
+/// Tells the branch's administrators that a class teacher suggested a guardian (task 0194): a notice in the app, none by e-mail. The notice holds the suggestion's id and how many pupils, never a
+/// name or a number. Written after the suggestion is saved; never throws.
+export async function noticeGuardianSuggestion(input: {
+  actorUserId: string;
+  branchId: string;
+  suggestionId: string;
+  pupils: number;
+}): Promise<void> {
+  try {
+    const to = await administratorsOf(input.branchId, input.actorUserId);
+    if (to.length === 0) return;
+    await prisma.staffNotification.createMany({
+      data: to.map((person) => ({
+        userId: person.id,
+        branchId: input.branchId,
+        actorUserId: input.actorUserId,
+        kind: "GUARDIAN_SUGGESTED",
+        detail: { suggestionId: input.suggestionId, pupils: input.pupils },
+      })),
+    });
+  } catch (error) {
+    console.error("[STAFF_NOTICE_ERROR]", error);
+  }
+}
+
 /// A person's own notices, newest first, for the branches they still administer.
 async function mineWhere(userId: string) {
   const scope = await adminScope(userId);
@@ -131,10 +160,10 @@ export async function noticesFor(userId: string) {
   return {
     unread,
     items: rows.map((r) => {
-      const detail = (r.detail ?? {}) as { className?: string | null; changed?: string[] };
+      const detail = (r.detail ?? {}) as { className?: string | null; changed?: string[]; pupils?: number };
       return {
         id: r.id,
-        kind: r.kind as PupilNoticeKind,
+        kind: r.kind as NoticeKind,
         read: r.readAt !== null,
         at: r.createdAt.toISOString(),
         actor: name(r.branchId, r.actorUserId),
@@ -142,6 +171,7 @@ export async function noticesFor(userId: string) {
         student: r.student ? `${r.student.firstName} ${r.student.lastName}` : null,
         className: detail.className ?? null,
         changed: detail.changed ?? [],
+        pupils: detail.pupils ?? null,
         branch: r.branch.name,
       };
     }),

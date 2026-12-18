@@ -5,6 +5,7 @@ import { useNotice } from "@/components/ui/Toaster";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
 import { SelectField } from "@/components/ui/SelectField";
+import { CheckboxField } from "@/components/ui/CheckboxField";
 import { getJson, sendJson } from "@/components/auth/postJson";
 import { say, type BranchChoice } from "@/components/academics/common";
 import { useBranchSelection } from "@/components/ui/useBranchSelection";
@@ -168,17 +169,15 @@ export function LayoutPanel({ branches, isSuperAdmin }: { branches: BranchChoice
           </fieldset>
           <fieldset>
             <legend className="mb-2 text-sm font-semibold text-fg">Show on the card</legend>
-            <div className="grid gap-2 sm:grid-cols-3">
+            <div className="grid sm:grid-cols-3">
               {OPTIONS.map((o) => (
-                <label key={o.key} className="flex items-center gap-2 text-sm text-fg">
-                  <input
-                    type="checkbox"
-                    checked={options[o.key]}
-                    onChange={(e) => setOptions((all) => ({ ...all, [o.key]: e.target.checked }))}
-                    disabled={!branch.canEdit}
-                  />
-                  {o.label}
-                </label>
+                <CheckboxField
+                  key={o.key}
+                  label={o.label}
+                  checked={options[o.key]}
+                  onChange={(e) => setOptions((all) => ({ ...all, [o.key]: e.target.checked }))}
+                  disabled={!branch.canEdit}
+                />
               ))}
             </div>
           </fieldset>
