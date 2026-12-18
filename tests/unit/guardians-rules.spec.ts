@@ -87,6 +87,21 @@ test.describe("who may do what (task 0113 D4)", () => {
     expect(mayActForGuardian(branchAdmin("b1"), [])).toBe(false);
     expect(mayActForGuardian(EVERY_BRANCH, [])).toBe(true);
   });
+  test("a guardian with no child yet belongs to the branch that registered them (task 0195): seen and acted on by its administrators only", () => {
+    expect(maySeeGuardian(branchAdmin("b1"), [], "b1")).toBe(true);
+    expect(maySeeGuardian(branchAdmin("b2"), [], "b1")).toBe(false);
+    expect(maySeeGuardian(branchAdmin("b1"), [], null)).toBe(false); // never registered: a superadmin's alone
+    expect(maySeeGuardian(EVERY_BRANCH, [], null)).toBe(true);
+    expect(mayActForGuardian(branchAdmin("b1"), [], "b1")).toBe(true);
+    expect(mayActForGuardian(branchAdmin("b2"), [], "b1")).toBe(false);
+    expect(mayActForGuardian(branchAdmin("b1"), [], null)).toBe(false);
+  });
+  test("the registered branch means nothing once there is a child: the children's branches decide", () => {
+    expect(maySeeGuardian(branchAdmin("b1"), ["b2"], "b1")).toBe(false);
+    expect(maySeeGuardian(branchAdmin("b2"), ["b2"], "b1")).toBe(true);
+    expect(mayActForGuardian(branchAdmin("b1"), ["b2"], "b1")).toBe(false);
+    expect(mayActForGuardian(branchAdmin("b1", "b2"), ["b1", "b2"], "b3")).toBe(true);
+  });
   test("link, unlink, block or unblock: a superadmin or an administrator of the child's branch", () => {
     expect(mayManageLink(branchAdmin("b1"), "b1")).toBe(true);
     expect(mayManageLink(branchAdmin("b1"), "b2")).toBe(false);

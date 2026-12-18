@@ -3,18 +3,22 @@ import { z } from "zod";
 import { phoneKey } from "@/lib/programs/people-rules";
 import { NOTE_MAX, NOTE_MIN } from "@/lib/guardians/relationship-note";
 import type { Relationship } from "@/components/guardians/model";
-import { blankToUndefined, letters, optionalEmail, optionalPhone } from "./fields";
+import { blankToUndefined, letters, optionalEmail, optionalPhone, optionalText } from "./fields";
 import type { BulkColumn, BulkEntity } from "./types";
 
 // The guardian kind of the bulk entry (task 0190, requested 2026-12-15), client-safe: one row is ONE guardian and ONE child, found by admission number in the chosen branch. A guardian with
 // several children is written on several rows; the same phone or e-mail and name is one guardian (what the single form does). What the database knows (the child exists, is not archived)
 // and the save are in `guardians-server.ts`.
+//
+// Task 0195: the admission number may be left empty. Such a row makes the guardian only, "not connected to a pupil yet", registered to the branch chosen; the pupils are connected afterwards
+// (the guardian's own page, or another file with admission numbers). A relationship or a main-contact "yes" belongs to a pupil, so on a row with no pupil it is a problem.
 
 export type GuardianRow = {
   name: string;
   phone?: string;
   email?: string;
-  admissionNo: string;
+  /// Empty: the guardian is made with no pupil yet (task 0195).
+  admissionNo?: string;
   /// Mother, Father, Guardian, Other, or a few words ("Uncle"); read by `relationshipOf`.
   relationship?: string;
   /// True makes this guardian the child's main contact; anything else leaves the usual rule (the first guardian of a child is the main contact).
@@ -56,8 +60,8 @@ export const guardianColumns: BulkColumn[] = [
       "child",
       "childadmissionno",
     ],
-    required: true,
-    help: "The admission number of one child of this guardian, in the branch you chose; one child per row",
+    required: false,
+    help: "The admission number of one child of this guardian, in the branch you chose; one child per row. Leave it empty to add the guardian now and connect their children later",
   },
   {
     key: "relationship",
@@ -109,7 +113,7 @@ export const guardianRowSchema = z
     name: z.string().trim().min(2, "Write the guardian's name.").max(100, "Use at most 100 characters."),
     phone: optionalPhone,
     email: optionalEmail,
-    admissionNo: z.string().trim().min(1, "Write the pupil's admission number.").max(40, "Use at most 40 characters."),
+    admissionNo: optionalText(40),
     relationship: z.preprocess(
       blankToUndefined,
       z
@@ -126,6 +130,22 @@ export const guardianRowSchema = z
   .refine((row) => Boolean(row.phone || row.email), {
     message: "Give the guardian's phone number or e-mail address.",
     path: ["phone"],
+  })
+  .superRefine((row, ctx) => {
+    if (row.admissionNo) return;
+    // No pupil on this row (task 0195): what belongs to a pupil has nowhere to go.
+    if (row.relationship)
+      ctx.addIssue({
+        code: "custom",
+        path: ["relationship"],
+        message: "A relationship is to a pupil: write the admission number, or leave the relationship empty.",
+      });
+    if (row.main === true)
+      ctx.addIssue({
+        code: "custom",
+        path: ["main"],
+        message: "Main contact is for a pupil: write the admission number, or leave this empty.",
+      });
   }) as unknown as z.ZodType<GuardianRow>;
 
 /// Who a row's guardian is, for comparing rows: the phone (as digits) or else the e-mail, and the name without capitals or repeated spaces. Mirrors how the single form finds one.
@@ -139,7 +159,7 @@ export const guardianEntity: BulkEntity<GuardianRow> = {
   rowSchema: guardianRowSchema,
   uniqueKeys: [],
   repeats: {
-    of: (row) => `${guardianKeyOf(row)}|${row.admissionNo.toLowerCase()}`,
-    message: (first) => `This guardian and pupil are already on row ${first}.`,
+    of: (row) => `${guardianKeyOf(row)}|${(row.admissionNo ?? "").toLowerCase()}`,
+    message: (first) => `This guardian with this pupil (or with no pupil) is already on row ${first}.`,
   },
 };

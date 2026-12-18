@@ -62,7 +62,7 @@ test("a file of guardians and children: reviewed, a wrong admission number fixed
   await dialog(page).getByRole("button", { name: "Check the rows" }).click();
   await expect(summary(page)).toContainText("3 rows: 3 ready, 0 with problems");
   await dialog(page).getByRole("button", { name: "Save all 3 rows" }).click();
-  await expect(page.getByText("3 guardian links added.")).toBeVisible();
+  await expect(page.getByText("3 guardian rows added.")).toBeVisible();
 
   expect(await db.guardian.count()).toBe(2); // Mrs Bello once, with two children
   const bello = await db.guardian.findFirstOrThrow({ where: { name: "Mrs Bello" }, include: { children: true } });
