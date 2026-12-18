@@ -20,6 +20,7 @@ type Permissions = {
   classTeacherBulkDownloadCards: boolean;
   classTeacherAddSubjects: boolean;
   classTeacherAddFromCatalogue: boolean;
+  classTeacherSuggestGuardians: boolean;
   emailAdminsOfPupilChanges: boolean;
 };
 
@@ -74,6 +75,11 @@ const SWITCHES: { name: keyof Permissions; label: string; hint: string; under?: 
     label: "... including from the school's subject catalogue",
     hint: "Adding one from the catalogue also makes it a subject of this branch.",
     under: "classTeacherAddSubjects",
+  },
+  {
+    name: "classTeacherSuggestGuardians",
+    label: "Class teachers suggest guardians for their pupils",
+    hint: "An administrator approves each suggestion before anyone is linked. Teachers find a guardian who is already here by name and see only the last 4 digits of the phone. Off by default.",
   },
   {
     name: "emailAdminsOfPupilChanges",

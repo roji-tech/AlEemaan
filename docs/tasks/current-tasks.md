@@ -1038,3 +1038,11 @@ Asked: "why can't I see the stamp image default image on prod yet". A branch wit
 ## TASK-0193: The guardian dropdown on the New student form (requested 2026-12-16)
 
 [Task file](0193-guardian-dropdown-new-student.md). The dropdown of task 0192 for the main guardian and each extra guardian on New student. No migration.
+
+## TASK-0194: Class teachers suggest guardians, an administrator approves (requested 2026-12-17)
+
+[Task file](0194-class-teacher-guardian-suggestions.md). A class teacher suggests a guardian (one already here, found by name and shown with the last 4 digits of the phone, or a new one) for one to twenty pupils of their own class; an administrator approves or declines the whole suggestion on Approvals > Guardian suggestions, with a bell notice. Off by default: a switch in the class-teacher permissions. **One migration, `20261217090000_guardian_suggestions` (two new tables): the maintainer runs it on production.**
+
+## TASK-0195: Add guardians from a file before they have a pupil, and warn about those not yet connected (requested 2026-12-18)
+
+[Task file](0195-guardians-without-pupils.md). In Users > Guardians > "Add many" the admission number becomes optional: a row without one makes the guardian only. Such guardians belong to the branch that registered them until a pupil is connected, so that branch's administrator can see and connect them; a notice at the top of the Guardians tab (and a count on the tab) says how many are not connected to any pupil yet, with a button that lists them. One additive migration (`Guardian.registeredBranchId`): the maintainer runs it on production.

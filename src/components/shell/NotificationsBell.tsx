@@ -12,7 +12,7 @@ import { useOutsideClick } from "@/components/ui/useOutsideClick";
 
 type Item = {
   id: string;
-  kind: "PUPIL_ADDED" | "PUPIL_CHANGED" | "PUPIL_PHOTO";
+  kind: "PUPIL_ADDED" | "PUPIL_CHANGED" | "PUPIL_PHOTO" | "GUARDIAN_SUGGESTED";
   read: boolean;
   at: string;
   actor: string;
@@ -20,6 +20,8 @@ type Item = {
   student: string | null;
   className: string | null;
   changed: string[];
+  /// How many pupils a guardian suggestion is for.
+  pupils: number | null;
   branch: string;
 };
 type Notices = { unread: number; items: Item[] };
@@ -36,9 +38,11 @@ const FIELDS: Record<string, string> = {
 const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 const EVERY_MS = 60_000;
 
-export function noticeText(item: Pick<Item, "kind" | "student" | "className" | "changed">): string {
+export function noticeText(item: Pick<Item, "kind" | "student" | "className" | "changed"> & { pupils?: number | null }): string {
   const pupil = item.student ?? "a pupil";
   const where = item.className ? ` of ${item.className}` : "";
+  if (item.kind === "GUARDIAN_SUGGESTED")
+    return `suggested a guardian for ${item.pupils === 1 ? "1 pupil" : `${item.pupils ?? "some"} pupils`}`;
   if (item.kind === "PUPIL_ADDED") return `added ${pupil}${item.className ? ` to ${item.className}` : ""}`;
   if (item.kind === "PUPIL_PHOTO") return `changed the photo of ${pupil}${where}`;
   const what = item.changed.map((f) => FIELDS[f] ?? f).join(", ");
@@ -157,7 +161,9 @@ export function NotificationsBell() {
           </div>
           {failed && <p className="px-4 py-3 text-sm text-danger-fg">Couldn&apos;t load your notifications.</p>}
           {!failed && data?.items.length === 0 && (
-            <p className="px-4 py-4 text-sm text-fg-muted">Nothing yet. A class teacher adding or changing a pupil shows here.</p>
+            <p className="px-4 py-4 text-sm text-fg-muted">
+              Nothing yet. A class teacher adding or changing a pupil, or suggesting a guardian, shows here.
+            </p>
           )}
           <ul className="divide-y divide-line">
             {data?.items.map((item) => {
@@ -180,12 +186,14 @@ export function NotificationsBell() {
                   </span>
                 </>
               );
+              const target =
+                item.kind === "GUARDIAN_SUGGESTED" ? "/approvals?tab=suggestions" : item.studentId ? `/students/${item.studentId}` : null;
               const row = `block px-4 py-3 hover:bg-surface-2 ${FOCUS} focus-visible:-outline-offset-2`;
               return (
                 <li key={item.id}>
-                  {item.studentId ? (
+                  {target ? (
                     <Link
-                      href={`/students/${item.studentId}`}
+                      href={target}
                       prefetch={false}
                       className={row}
                       onClick={() => {

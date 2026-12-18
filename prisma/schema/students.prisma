@@ -57,7 +57,7 @@ model StudentRecord {
   createdAt DateTime @default(now())
   updatedAt DateTime @default(now()) @updatedAt
 
-  branch                Branch                 @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  branch                Branch                    @relation(fields: [branchId], references: [id], onDelete: Cascade)
   enrollments           StudentEnrollment[]
   attendanceRecords     AttendanceRecord[]
   results               Result[]
@@ -75,12 +75,12 @@ model StudentRecord {
   promotionRecords      PromotionRecord[]
   practiceSessions      PracticeSession[]
   practiceAttempts      PracticeAttempt[]
-  questionReports       QuestionReport[]       @relation("ReportPupil")
-  formResponses         FormResponse[]         @relation("StudentFormResponses")
-  formTurnIns           FormTurnIn[]           @relation("StudentTurnIns")
-  printLogs             QuestionBankPrintLog[] @relation("PrintLogStudent")
+  questionReports       QuestionReport[]          @relation("ReportPupil")
+  formResponses         FormResponse[]            @relation("StudentFormResponses")
+  formTurnIns           FormTurnIn[]              @relation("StudentTurnIns")
+  printLogs             QuestionBankPrintLog[]    @relation("PrintLogStudent")
   programPlaces         ProgramParticipant[]
-  receivedPrintLogs     QuestionBankPrintLog[] @relation("PrintLogRecipient")
+  receivedPrintLogs     QuestionBankPrintLog[]    @relation("PrintLogRecipient")
   guardians             StudentGuardian[]
   scholarships          StudentScholarship[]
   traitRatings          TraitRating[]
@@ -88,6 +88,7 @@ model StudentRecord {
   photo                 ProfilePhoto?
   notOfferedLines       ReportNotOffered[]
   staffNotifications    StaffNotification[]
+  guardianSuggestions   GuardianSuggestionPupil[]
 
   @@unique([branchId, id])
   @@index([branchId])
@@ -130,8 +131,9 @@ model Guardian {
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @default(now()) @updatedAt
 
-  children StudentGuardian[]
-  photo    ProfilePhoto?
+  children    StudentGuardian[]
+  photo       ProfilePhoto?
+  suggestions GuardianSuggestion[]
 
   @@index([phoneKey])
   @@index([email])
@@ -161,6 +163,56 @@ model StudentGuardian {
   @@unique([studentId, guardianId])
   @@index([guardianId])
   @@index([branchId])
+}
+
+enum GuardianSuggestionStatus {
+  PENDING
+  APPROVED
+  DECLINED
+  WITHDRAWN
+}
+
+/// A class teacher's suggestion of a guardian for some of their pupils (task 0194), waiting for an administrator. Either an existing guardian (`guardianId`) or a new one (`name`, and a phone
+/// and/or an e-mail). Nothing is linked until it is approved; approving does what Add guardian does, in one transaction.
+model GuardianSuggestion {
+  id             String                   @id @default(cuid())
+  branchId       String
+  requestedById  String
+  status         GuardianSuggestionStatus @default(PENDING)
+  guardianId     String?
+  name           String?                  @db.VarChar(100)
+  phone          String?                  @db.VarChar(40)
+  email          String?                  @db.VarChar(254)
+  note           String?                  @db.VarChar(300)
+  createdAt      DateTime                 @default(now())
+  decidedById    String?
+  decidedAt      DateTime?
+  decisionReason String?                  @db.VarChar(500)
+
+  branch      Branch                    @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  requestedBy User                      @relation("GuardianSuggestionRequester", fields: [requestedById], references: [id], onDelete: Cascade)
+  decidedBy   User?                     @relation("GuardianSuggestionDecider", fields: [decidedById], references: [id], onDelete: SetNull)
+  guardian    Guardian?                 @relation(fields: [guardianId], references: [id], onDelete: Cascade)
+  pupils      GuardianSuggestionPupil[]
+
+  @@index([branchId, status, createdAt])
+  @@index([requestedById, status])
+  @@index([guardianId])
+}
+
+/// One pupil of a suggestion, and how the suggested guardian is related to them.
+model GuardianSuggestionPupil {
+  id               String                @id @default(cuid())
+  suggestionId     String
+  studentId        String
+  relationship     GuardianRelationship?
+  relationshipNote String?               @db.VarChar(60)
+
+  suggestion GuardianSuggestion @relation(fields: [suggestionId], references: [id], onDelete: Cascade)
+  student    StudentRecord      @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([suggestionId, studentId])
+  @@index([studentId])
 }
 
 /// Sequence counter for admission numbers per year (school-wide).

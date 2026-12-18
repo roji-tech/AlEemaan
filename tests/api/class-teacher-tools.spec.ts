@@ -146,6 +146,7 @@ test.describe("which pupils staff may read", () => {
       classTeacherBulkDownloadCards: true,
       classTeacherAddSubjects: true,
       classTeacherAddFromCatalogue: true,
+      classTeacherSuggestGuardians: false, // task 0194: off until a branch turns it on
       emailAdminsOfPupilChanges: true,
     });
     const saved = await set(admin.cookie, { viewAllPupils: true });

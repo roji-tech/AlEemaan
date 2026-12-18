@@ -92,6 +92,8 @@ export function SelfApprovalPanel({ branches }: { branches: BranchChoice[] }) {
           label="Branch"
           value={branchId}
           onChange={(e) => {
+            // The same branch again (a change event that names what is already shown) reloads nothing, so the list must not be cleared: it would stay on "Loading…".
+            if (e.target.value === branchId) return;
             setAdmins(null);
             setBranchId(e.target.value);
           }}

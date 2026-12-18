@@ -18,6 +18,6 @@ export const BRANCH_SETTINGS_TAB_IDS = ["staff", "details", "signatures", "signi
 /// Academics (administrators): the same ids as `components/academics/sections.ts`, which is the page's own list and is compared with this one by a test.
 export const ACADEMICS_TAB_IDS = ["classes", "subjects", "catalogue", "sessions", "grading", "staff", "departments", "promotion"] as const;
 /// Approvals: `self` is shown to superadmins only.
-export const APPROVALS_TAB_IDS = ["requests", "email", "layout", "verification", "self"] as const;
+export const APPROVALS_TAB_IDS = ["requests", "email", "suggestions", "layout", "verification", "self"] as const;
 /// Users.
 export const USERS_TAB_IDS = ["people", "invitations", "staff", "guardians"] as const;
