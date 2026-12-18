@@ -26,6 +26,8 @@ export const STAFF_PERMISSIONS = {
   classTeacherAddSubjects: { key: "classTeacher.addSubjects", fallback: true },
   /// ... and may also take one from the school's subject catalogue, which gives the branch the subject. Only while the one above is on.
   classTeacherAddFromCatalogue: { key: "classTeacher.addFromCatalogue", fallback: true },
+  /// A class teacher suggests a guardian for pupils of their own class, which an administrator approves (task 0194). Off unless the school turns it on: it handles families' contact details.
+  classTeacherSuggestGuardians: { key: "classTeacher.suggestGuardians", fallback: false },
   /// Not a permission: administrators are also e-mailed (at most hourly per teacher) when a class teacher adds or changes a pupil (task 0153). The bell shows it either way.
   emailAdminsOfPupilChanges: { key: "notify.pupilChangesByEmail", fallback: true },
 } as const;

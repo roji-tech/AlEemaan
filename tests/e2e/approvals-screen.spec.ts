@@ -4,7 +4,7 @@ import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { test, expect } from "../support/fixtures";
 import { Role, createUser, db, seedInstance } from "../support/db";
-import { signInThroughUi, switchBranch } from "./helpers";
+import { openTab, signInThroughUi, switchBranch } from "./helpers";
 
 // The Approvals page in a real browser (Slice UI1): a superadmin puts the report-card layout behind approval, an administrator's change becomes a request with a
 // reason, the superadmin approves it under Requests and the layout takes effect; the verification page proposal; self-approval grants. Axe (WCAG 2.2 A/AA) runs on
@@ -53,9 +53,8 @@ for (const theme of ["dark", "light"] as const) {
     await signInThroughUi(page, sup);
     await page.goto("/approvals");
     await expect(page.getByRole("heading", { level: 1, name: "Approvals and rules" })).toBeVisible();
-    for (const tab of ["Requests", "Report cards", "Verification page", "Self-approval"]) {
-      await page.getByRole("tab", { name: tab }).click();
-      await expect(page.getByRole("tab", { name: tab })).toHaveAttribute("aria-selected", "true");
+    for (const tab of ["Requests", "Guardian suggestions", "Report cards", "Verification page", "Self-approval"]) {
+      await openTab(page, tab);
       await page.waitForLoadState("networkidle");
       await expectAccessible(page, `${tab} (${theme})`);
     }
@@ -67,7 +66,7 @@ test("approvals: enforcement, a request with a reason, and the superadmin's deci
   const { home, sup, admin } = await people();
   await signInThroughUi(page, sup);
   await page.goto("/approvals");
-  await page.getByRole("tab", { name: "Report cards" }).click();
+  await openTab(page, "Report cards");
   await page.getByLabel(/An administrator.s layout change needs my approval/).click();
   await expect(page.getByLabel(/An administrator.s layout change needs my approval/)).toBeChecked();
   await expect(page.getByText("Administrators' layout changes now need your approval.")).toBeVisible();
@@ -76,7 +75,7 @@ test("approvals: enforcement, a request with a reason, and the superadmin's deci
   await signInThroughUi(adminPage, admin);
   await adminPage.goto("/approvals");
   await expect(adminPage.getByRole("tab", { name: "Self-approval" })).toHaveCount(0);
-  await adminPage.getByRole("tab", { name: "Report cards" }).click();
+  await openTab(adminPage, "Report cards");
   await adminPage.getByLabel(/old school look|Legacy/i).check();
   await adminPage.getByRole("button", { name: "Save layout" }).click();
   await expect(adminPage.getByText(/couldn.t be saved|reason is required|Say why/i)).toBeVisible(); // no reason: refused in the server's words
@@ -84,7 +83,7 @@ test("approvals: enforcement, a request with a reason, and the superadmin's deci
   await adminPage.getByRole("button", { name: "Save layout" }).click();
   await expect(adminPage.getByText(/Sent to a superadmin for approval/)).toBeVisible();
 
-  await page.getByRole("tab", { name: "Requests" }).click();
+  await openTab(page, "Requests");
   await switchBranch(page, "Secondary (English)");
   await expect(page.getByText("Report-card layout")).toBeVisible();
   await expect(page.getByText("Reason: Parents are used to the old card.")).toBeVisible();
@@ -97,7 +96,7 @@ test("approvals: enforcement, a request with a reason, and the superadmin's deci
   await expect(page.getByText("Approved.")).toBeVisible();
 
   await adminPage.reload();
-  await adminPage.getByRole("tab", { name: "Report cards" }).click();
+  await openTab(adminPage, "Report cards");
   await expect(adminPage.getByRole("radio", { checked: true })).toHaveAccessibleName(/Legacy/i);
   expect(await db.settingApproval.count({ where: { branchId: home.id, status: "APPROVED" } })).toBe(1);
   await adminPage.context().close();
@@ -112,7 +111,7 @@ test("approvals: an administrator proposes verification fields; a superadmin gra
   const adminPage = await (await browser.newContext({ baseURL: baseURL! })).newPage();
   await signInThroughUi(adminPage, admin);
   await adminPage.goto("/approvals");
-  await adminPage.getByRole("tab", { name: "Verification page" }).click();
+  await openTab(adminPage, "Verification page");
   await adminPage.getByLabel("Show the marks").check();
   await adminPage.getByLabel(/Why is this change needed/).fill("Parents ask for marks.");
   await adminPage.getByRole("button", { name: "Send for approval" }).click();
@@ -125,7 +124,7 @@ test("approvals: an administrator proposes verification fields; a superadmin gra
   // The request itself, not the words: getByText("Public verification page") also matches the page's own description ("...report cards and public
   // verification page show..."), so before the list had loaded it passed on the description (desktop) and, once both existed, failed on strict mode (phone).
   await expect(page.getByRole("button", { name: new RegExp(`^Approve Public verification page from ${tag} Admin`) })).toBeVisible();
-  await page.getByRole("tab", { name: "Self-approval" }).click();
+  await openTab(page, "Self-approval");
   await page.getByLabel("Branch").selectOption({ label: "Secondary (English)" }); // this tab keeps the native Branch field; a superadmin sees every branch, the first alphabetically is not the home one
   await page.getByRole("button", { name: new RegExp(`Allow ${tag} Admin`) }).click();
   await expect(page.getByText(`${tag} Admin may now approve their own marks.`)).toBeVisible();

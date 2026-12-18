@@ -5,6 +5,7 @@ import { adminScope, branchIdsFor, mayAdminister } from "@/lib/auth/branch-acces
 import { PageHeader } from "@/components/shell/PageHeader";
 import { pendingFor } from "@/lib/auth/email-change-approval";
 import { ApprovalsSections } from "@/components/approvals/ApprovalsSections";
+import { waitingSuggestions } from "@/lib/guardians/suggestions";
 
 export const metadata: Metadata = { title: "Approvals and rules" };
 export const dynamic = "force-dynamic";
@@ -26,6 +27,7 @@ export default async function ApprovalsPage() {
   const visible = await branchIdsFor(session.userId);
   const scope = await adminScope(session.userId);
   const emailChangesWaiting = (await pendingFor(session.userId)).length;
+  const suggestionsWaiting = await waitingSuggestions(scope);
   const branches = await prisma.branch.findMany({
     where: visible === "all" ? {} : { id: { in: visible } },
     orderBy: { name: "asc" },
@@ -45,6 +47,7 @@ export default async function ApprovalsPage() {
         branches={branches.map((b) => ({ id: b.id, name: b.name, canEdit: mayAdminister(scope, b.id) }))}
         isSuperAdmin={isSuperAdmin}
         emailChangesWaiting={emailChangesWaiting}
+        suggestionsWaiting={suggestionsWaiting}
       />
     </div>
   );

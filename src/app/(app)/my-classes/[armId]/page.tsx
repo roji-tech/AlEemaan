@@ -25,6 +25,7 @@ import { Avatar } from "@/components/ui/Avatar";
 import { ArrowLeftIcon } from "@/components/ui/icons";
 import { AddClassSubjects } from "@/components/teaching/AddClassSubjects";
 import { AddPupil } from "@/components/students/AddPupil";
+import { GuardianSuggestions } from "@/components/guardians/GuardianSuggestions";
 import { OptionalChooserButton } from "@/components/teaching/OptionalChooserButton";
 import { GradingCards } from "@/components/teaching/GradingCards";
 import { MarksBar, marksStages } from "@/components/teaching/TeachingSections";
@@ -129,6 +130,8 @@ export default async function MyClassPage({ params }: { params: Promise<{ armId:
   const mayAdd = isAdmin || (mayWrite && isClassTeacher && permissions.classTeacherAddSubjects);
   // Administrators register pupils on the Students page, with their guardians; this is the class teacher's (task 0149).
   const mayAddPupils = !isAdmin && mayWrite && isClassTeacher && permissions.classTeacherAddPupils;
+  // A class teacher suggests guardians for their pupils; an administrator approves (task 0194). Administrators add guardians themselves.
+  const maySuggestGuardians = !isAdmin && mayWrite && isClassTeacher && permissions.classTeacherSuggestGuardians;
   const offered = offerings.map((o) => o.subject);
   const mayTakeFromCatalogue = isAdmin || permissions.classTeacherAddFromCatalogue;
   const choices = mayAdd ? await classSubjectChoices(arm.branchId, arm.classGroupId, mayTakeFromCatalogue) : null;
@@ -394,6 +397,20 @@ export default async function MyClassPage({ params }: { params: Promise<{ armId:
           </ul>
         )}
       </CollapsibleSection>
+
+      {!isAdmin && isClassTeacher && (
+        <GuardianSuggestions
+          branchId={arm.branchId}
+          roster={pupils
+            .filter((p) => !p.isDraft)
+            .map((p) => ({
+              id: p.id,
+              name: [p.firstName, p.middleName, p.lastName].filter(Boolean).join(" "),
+              admissionNo: p.admissionNo,
+            }))}
+          may={maySuggestGuardians}
+        />
+      )}
 
       <CollapsibleSection id="class-grading" title="Assessment and grading" bodyClassName="mt-3">
         <GradingCards items={grading} showBranch={false} />
