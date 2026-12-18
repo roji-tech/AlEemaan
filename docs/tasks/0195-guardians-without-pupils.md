@@ -1,6 +1,6 @@
 # Task 0195: guardians added from a file before they have a pupil, and a warning for those not yet connected
 
-Requested 2026-12-18 ("add multiple guardians at once by file uploading, then we start connecting them to students afterwards; the system also displays a warning about the number of guardians yet to be connected to any student"). Status: planned, to be built after [task 0194](0194-class-teacher-guardian-suggestions.md).
+Requested 2026-12-18 ("add multiple guardians at once by file uploading, then we start connecting them to students afterwards; the system also displays a warning about the number of guardians yet to be connected to any student"). Status: built, in a pull request to dev (2026-12-18); the migration is the maintainer's to run on production. Follows [task 0194](0194-class-teacher-guardian-suggestions.md).
 
 Builds on [task 0190](0190-import-guardians-from-a-file.md) (Users > Guardians > "Add many": one row is one guardian and one pupil, by admission number).
 
@@ -53,3 +53,18 @@ Browser: upload a small CSV of guardians, see the notice and the count, filter, 
 
 Deleting or archiving a guardian who will never have a pupil (they can stay on the list or be given a pupil); a notice on the Overview page; backfilling a branch onto guardians who lost their last pupil
 before this task.
+
+## As built (differences and details worth knowing)
+
+- **The scope filter is now one `AND` entry** (`guardianInScope`): a branch administrator sees guardians with a child in their branches OR with no child that their branch registered. It sits in an `AND` list on purpose,
+  because spreading two `where` objects keeps only the last `OR`, which would have let a search replace the scope. `listGuardians` builds a single `AND` list; the API spec has a test that a search and each filter
+  never widen another branch's administrator's reach.
+- **A code was already refused** for a guardian with no pupil (409 `NO_CURRENT_TERM`: "Link a pupil to this guardian first"); the detail now also says `can.code: false` and the dialog says why.
+- **"No code for this term" leaves them out** (a guardian with no pupil cannot have a code); they are listed under their own filter, "Not connected to a pupil", in the same Access list.
+- **The warning**: a notice at the top of Users > Guardians ("3 guardians are not connected to any pupil yet.", with "Show them"), the count on the tab ("Guardians (3 to connect)"), and a "No pupil yet" chip on each card
+  (with the branch that registered them). The count comes from the list answer (`unconnected`, whatever the filter and search) and from the page on first load, so it renews as pupils are connected. `pagedOk` takes an
+  optional `extra` for facts beside the rows, and `usePagedList` returns it as `extra`.
+- **Last pupil unlinked** (`unlinkGuardian`): sets `registeredBranchId` to that pupil's branch when the guardian has none, so they stay visible to that branch.
+- **Import wording**: the dialog's noun is now "guardian row(s)" ("3 guardian rows added."), since a row with no pupil is not a link. The repeat message reads "This guardian with this pupil (or with no pupil) is already
+  on row N." The admission number column is optional, so a file with only Guardian and Phone can be read.
+- **Teachers' search (task 0194) is unchanged**: it still lists only guardians with a child in the teacher's branch, so a guardian with no pupil never appears to a teacher.

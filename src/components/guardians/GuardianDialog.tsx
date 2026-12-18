@@ -398,6 +398,13 @@ export function GuardianDialog({
                   <dt className="text-fg-muted">Access code</dt>
                   <dd className="text-fg">{codeLine(g!.code, g!.codeAt)}</dd>
                 </dl>
+                {g!.unconnected && (
+                  <p className="text-xs text-fg-muted">
+                    No pupil is connected to this guardian yet
+                    {g!.registeredBranch ? ` (added to ${g!.registeredBranch})` : ""}. Connect their pupils below; a code opens a
+                    guardian&apos;s pupils, so it can be made once there is one.
+                  </p>
+                )}
                 <div className="flex flex-wrap gap-2">
                   {detail.can.edit && (
                     <Button
@@ -472,7 +479,11 @@ export function GuardianDialog({
               </div>
             )}
             {detail.children.length === 0 ? (
-              <p className="text-sm text-fg-muted">No child in your branches is linked to this guardian.</p>
+              <p className="text-sm text-fg-muted">
+                {g!.unconnected
+                  ? "No pupil is connected yet. Use Add children to connect them."
+                  : "No child in your branches is linked to this guardian."}
+              </p>
             ) : (
               <ul aria-label={`Children of ${g!.name}`} className="divide-y divide-line">
                 {detail.children.map((child) => (

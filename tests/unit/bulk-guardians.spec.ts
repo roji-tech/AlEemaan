@@ -19,7 +19,7 @@ test("every column has a rule that can refuse it", () => {
     name: { name: "M" },
     phone: { phone: "", email: "" }, // neither phone nor e-mail
     email: { email: "not-an-email" },
-    admissionNo: { admissionNo: "" },
+    admissionNo: { admissionNo: "x".repeat(41) }, // optional since task 0195: only too long is refused
     relationship: { relationship: "x" },
     main: { main: "maybe" },
   };
@@ -69,4 +69,37 @@ test("headers are read under their usual names", () => {
     "admissionNo",
     "main",
   ]);
+});
+
+// Task 0195: a guardian may be added before any pupil is connected.
+test("an empty admission number is a guardian with no pupil yet: ready, and the phone or e-mail rule still holds", () => {
+  const { verdicts, ok } = check({ admissionNo: "" });
+  expect(verdicts[0].status).toBe("ready");
+  expect(ok[0].row.admissionNo).toBeUndefined();
+  expect(check({ admissionNo: "", phone: "", email: "" }).verdicts[0].status).toBe("error"); // the contact rule still holds
+});
+
+test("a relationship or a main contact 'yes' on a row with no pupil is refused on its own column; 'no' and empty are not", () => {
+  const rel = check({ admissionNo: "", relationship: "Mother" }).verdicts[0];
+  expect(rel.status).toBe("error");
+  expect(rel.problems.map((p) => p.column)).toEqual(["relationship"]);
+  const main = check({ admissionNo: "", main: "yes" }).verdicts[0];
+  expect(main.problems.map((p) => p.column)).toEqual(["main"]);
+  expect(check({ admissionNo: "", main: "no" }).verdicts[0].status).toBe("ready");
+  expect(check({ admissionNo: "", main: "" }).verdicts[0].status).toBe("ready");
+  expect(check({ relationship: "Mother", main: "yes" }).verdicts[0].status).toBe("ready"); // with a pupil they are as before
+});
+
+test("the same guardian twice with no pupil is a repeat; once with a pupil and once without is not", () => {
+  const none = { ...GOOD, admissionNo: "" };
+  const twice = validateRows(guardianEntity, [row(2, none), row(3, { ...none, name: "MRS BELLO" })]);
+  expect(twice.verdicts.map((v) => v.status)).toEqual(["ready", "error"]);
+  expect(twice.verdicts[1].problems[0].message).toContain("row 2");
+  const both = validateRows(guardianEntity, [row(2, GOOD), row(3, none)]);
+  expect(both.verdicts.map((v) => v.status)).toEqual(["ready", "ready"]);
+});
+
+test("the admission number column is optional, so a file of only guardians can be read", () => {
+  expect(guardianColumns.find((c) => c.key === "admissionNo")?.required).toBe(false);
+  expect(guardianColumns.filter((c) => c.required).map((c) => c.key)).toEqual(["name"]);
 });

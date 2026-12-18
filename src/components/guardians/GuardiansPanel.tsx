@@ -23,7 +23,7 @@ import { codeText, codeTone, relationshipLabel, type GuardianCard } from "./mode
 // Users > Guardians (task 0113 D10; the maintainer 2026-11-19: "add Guardian to /users, and I wanna see all the children under a guardian when I click on it"). The guardians in reach,
 // searched by name, phone or e-mail; a card says how many children (and how many more in branches the viewer does not run), whether a code was made, and from how many children the
 // guardian is blocked. Opening one shows their children, with Block and Unblock (GuardianDialog). Each card names the first few children, and "Add guardian" connects a person to several
-// pupils at once (task 0185).
+// pupils at once (task 0185). Task 0195: guardians added from a file before they have a pupil say "No pupil yet", a notice at the top counts them, and a filter lists only them.
 
 function Chip({ tone, children }: { tone: keyof typeof TONE; children: React.ReactNode }) {
   return <span className={`rounded-full border px-2 py-0.5 max-w-full text-[11px] font-semibold ${TONE[tone].chip}`}>{children}</span>;
@@ -59,10 +59,16 @@ function Kids({ guardian }: { guardian: GuardianCard }) {
 export function GuardiansPanel({
   branches,
   onNotice,
+  unconnected,
+  onUnconnected,
 }: {
   /// The branches the caller administers, for "Add many" (task 0190): the file is for one branch at a time.
   branches: readonly { id: string; name: string }[];
   onNotice: (text: string) => void;
+  /// How many guardians in reach have no pupil yet (task 0195): what the notice says. The page knows it first; every list answer renews it, and `onUnconnected` hands the new number up
+  /// so the tab's label follows.
+  unconnected: number;
+  onUnconnected: (count: number) => void;
 }) {
   const [searchText, setSearchText] = useSearchQuery();
   const [q, setQ] = useState(searchText.trim());
@@ -74,6 +80,11 @@ export function GuardiansPanel({
   const [bulkBranch, setBulkBranch] = useState(branches[0]?.id ?? "");
   const layout = useCollectionView("users-guardians", { defaultView: "grid" });
   const list = usePagedList<GuardianCard>({ endpoint: "/api/v1/guardians", key: "guardians", filters: { q, status }, limit: layout.size });
+
+  const counted = list.extra?.unconnected;
+  useEffect(() => {
+    if (typeof counted === "number") onUnconnected(counted);
+  }, [counted, onUnconnected]);
 
   useEffect(() => {
     if (searchText.trim() === q) return;
@@ -107,9 +118,27 @@ export function GuardiansPanel({
             { value: "", label: "Everyone" },
             { value: "blocked", label: "Blocked from a child" },
             { value: "nocode", label: "No code for this term" },
+            { value: "unconnected", label: "Not connected to a pupil" },
           ]}
         />
       </ListToolbar>
+      {unconnected > 0 && (
+        <Alert variant="warning" announce={false}>
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+            <p>
+              {unconnected === 1
+                ? "1 guardian is not connected to any pupil yet."
+                : `${unconnected} guardians are not connected to any pupil yet.`}{" "}
+              Open one and add their pupils, or add a file with admission numbers.
+            </p>
+            {status !== "unconnected" && (
+              <Button variant="secondary" onClick={() => setStatus("unconnected")}>
+                Show them
+              </Button>
+            )}
+          </div>
+        </Alert>
+      )}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-fg-muted" aria-live="polite">
           {list.meta ? `${list.meta.total} ${list.meta.total === 1 ? "guardian" : "guardians"}${filtered ? " match" : ""}` : " "}
@@ -152,10 +181,14 @@ export function GuardiansPanel({
               subtitle={[g.phone, g.email].filter(Boolean).join(" · ") || "No phone or email"}
               badges={
                 <div className="flex flex-wrap gap-1.5">
-                  <Chip tone="neutral">
-                    {g.children} {g.children === 1 ? "child" : "children"}
-                    {g.otherBranches > 0 ? ` (+${g.otherBranches} elsewhere)` : ""}
-                  </Chip>
+                  {g.unconnected ? (
+                    <Chip tone="warn">No pupil yet{g.registeredBranch ? ` · ${g.registeredBranch}` : ""}</Chip>
+                  ) : (
+                    <Chip tone="neutral">
+                      {g.children} {g.children === 1 ? "child" : "children"}
+                      {g.otherBranches > 0 ? ` (+${g.otherBranches} elsewhere)` : ""}
+                    </Chip>
+                  )}
                   <Chip tone={codeTone(g.code)}>{codeText(g.code)}</Chip>
                   {g.blocked > 0 && <Chip tone="danger">Blocked from {g.blocked}</Chip>}
                 </div>
@@ -185,16 +218,16 @@ export function GuardiansPanel({
           onClose={() => setBulk((b) => ({ ...b, open: false }))}
           entity={guardianEntity}
           title="Add guardians in bulk"
-          description={`Into ${branches.find((b) => b.id === bulkBranch)?.name ?? "the branch"}. One row is one guardian and one child, found by admission number in this branch: write the same guardian again for each of their children. A guardian already here with that phone or e-mail and name is reused. For children of another branch, choose that branch and add a file for it. Nothing is saved until you press Save.`}
+          description={`Into ${branches.find((b) => b.id === bulkBranch)?.name ?? "the branch"}. One row is one guardian and one child, found by admission number in this branch: write the same guardian again for each of their children. Leave the admission number empty to add the guardian now and connect their children later; those guardians are listed under "Not connected to a pupil". A guardian already here with that phone or e-mail and name is reused. For children of another branch, choose that branch and add a file for it. Nothing is saved until you press Save.`}
           endpoint="/api/v1/guardians/import"
           context={{ branchId: bulkBranch }}
-          noun={{ one: "guardian link", many: "guardian links" }}
+          noun={{ one: "guardian row", many: "guardian rows" }}
           branchName={branches.find((b) => b.id === bulkBranch)?.name}
           branchChoices={branches}
           branchId={bulkBranch}
           onBranchChange={setBulkBranch}
           onSaved={(count) => {
-            onNotice(`${count} ${count === 1 ? "guardian link" : "guardian links"} added.`);
+            onNotice(`${count} ${count === 1 ? "guardian row" : "guardian rows"} added.`);
             list.reload();
           }}
         />

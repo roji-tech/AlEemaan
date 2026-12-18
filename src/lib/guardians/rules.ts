@@ -54,14 +54,26 @@ export function mirrorOf(links: readonly MirrorLink[]): Mirror {
   return { guardianName: first?.name ?? null, guardianPhone: first?.phone ?? null, guardianEmail: first?.email ?? null };
 }
 
-/// May this administrator see a guardian with children in these branches? A superadmin always; an administrator of at least one of them.
-export const maySeeGuardian = (scope: AdminScope, childBranchIds: readonly string[]): boolean =>
-  scope.superAdmin || childBranchIds.some((id) => scope.branchIds.includes(id));
+/// May this administrator see a guardian with children in these branches? A superadmin always; an administrator of at least one of them. A guardian with NO child yet (task 0195) is seen
+/// by an administrator of the branch that registered them (`registeredBranchId`, read only while there is no child).
+export const maySeeGuardian = (scope: AdminScope, childBranchIds: readonly string[], registeredBranchId: string | null = null): boolean =>
+  scope.superAdmin ||
+  (childBranchIds.length > 0
+    ? childBranchIds.some((id) => scope.branchIds.includes(id))
+    : registeredBranchId !== null && scope.branchIds.includes(registeredBranchId));
 
 /// May they edit the guardian's details or make the guardian's access code (task 0113 D4)? A superadmin; or an administrator of EVERY branch the guardian's children are in (the code opens
-/// all of them, so an administrator of one branch never opens a child in a branch they do not run). A guardian with no child is a superadmin's.
-export const mayActForGuardian = (scope: AdminScope, childBranchIds: readonly string[]): boolean =>
-  scope.superAdmin || (childBranchIds.length > 0 && childBranchIds.every((id) => scope.branchIds.includes(id)));
+/// all of them, so an administrator of one branch never opens a child in a branch they do not run). A guardian with no child is a superadmin's, and (task 0195) the administrators' of the
+/// branch that registered them until a pupil is linked; the registered branch means nothing once there is a child.
+export const mayActForGuardian = (
+  scope: AdminScope,
+  childBranchIds: readonly string[],
+  registeredBranchId: string | null = null,
+): boolean =>
+  scope.superAdmin ||
+  (childBranchIds.length > 0
+    ? childBranchIds.every((id) => scope.branchIds.includes(id))
+    : registeredBranchId !== null && scope.branchIds.includes(registeredBranchId));
 
 /// May they link, unlink, block or unblock this guardian for a child of this branch, or change the relationship or the main contact? A superadmin or an administrator of the child's branch.
 export const mayManageLink = (scope: AdminScope, childBranchId: string): boolean => mayAdminister(scope, childBranchId);

@@ -115,6 +115,7 @@ model Branch {
   classCoTeachers           ClassArmCoTeacher[]
   staffNotifications        StaffNotification[]
   guardianSuggestions       GuardianSuggestion[]
+  guardiansRegistered       Guardian[]                  @relation("GuardianRegisteredBranch")
 }
 
 enum Role {
