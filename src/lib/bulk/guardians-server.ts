@@ -7,6 +7,8 @@ import { BulkChangedError, type CheckedRow, type ServerKind, type Tx } from "./s
 // The server half of the guardian kind (task 0190): what only the database knows (each admission number is a live pupil of the chosen branch) and the save. The save is what the single forms
 // do, so there is one set of rules: the guardian with that phone (or e-mail) and name in the administrator's reach is reused or made (`findOrCreateGuardian`), then linked to the pupil
 // (`linkGuardian`: the first guardian of a pupil is the main contact unless a row says so; a block is never lifted; the pupil's own guardian columns follow). Audited like the single forms.
+// A row with no admission number (task 0195) only makes or finds the guardian; a NEW one is registered to the chosen branch (`registeredBranchId`), so that branch's administrators can see and
+// connect them while they have no pupil.
 
 export type GuardianBulkCtx = { branchId: string };
 
@@ -17,7 +19,7 @@ type PupilRef = { id: string; admissionNo: string; archivedAt: Date | null; firs
 
 /// The pupils of the branch the rows name, by lower-case admission number. Looked up in pieces so a long file is not one huge query.
 async function pupilsOf(db: Tx, branchId: string, rows: CheckedRow<GuardianRow>[]): Promise<Map<string, PupilRef>> {
-  const wanted = [...new Set(rows.map((r) => r.row.admissionNo))];
+  const wanted = [...new Set(rows.flatMap((r) => (r.row.admissionNo ? [r.row.admissionNo] : [])))];
   const found = new Map<string, PupilRef>();
   for (let i = 0; i < wanted.length; i += 100) {
     const piece = wanted.slice(i, i + 100);
@@ -38,6 +40,7 @@ export const guardianKind: ServerKind<GuardianRow, GuardianBulkCtx> = {
     const found = new Map<number, Problem[]>();
     const pupils = await pupilsOf(db, ctx.branchId, rows);
     for (const { line, row } of rows) {
+      if (!row.admissionNo) continue; // a guardian with no pupil yet has nothing to look up
       const pupil = pupils.get(row.admissionNo.toLowerCase());
       if (!pupil) found.set(line, [{ column: "admissionNo", message: noPupil(row.admissionNo) }]);
       else if (pupil.archivedAt)
@@ -52,17 +55,25 @@ export const guardianKind: ServerKind<GuardianRow, GuardianBulkCtx> = {
     const pupils = await pupilsOf(tx, ctx.branchId, rows);
     const guardians = new Map<string, string>(); // who a row's guardian is -> the record, so a guardian on several rows is looked up once
     for (const { row } of rows) {
-      const pupil = pupils.get(row.admissionNo.toLowerCase());
+      const pupil = row.admissionNo ? pupils.get(row.admissionNo.toLowerCase()) : undefined;
       // Checked a moment ago in this same transaction: a miss now means the data changed underneath.
-      if (!pupil || pupil.archivedAt) throw new BulkChangedError();
+      if (row.admissionNo && (!pupil || pupil.archivedAt)) throw new BulkChangedError();
       const key = guardianKeyOf(row);
       let guardianId = guardians.get(key);
       if (!guardianId) {
         guardianId = (
-          await findOrCreateGuardian(tx, scope, { name: row.name, phone: row.phone ?? null, email: row.email ?? null }, actorUserId)
+          await findOrCreateGuardian(
+            tx,
+            scope,
+            { name: row.name, phone: row.phone ?? null, email: row.email ?? null },
+            actorUserId,
+            // Only a guardian who is made without a pupil on this row belongs to the branch; one made for a pupil belongs wherever that pupil is.
+            pupil ? undefined : ctx.branchId,
+          )
         ).id;
         guardians.set(key, guardianId);
       }
+      if (!pupil) continue; // no pupil on this row: the guardian is made (or found), nothing to link yet
       const words = row.relationship ? relationshipOf(row.relationship) : null;
       const main = row.main === true ? true : undefined;
       // A pupil already linked to this guardian is left as it is unless the row says something new, as when pupils are linked one by one.

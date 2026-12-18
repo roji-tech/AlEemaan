@@ -25,6 +25,10 @@ export type GuardianCard = {
   children: number;
   otherBranches: number;
   blocked: number;
+  /// No pupil is connected yet (task 0195); a code is made once one is.
+  unconnected: boolean;
+  /// The branch that registered a guardian with no pupil yet.
+  registeredBranch: string | null;
   /// The small copy of their photograph (task 0144), when there is one.
   photoUrl?: string | null;
   /// The first few of their children in reach (task 0185); `children` is how many there are.
@@ -93,6 +97,9 @@ export type GuardianDetail = {
     codeAt: string | null;
     code: CodeStatus;
     archived: boolean;
+    /// No pupil is connected yet (task 0195), and the branch that registered them.
+    unconnected: boolean;
+    registeredBranch: string | null;
   };
   children: GuardianChild[];
   otherBranches: number;

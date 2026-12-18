@@ -4,7 +4,17 @@ import { currentTerms } from "@/lib/portal/terms";
 import { GuardianRelationship, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import type { AdminScope } from "@/lib/auth/branch-access";
-import { cleanEmail, cleanPhone, guardianQuery, mayActForGuardian, mayManageLink, mirrorOf, phoneKey, sameName } from "./rules";
+import {
+  cleanEmail,
+  cleanPhone,
+  guardianQuery,
+  mayActForGuardian,
+  mayManageLink,
+  maySeeGuardian,
+  mirrorOf,
+  phoneKey,
+  sameName,
+} from "./rules";
 import { noteFor } from "./relationship-note";
 
 // Guardians as records of their own (task 0113 D1-D5, D9, D10). Every write that changes who a child's guardians are, or what a guardian's details are, ends with `syncGuardianMirror`
@@ -27,9 +37,22 @@ export const GUARDIAN_NOT_FOUND = "Guardian not found";
 export const NOT_EVERY_BRANCH =
   "Only a superadmin, or an administrator of every branch where this guardian has a child, can do this: their access code and details cover all their children.";
 
-/// The guardians an administrator may see: a superadmin all; anyone else those with at least one child in a branch they administer.
-export const guardianInScope = (scope: AdminScope): Prisma.GuardianWhereInput =>
-  scope.superAdmin ? {} : { children: { some: { branchId: { in: [...scope.branchIds] } } } };
+/// The guardians an administrator may see: a superadmin all; anyone else those with at least one child in a branch they administer, and (task 0195) those with NO child yet that one of
+/// their branches registered. The condition is one `AND` entry on purpose: a caller that adds its own `OR` beside it (a search) cannot replace it, because spreading two objects keeps only the
+/// last `OR`. A caller that has its own `AND` must put this inside that list, not spread it next to it.
+export const guardianInScope = (scope: AdminScope): Prisma.GuardianWhereInput => {
+  if (scope.superAdmin) return {};
+  const branches = [...scope.branchIds];
+  return {
+    AND: [
+      { OR: [{ children: { some: { branchId: { in: branches } } } }, { children: { none: {} }, registeredBranchId: { in: branches } }] },
+    ],
+  };
+};
+
+/// How many guardians in reach have no pupil yet (task 0195): what the warning on Users > Guardians counts. A superadmin counts every guardian with no pupil.
+export const countUnconnectedGuardians = (scope: AdminScope): Promise<number> =>
+  prisma.guardian.count({ where: { archivedAt: null, AND: [guardianInScope(scope), { children: { none: {} } }] } });
 
 /// The links an administrator may see (a branch administrator: their own branches' children only).
 const visible = (scope: AdminScope, branchId: string) => scope.superAdmin || scope.branchIds.includes(branchId);
@@ -73,6 +96,8 @@ export async function findOrCreateGuardian(
   scope: AdminScope,
   fields: GuardianFields,
   actorUserId: string,
+  /// The branch that registers a NEW guardian who has no pupil yet (task 0195); leave out when a pupil is linked straight away.
+  registeredBranchId?: string,
 ): Promise<{ id: string; created: boolean }> {
   const name = cleanName(fields.name);
   const phone = cleanPhone(fields.phone);
@@ -89,7 +114,10 @@ export async function findOrCreateGuardian(
     const same = candidates.find((c) => sameName(c.name, name));
     if (same) return { id: same.id, created: false };
   }
-  const made = await tx.guardian.create({ data: { name, phone, phoneKey: key, email }, select: { id: true } });
+  const made = await tx.guardian.create({
+    data: { name, phone, phoneKey: key, email, ...(registeredBranchId ? { registeredBranchId } : {}) },
+    select: { id: true },
+  });
   await audit(tx, actorUserId, "GUARDIAN_CREATED", "Guardian", made.id, { id: made.id });
   return { id: made.id, created: true };
 }
@@ -155,10 +183,16 @@ export async function linkGuardian(
 export async function unlinkGuardian(tx: Tx, input: { studentId: string; guardianId: string; actorUserId: string }): Promise<boolean> {
   const link = await tx.studentGuardian.findUnique({
     where: { studentId_guardianId: { studentId: input.studentId, guardianId: input.guardianId } },
-    select: { id: true, isMain: true },
+    select: { id: true, isMain: true, branchId: true },
   });
   if (!link) return false;
   await tx.studentGuardian.delete({ where: { id: link.id } });
+  // The guardian's last pupil: keep them where that branch's administrators can still find them, since a guardian with no pupil is otherwise a superadmin's alone (task 0195).
+  if ((await tx.studentGuardian.count({ where: { guardianId: input.guardianId } })) === 0)
+    await tx.guardian.updateMany({
+      where: { id: input.guardianId, registeredBranchId: null },
+      data: { registeredBranchId: link.branchId },
+    });
   if (link.isMain) {
     const next = await tx.studentGuardian.findFirst({
       where: { studentId: input.studentId },
@@ -330,6 +364,10 @@ export type GuardianCard = {
   children: number;
   otherBranches: number;
   blocked: number;
+  /// No pupil is connected to this guardian yet (task 0195): there is no code to make until one is.
+  unconnected: boolean;
+  /// The branch that registered a guardian with no pupil yet; null when they have a pupil or were never registered.
+  registeredBranch: string | null;
   /// The first few of the children in reach, for the card (task 0185); `children` is how many there are.
   kids: GuardianKid[];
 };
@@ -350,31 +388,32 @@ export const KIDS_ON_A_CARD = 4;
 /// counts are of their own branches' children, with how many more there are elsewhere (no names).
 export async function listGuardians(
   scope: AdminScope,
-  args: { q?: string; status?: "blocked" | "nocode"; skip: number; take: number },
-): Promise<{ items: GuardianCard[]; total: number }> {
+  args: { q?: string; status?: "blocked" | "nocode" | "unconnected"; skip: number; take: number },
+): Promise<{ items: GuardianCard[]; total: number; unconnected: number }> {
   const { text, digits } = guardianQuery(args.q ?? "");
   const mine: Prisma.StudentGuardianWhereInput = scope.superAdmin ? {} : { branchId: { in: [...scope.branchIds] } };
   const terms = await currentTerms();
-  const where: Prisma.GuardianWhereInput = {
-    archivedAt: null,
-    ...guardianInScope(scope),
-    // "Blocked from a child" counts the viewer's own branches' children only; "No code" is the guardian's.
-    ...(args.status === "blocked" ? { AND: [{ children: { some: { ...mine, blockedAt: { not: null } } } }] } : {}),
-    // No code, or one whose terms have all ended (task 0186 D1).
-    ...(args.status === "nocode"
-      ? { AND: [{ OR: [{ codeHash: null }, { NOT: { codePeriodIds: { hasSome: [...terms.values()].map((t) => t.id) } } }] }] }
-      : {}),
-    ...(text
-      ? {
-          OR: [
-            { name: { contains: text, mode: Prisma.QueryMode.insensitive } },
-            { email: { contains: text.toLowerCase() } },
-            ...(digits ? [{ phoneKey: { contains: digits } }] : []),
-          ],
-        }
-      : {}),
-  };
-  const [rows, total] = await Promise.all([
+  // Every condition is an entry of one `AND` list, so the scope can never be replaced by a filter's own `OR`.
+  const and: Prisma.GuardianWhereInput[] = [guardianInScope(scope)];
+  // "Blocked from a child" counts the viewer's own branches' children only; "No code" is the guardian's.
+  if (args.status === "blocked") and.push({ children: { some: { ...mine, blockedAt: { not: null } } } });
+  // No code, or one whose terms have all ended (task 0186 D1). A guardian with no pupil cannot have one (task 0195): they are listed under their own filter.
+  if (args.status === "nocode")
+    and.push({
+      children: { some: {} },
+      OR: [{ codeHash: null }, { NOT: { codePeriodIds: { hasSome: [...terms.values()].map((t) => t.id) } } }],
+    });
+  if (args.status === "unconnected") and.push({ children: { none: {} } });
+  if (text)
+    and.push({
+      OR: [
+        { name: { contains: text, mode: Prisma.QueryMode.insensitive } },
+        { email: { contains: text.toLowerCase() } },
+        ...(digits ? [{ phoneKey: { contains: digits } }] : []),
+      ],
+    });
+  const where: Prisma.GuardianWhereInput = { archivedAt: null, AND: and };
+  const [rows, total, unconnected] = await Promise.all([
     prisma.guardian.findMany({
       where,
       orderBy: [{ name: "asc" }, { id: "asc" }],
@@ -387,10 +426,12 @@ export async function listGuardians(
         email: true,
         codeAt: true,
         codePeriodIds: true,
+        registeredBranch: { select: { name: true } },
         children: { select: childSelect, orderBy: { createdAt: "asc" } },
       },
     }),
     prisma.guardian.count({ where }),
+    countUnconnectedGuardians(scope),
   ]);
   return {
     items: rows.map((g) => {
@@ -410,6 +451,8 @@ export async function listGuardians(
         children: mine.length,
         otherBranches: g.children.length - mine.length,
         blocked: mine.filter((c) => c.blockedAt).length,
+        unconnected: g.children.length === 0,
+        registeredBranch: g.children.length === 0 ? (g.registeredBranch?.name ?? null) : null,
         kids: mine.slice(0, KIDS_ON_A_CARD).map((c) => ({
           studentId: c.studentId,
           name: [c.student.firstName, c.student.middleName, c.student.lastName].filter(Boolean).join(" "),
@@ -422,6 +465,7 @@ export async function listGuardians(
       };
     }),
     total,
+    unconnected,
   };
 }
 
@@ -477,6 +521,8 @@ export async function guardianDetail(scope: AdminScope, guardianId: string) {
       codeAt: true,
       codePeriodIds: true,
       archivedAt: true,
+      registeredBranchId: true,
+      registeredBranch: { select: { name: true } },
       children: { select: childSelect, orderBy: { createdAt: "asc" } },
     },
   });
@@ -484,7 +530,8 @@ export async function guardianDetail(scope: AdminScope, guardianId: string) {
   const mine = g.children.filter((c) => visible(scope, c.branchId));
   const names = await namesOf(mine.map((c) => c.blockedById));
   const allBranches = [...new Set(g.children.map((c) => c.branchId))];
-  const acts = mayActForGuardian(scope, allBranches);
+  const acts = mayActForGuardian(scope, allBranches, g.registeredBranchId);
+  const unconnected = g.children.length === 0;
   return {
     guardian: {
       id: g.id,
@@ -494,10 +541,13 @@ export async function guardianDetail(scope: AdminScope, guardianId: string) {
       codeAt: g.codeAt?.toISOString() ?? null,
       code: codeStatusOf(g.codeAt !== null, g.codePeriodIds, allBranches, await currentTerms(allBranches)),
       archived: g.archivedAt !== null,
+      unconnected,
+      registeredBranch: unconnected ? (g.registeredBranch?.name ?? null) : null,
     },
     children: mine.map((c) => childOf(scope, c, names)),
     otherBranches: g.children.length - mine.length,
-    can: { edit: acts, code: acts },
+    // A code opens the children: with none yet there is nothing to open (task 0195).
+    can: { edit: acts, code: acts && !unconnected },
   };
 }
 
@@ -579,9 +629,9 @@ export async function studentGuardians(scope: AdminScope, studentId: string) {
 
 /// The guardian's branches and whether this administrator may see them, for a route that must answer 404 (not in reach) or 403 (in reach, but not every branch).
 export async function guardianAuthority(scope: AdminScope, guardianId: string): Promise<"none" | "see" | "act"> {
-  const exists = await prisma.guardian.findUnique({ where: { id: guardianId }, select: { id: true } });
-  if (!exists) return "none";
+  const guardian = await prisma.guardian.findUnique({ where: { id: guardianId }, select: { registeredBranchId: true } });
+  if (!guardian) return "none";
   const branches = await childBranchIds(prisma, guardianId);
-  if (!(scope.superAdmin || branches.some((b) => scope.branchIds.includes(b)))) return "none";
-  return mayActForGuardian(scope, branches) ? "act" : "see";
+  if (!maySeeGuardian(scope, branches, guardian.registeredBranchId)) return "none";
+  return mayActForGuardian(scope, branches, guardian.registeredBranchId) ? "act" : "see";
 }
