@@ -606,6 +606,8 @@ const NOT_WRAPPED: Record<string, string> = {
     "the match is the PATCH comment below it: this GET names no branch. The service lists only the branches the caller administers (a super admin: all), and says nothing about any other",
   "GET v1/finance/overview/route.ts":
     "acts on no one branch: it answers for every branch the caller administers (adminScope narrows the list; a branch the caller does not administer is left out and never named)",
+  "GET v1/guardian-suggestions/route.ts":
+    "acts on no one branch (task 0194): `as=mine` is the caller's own suggestions; `as=review` answers for every branch the caller administers (adminScope narrows the list; a branch the caller does not administer is left out and never named). The match is `scope.branchIds`, not a branch asked for",
 };
 
 function routeFiles(dir: string): string[] {

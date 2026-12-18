@@ -26,6 +26,7 @@ const body = z
     classTeacherBulkDownloadCards: z.boolean().optional(),
     classTeacherAddSubjects: z.boolean().optional(),
     classTeacherAddFromCatalogue: z.boolean().optional(),
+    classTeacherSuggestGuardians: z.boolean().optional(),
     emailAdminsOfPupilChanges: z.boolean().optional(),
   })
   .refine((b) => Object.keys(b).length > 1, { message: "Name a setting to change." });

@@ -185,6 +185,12 @@ const APPROVALS = tabs("/approvals", "Approvals", "page", [
     keywords: ["email change", "change email", "e-mail"],
   },
   {
+    id: "suggestions",
+    title: "Guardian suggestions",
+    summary: "Guardians that class teachers suggested for their pupils, waiting for approval.",
+    keywords: ["guardian", "parent", "suggest", "class teacher", "approve guardian"],
+  },
+  {
     id: "layout",
     title: "Report cards",
     summary: "How report cards look, and what they say, including the principal, motto, address and phone a branch prints.",
