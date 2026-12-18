@@ -76,8 +76,11 @@ export function UsersPanel({
   hasMfa,
   standingCan = {},
   initialQuery = "",
+  unconnectedGuardians = 0,
 }: {
   branches: BranchOption[];
+  /// How many guardians in this person's reach have no pupil yet (task 0195), for the Guardians tab's label and notice; the Guardians list renews it.
+  unconnectedGuardians?: number;
   /// The search a link opens the People tab with (the top-bar search, task 0113).
   initialQuery?: string;
   currentUserId: string;
@@ -88,6 +91,7 @@ export function UsersPanel({
   standingCan?: Record<string, StandingCan>;
 }) {
   const [tab, setTab] = useTabParam(USERS_TAB_IDS, "people");
+  const [unconnected, setUnconnected] = useState(unconnectedGuardians);
   // The Staff and Guardians tabs have search boxes of their own inside this panel: only the box on screen owns `?q=` (task 0139).
   const [searchText, setSearchText] = useSearchQuery(initialQuery, tab === "people");
   const [q, setQ] = useState(searchText.trim());
@@ -357,7 +361,7 @@ export function UsersPanel({
               // Task 0114: the staff records of the branches this person administers, to tick and invite at the addresses on the records, or move to another branch.
               { id: "staff", label: "Staff" },
               // Task 0113 D10: pupils' guardians, each with their children; block a guardian from a child, make their access code.
-              { id: "guardians", label: "Guardians" },
+              { id: "guardians", label: unconnected > 0 ? `Guardians (${unconnected} to connect)` : "Guardians" },
             ]}
           />
         </div>
@@ -504,7 +508,12 @@ export function UsersPanel({
 
       {tab === "guardians" && (
         <section role="tabpanel" id={panelId("users", "guardians")} aria-labelledby={tabId("users", "guardians")}>
-          <GuardiansPanel branches={branches} onNotice={(text) => setNotice({ variant: "success", text })} />
+          <GuardiansPanel
+            branches={branches}
+            onNotice={(text) => setNotice({ variant: "success", text })}
+            unconnected={unconnected}
+            onUnconnected={setUnconnected}
+          />
         </section>
       )}
 

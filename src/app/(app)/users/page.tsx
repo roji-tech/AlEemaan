@@ -3,6 +3,7 @@ import Link from "next/link";
 import { prisma } from "@/lib/db";
 import { requirePageSession } from "@/lib/auth/page-session";
 import { adminScope } from "@/lib/auth/branch-access";
+import { countUnconnectedGuardians } from "@/lib/guardians/service";
 import { hasActiveMfa } from "@/lib/auth/mfa/service";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { UsersPanel } from "@/components/users/UsersPanel";
@@ -75,6 +76,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
         isSuperAdmin={isSuperAdmin}
         hasMfa={isSuperAdmin && (await hasActiveMfa(session.userId))}
         initialQuery={(Array.isArray(q) ? q[0] : q)?.slice(0, 64)}
+        unconnectedGuardians={await countUnconnectedGuardians(scope)}
       />
     </div>
   );

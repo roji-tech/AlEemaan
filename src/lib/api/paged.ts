@@ -29,8 +29,15 @@ export function readPage(req: NextRequest, options: Options = {}): OffsetPage | 
 }
 
 /// The 200 answer: the rows of this page under `key`, and the paging facts under `meta`.
-export function pagedOk<T, K extends string>(key: K, items: readonly T[], page: Pick<OffsetPage, "page" | "limit">, total: number) {
-  return ok({ [key]: items } as Record<K, readonly T[]>, offsetMeta({ page: page.page, limit: page.limit, total }));
+/// `extra` adds facts about the whole list beside the rows (a count of something the filter hides, task 0195); it cannot replace the rows.
+export function pagedOk<T, K extends string, E extends Record<string, unknown> = Record<never, never>>(
+  key: K,
+  items: readonly T[],
+  page: Pick<OffsetPage, "page" | "limit">,
+  total: number,
+  extra?: E,
+) {
+  return ok({ ...extra, [key]: items } as Record<K, readonly T[]> & E, offsetMeta({ page: page.page, limit: page.limit, total }));
 }
 
 /// The rows of one page of a list that is already in memory, with the total to report.

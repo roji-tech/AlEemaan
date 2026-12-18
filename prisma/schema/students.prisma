@@ -131,6 +131,11 @@ model Guardian {
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @default(now()) @updatedAt
 
+  /// Where a guardian who has no pupil yet belongs (task 0195): set when a file adds the guardian without a pupil, and when the last pupil is unlinked from them. It is read ONLY while the
+  /// guardian has no child (it lets that branch's administrators see and connect them); once a pupil is linked, the pupils' branches decide again. Null for every older guardian.
+  registeredBranchId String?
+  registeredBranch   Branch? @relation("GuardianRegisteredBranch", fields: [registeredBranchId], references: [id], onDelete: SetNull)
+
   children    StudentGuardian[]
   photo       ProfilePhoto?
   suggestions GuardianSuggestion[]
@@ -138,6 +143,7 @@ model Guardian {
   @@index([phoneKey])
   @@index([email])
   @@index([name])
+  @@index([registeredBranchId])
 }
 
 /// A child and one of their guardians (task 0113 D1, D5). `branchId` is the child's branch, kept equal to it by the foreign key on (branch, pupil), which follows a change of branch.

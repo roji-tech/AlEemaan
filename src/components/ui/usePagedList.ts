@@ -28,6 +28,8 @@ export function usePagedList<T>({
   const [page, setPage] = useState(1);
   const [items, setItems] = useState<T[] | null>(null);
   const [meta, setMeta] = useState<PagedMeta | null>(null);
+  /// What the answer says beside the rows (a count the filter hides, task 0195); null until the first answer.
+  const [extra, setExtra] = useState<Record<string, unknown> | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [version, setVersion] = useState(0);
@@ -62,11 +64,12 @@ export function usePagedList<T>({
       // The last row of the last page was removed (decided, deleted): the page no longer exists, so show the one that does.
       if ((reply.data![key] as T[]).length === 0 && page > 1 && next.pages < page) return setPage(next.pages);
       setItems(reply.data![key] as T[]);
+      setExtra(reply.data as Record<string, unknown>);
       setMeta(next);
     });
     return () => controller.abort();
   }, [endpoint, key, filterKey, limit, page, version, enabled]);
 
   const reload = useCallback(() => setVersion((v) => v + 1), []);
-  return { items, meta, page, setPage, error, loading, reload };
+  return { items, meta, extra, page, setPage, error, loading, reload };
 }
