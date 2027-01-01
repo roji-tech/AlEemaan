@@ -130,6 +130,7 @@ for (const width of WIDTHS) {
     await toggle.getByRole("button", { name: "Grid view" }).click();
     if (width >= 600) {
       // a tablet has room for more than one card across (container queries, not breakpoints)
+      await expect(classes(page).getByRole("listitem").first()).toBeVisible(); // evaluateAll does not wait for the cards
       const tops = await classes(page)
         .getByRole("listitem")
         .evaluateAll((items) => items.slice(0, 4).map((el) => Math.round(el.getBoundingClientRect().top)));

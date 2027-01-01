@@ -117,7 +117,7 @@ test.describe("the wizard gives live, accessible feedback", () => {
 
 test.describe("setup -> sign in -> dashboard", () => {
   test("the whole hand-off works, with no surprise timed redirect, and the wizard is gone afterwards", async ({ page }) => {
-    await page.goto("/");
+    await page.goto("/login"); // "/" is the school's website, for everyone; signing in is what leads a new installation to the wizard
     await expect(page).toHaveURL(/\/setup$/);
     await fillWizard(page);
     await complete(page).click();
@@ -139,7 +139,7 @@ test.describe("setup -> sign in -> dashboard", () => {
     await signInButton(page).click();
     await expect(page).toHaveURL(/\/dashboard$/);
     await expect(page.getByRole("heading", { name: "Welcome, Amina" })).toBeVisible();
-    await expect(page.getByText("Secondary (English)")).toBeVisible();
+    await expect(page.getByText("Secondary (English)").first()).toBeVisible(); // the dashboard names a branch in more than one place
     await expect(page.getByRole("region", { name: "Totals" }).getByText("Administrator", { exact: true })).toBeVisible();
 
     // What the wizard wrote is exactly what the UI showed.

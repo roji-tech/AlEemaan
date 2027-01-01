@@ -127,7 +127,7 @@ test("signed in, it is in the account menu on a wide screen and in the More shee
   await visit(page, "/dashboard");
   await chromeOffersInstall(page);
   if (isMobile) {
-    await page.getByRole("button", { name: "More" }).click();
+    await page.getByRole("button", { name: "More", exact: true }).click();
     await expect(page.getByRole("dialog").getByRole("button", { name: "Install the app" })).toBeVisible();
   } else {
     await expect(INSTALL(page)).toHaveCount(0); // the account menu is closed: nothing is drawn yet
