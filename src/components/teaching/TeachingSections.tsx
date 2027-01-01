@@ -68,7 +68,7 @@ export function Figures({ teaching }: { teaching: MyTeaching }) {
   const marks = teaching.marks;
   return (
     <section aria-label="Your figures">
-      <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Figure label="Classes" value={teaching.classes.length} icon={GraduationCapIcon} />
         <Figure label="Subjects you teach" value={teaching.subjects.length} icon={BookOpenIcon} />
         <Figure label="Pupils" value={teaching.pupils} icon={UsersIcon} />
@@ -95,7 +95,7 @@ export function MyClasses({ teaching, showBranch }: { teaching: MyTeaching; show
           Classes tab, subjects on the Staff tab. Your staff record must also be linked to your sign-in.
         </p>
       ) : (
-        <ul className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <ul className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {teaching.classes.map((c) => (
             <li key={c.armId} className={`${TILE} relative flex flex-col gap-3 transition-shadow hover:shadow-md`}>
               <div>
@@ -187,7 +187,7 @@ export function Branches({ branches }: { branches: BranchToday[] }) {
       <h2 id="branches-heading" className={HEADING}>
         {branches.length === 1 ? "Your branch" : "Your branches"}
       </h2>
-      <ul className="mt-4 grid gap-4 lg:grid-cols-2">
+      <ul className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
         {branches.map((b) => (
           <li key={b.branchId} className={TILE}>
             <p className="font-semibold wrap-break-word text-fg">{b.branchName}</p>
