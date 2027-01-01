@@ -1,4 +1,5 @@
 import { Role, BankVisibility } from "@prisma/client";
+import { SCHOOL } from "@/schools";
 
 export interface PrintableQuestion {
   prompt: string;
@@ -93,10 +94,7 @@ export function canPrintTarget(
   }
 
   const isExamTarget = Boolean(
-    target.isExam ||
-    target.isExamTemplate ||
-    target.examWindowStart ||
-    target.visibility === BankVisibility.TEACHERS_ONLY_UNTIL,
+    target.isExam || target.isExamTemplate || target.examWindowStart || target.visibility === BankVisibility.TEACHERS_ONLY_UNTIL,
   );
 
   if (!isExamTarget) {
@@ -133,10 +131,10 @@ export function canPrintTarget(
  * (Design §7.7: Pupils may print their own finished work with answers after submission;
  * never an in-progress or unsubmitted quiz).
  */
-export function canPupilPrintAttempt(attempt: {
-  status?: string;
-  finishedAt?: Date | string | null;
-}): { allowed: boolean; reason?: string } {
+export function canPupilPrintAttempt(attempt: { status?: string; finishedAt?: Date | string | null }): {
+  allowed: boolean;
+  reason?: string;
+} {
   if (attempt.finishedAt !== undefined) {
     // PracticeSession check
     if (attempt.finishedAt === null) {
@@ -180,10 +178,10 @@ export function generateWatermarkText(params: {
 
   if (params.recipientStudentName) {
     const adm = params.recipientStudentAdmissionNo ? ` (${params.recipientStudentAdmissionNo})` : "";
-    return `ISSUED BY: ${params.actorName} • HANDOUT FOR: ${params.recipientStudentName}${adm} • ${ts} • AL-EEMAAN${branch}`;
+    return `ISSUED BY: ${params.actorName} • HANDOUT FOR: ${params.recipientStudentName}${adm} • ${ts} • ${SCHOOL.printName.toUpperCase()}${branch}`;
   }
 
-  return `${params.actorName} (${params.actorIdentifier}) • ${params.targetTitle} • ${ts} • AL-EEMAAN${branch}`;
+  return `${params.actorName} (${params.actorIdentifier}) • ${params.targetTitle} • ${ts} • ${SCHOOL.printName.toUpperCase()}${branch}`;
 }
 
 /**
@@ -261,14 +259,12 @@ export function generateExamPdf(doc: PrintableDocument): Buffer {
   // First page document header
   currentCommands.push(
     // School Title Header
-    `BT /F2 16 Tf ${marginX} ${currentY} Td (${escapePdfText(doc.branchName || "AL-EEMAAN SCHOOLS")}) Tj ET`,
+    `BT /F2 16 Tf ${marginX} ${currentY} Td (${escapePdfText(doc.branchName || SCHOOL.defaultName.toUpperCase())}) Tj ET`,
   );
   currentY -= 20;
 
   const docKind = doc.kindLabel || "EXAMINATION & PRACTICE PAPER";
-  currentCommands.push(
-    `BT /F2 13 Tf ${marginX} ${currentY} Td (${escapePdfText(docKind)}: ${escapePdfText(doc.title)}) Tj ET`,
-  );
+  currentCommands.push(`BT /F2 13 Tf ${marginX} ${currentY} Td (${escapePdfText(docKind)}: ${escapePdfText(doc.title)}) Tj ET`);
   currentY -= 18;
 
   const metaParts: string[] = [`Date: ${doc.date}`];
@@ -276,15 +272,11 @@ export function generateExamPdf(doc: PrintableDocument): Buffer {
   if (doc.totalPoints !== undefined) metaParts.push(`Max Marks: ${doc.totalPoints}`);
   metaParts.push(`Questions: ${doc.questions.length}`);
 
-  currentCommands.push(
-    `BT /F1 9 Tf ${marginX} ${currentY} Td (${escapePdfText(metaParts.join("   |   "))}) Tj ET`,
-  );
+  currentCommands.push(`BT /F1 9 Tf ${marginX} ${currentY} Td (${escapePdfText(metaParts.join("   |   "))}) Tj ET`);
   currentY -= 15;
 
   // Horizontal divider line
-  currentCommands.push(
-    `0.5 w 0.8 0.8 0.8 RG ${marginX} ${currentY} m ${pageWidth - marginX} ${currentY} l S 0 0 0 RG`,
-  );
+  currentCommands.push(`0.5 w 0.8 0.8 0.8 RG ${marginX} ${currentY} m ${pageWidth - marginX} ${currentY} l S 0 0 0 RG`);
   currentY -= 18;
 
   if (doc.instructions) {
@@ -324,9 +316,7 @@ export function generateExamPdf(doc: PrintableDocument): Buffer {
       q.options.forEach((opt, optIdx) => {
         checkSpace(14);
         const prefix = letters[optIdx] ? `(${letters[optIdx]}) ` : "• ";
-        currentCommands.push(
-          `BT /F1 9.5 Tf ${marginX + 20} ${currentY} Td (${escapePdfText(prefix + opt)}) Tj ET`,
-        );
+        currentCommands.push(`BT /F1 9.5 Tf ${marginX + 20} ${currentY} Td (${escapePdfText(prefix + opt)}) Tj ET`);
         currentY -= 13;
       });
     }
@@ -363,9 +353,7 @@ export function generateExamPdf(doc: PrintableDocument): Buffer {
     if (q.correctAnswer) {
       checkSpace(15);
       currentY -= 2;
-      currentCommands.push(
-        `BT /F2 9.5 Tf ${marginX + 15} ${currentY} Td (${escapePdfText("Answer Key: " + q.correctAnswer)}) Tj ET`,
-      );
+      currentCommands.push(`BT /F2 9.5 Tf ${marginX + 15} ${currentY} Td (${escapePdfText("Answer Key: " + q.correctAnswer)}) Tj ET`);
       currentY -= 14;
     }
 
@@ -414,7 +402,7 @@ export function generateExamPdf(doc: PrintableDocument): Buffer {
 
       // Running bottom footer line
       `0.5 w 0.85 0.85 0.85 RG ${marginX} 42 m ${pageWidth - marginX} 42 l S 0 0 0 RG`,
-      `BT /F1 8 Tf ${marginX} 30 Td (Page ${pageNum} of ${totalPages}   |   ${doc.branchName || "Al-Eemaan"} Examination System) Tj ET`,
+      `BT /F1 8 Tf ${marginX} 30 Td (Page ${pageNum} of ${totalPages}   |   ${doc.branchName || SCHOOL.printName} Examination System) Tj ET`,
       `BT /F1 7.5 Tf ${pageWidth - marginX - 160} 30 Td (${escapedWatermark.substring(0, 35)}...) Tj ET`,
     ].join("\n");
 
@@ -457,9 +445,7 @@ export function generateExamPdf(doc: PrintableDocument): Buffer {
   finalizedPages.forEach((streamContent, i) => {
     const streamObjNum = firstStreamObjNum + i;
     const streamLen = Buffer.byteLength(streamContent, "utf8");
-    objects.push(
-      `${streamObjNum} 0 obj\n<< /Length ${streamLen} >>\nstream\n${streamContent}\nendstream\nendobj\n`,
-    );
+    objects.push(`${streamObjNum} 0 obj\n<< /Length ${streamLen} >>\nstream\n${streamContent}\nendstream\nendobj\n`);
   });
 
   // Assemble full PDF with xref table

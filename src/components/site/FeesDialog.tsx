@@ -1,15 +1,19 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { FEES, naira, type FeeBill, type FeeCategory } from "@/lib/school-site/fees";
+import type { FeeBill, FeeCategory, FeesData, FeeValue } from "@/lib/school-site/fees";
 import { SiteIcon } from "./icons";
 
 // The fee schedules of the school website (task 0080): a dialog with the categories at the side, a bill chosen from the category, and the bill's table, notes and payment account. A native `<dialog>`, so the
 // browser traps the focus, closes on Escape and returns the focus to the button that opened it. "Print" prints the dialog alone (the rest of the page is hidden in print by globals.css).
+// The schedules are given by the page and never imported here: a browser script is a public file in the build of every school (task 0196), and they name one school's bank accounts.
 
-function BillView({ bill }: { bill: FeeBill }) {
-  const notes = bill.notes?.length ? bill.notes : FEES.defaultNotes;
-  const account = bill.account ?? FEES.defaultAccount;
+/// An amount as the table prints it; words stay as they are.
+const naira = (value: FeeValue): string => (typeof value === "number" ? `₦${value.toLocaleString("en-NG")}` : value);
+
+function BillView({ bill, fees }: { bill: FeeBill; fees: FeesData }) {
+  const notes = bill.notes?.length ? bill.notes : fees.defaultNotes;
+  const account = bill.account ?? fees.defaultAccount;
   return (
     <div>
       <h3 className="text-xl font-bold text-[#006400]">{bill.title}</h3>
@@ -101,12 +105,12 @@ function BillView({ bill }: { bill: FeeBill }) {
   );
 }
 
-export function FeesDialog() {
+export function FeesDialog({ fees }: { fees: FeesData }) {
   const ref = useRef<HTMLDialogElement>(null);
-  const [categoryId, setCategoryId] = useState(FEES.categories[0].id);
+  const [categoryId, setCategoryId] = useState(fees.categories[0].id);
   const [billId, setBillId] = useState<string | null>(null);
 
-  const category: FeeCategory = FEES.categories.find((c) => c.id === categoryId) ?? FEES.categories[0];
+  const category: FeeCategory = fees.categories.find((c) => c.id === categoryId) ?? fees.categories[0];
   const bill = category.bills.find((b) => b.id === billId) ?? category.bills[0];
 
   return (
@@ -132,7 +136,7 @@ export function FeesDialog() {
               Fee Structure
             </h2>
             <p className="text-sm text-[#666]">
-              {FEES.schoolName} · {FEES.session}
+              {fees.schoolName} · {fees.session}
             </p>
           </div>
           <button
@@ -147,7 +151,7 @@ export function FeesDialog() {
         <div className="grid gap-6 p-6 md:grid-cols-[220px_1fr]">
           <div className="space-y-4 print:hidden">
             <div role="group" aria-label="Category" className="flex flex-col gap-2">
-              {FEES.categories.map((c) => (
+              {fees.categories.map((c) => (
                 <button
                   key={c.id}
                   type="button"
@@ -178,7 +182,7 @@ export function FeesDialog() {
             </div>
           </div>
           <div>
-            <BillView bill={bill} />
+            <BillView bill={bill} fees={fees} />
             <button
               type="button"
               onClick={() => window.print()}

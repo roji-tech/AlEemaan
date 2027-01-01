@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import { checkNewPassword } from "@/lib/auth/password-policy";
+import { SCHOOL } from "@/schools";
 
 // Breached-password check (domain-implementation-plan.md §0.5.G): a password that already appears in public data
 // breaches is refused when it is CHOSEN (setup, reset, change) — people reuse breached passwords, and credential
@@ -40,7 +41,7 @@ export async function isBreachedPassword(
   const timer = setTimeout(() => controller.abort(), options.timeoutMs ?? TIMEOUT_MS);
   try {
     const res = await fetcher(`${base}${prefix}`, {
-      headers: { "Add-Padding": "true", "User-Agent": "aleemaan-password-check" },
+      headers: { "Add-Padding": "true", "User-Agent": `${SCHOOL.id}-password-check` },
       signal: controller.signal,
     });
     if (!res.ok) return false;

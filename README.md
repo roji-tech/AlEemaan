@@ -37,6 +37,8 @@ pnpm prisma migrate dev
 pnpm dev
 ```
 
+`NEXT_PUBLIC_SCHOOL` in `.env` says which school the app is for (`aleemaan` when empty). What differs between schools is in `src/schools/`; use a separate database for each.
+
 ## Deploying
 
 [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) is the step-by-step guide to a production release: how Vercel and the three branches (`dev` development, `master` staging, `prod` production) are wired, the one-time set-up (database, environment variables, domain, first account), every release in order (migrate the database first, then the code), rollback, and what to check when something is wrong.
@@ -48,6 +50,8 @@ pnpm exec playwright install chromium   # once
 pnpm test                                # production build + every suite (unit, integration, API, browser, HTTPS)
 pnpm typecheck && pnpm lint
 ```
+
+The suites are written for AlEemaan's build. With another school in `.env`, run `NEXT_PUBLIC_SCHOOL=aleemaan pnpm test`.
 
 Needs the Postgres above (tests use their own `aleemaan_test`, created and migrated automatically) and
 `openssl` on the PATH. What each suite proves, and how to add to them: [`tests/README.md`](tests/README.md).

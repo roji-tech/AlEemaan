@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { InvoiceStatus, PaymentProvider } from "@prisma/client";
 import { formatNaira, type DecimalLike } from "./format";
+import { SCHOOL } from "@/schools";
 
 export { formatNaira, type DecimalLike };
 
@@ -72,7 +73,7 @@ export function generateInvoiceNumber(branchCode: string, year: number, seq: num
       .trim()
       .toUpperCase()
       .replace(/[^A-Z0-9]/g, "")
-      .slice(0, 6) || "ALM";
+      .slice(0, 6) || SCHOOL.referencePrefix.toUpperCase();
   const paddedSeq = String(seq).padStart(4, "0");
   return `INV-${code}-${year}-${paddedSeq}`;
 }
@@ -87,7 +88,7 @@ export function generateReceiptNumber(branchCode: string, year: number, seq: num
       .trim()
       .toUpperCase()
       .replace(/[^A-Z0-9]/g, "")
-      .slice(0, 6) || "ALM";
+      .slice(0, 6) || SCHOOL.referencePrefix.toUpperCase();
   const paddedSeq = String(seq).padStart(4, "0");
   return `RCP-${code}-${year}-${paddedSeq}`;
 }
@@ -96,7 +97,7 @@ export function generateReceiptNumber(branchCode: string, year: number, seq: num
  * Generates a unique, URL-safe transaction payment reference.
  */
 export function generatePaymentReference(provider: PaymentProvider = PaymentProvider.PAYSTACK): string {
-  const prefix = provider === PaymentProvider.PAYSTACK ? "alm_pay" : "alm_man";
+  const prefix = `${SCHOOL.referencePrefix}_${provider === PaymentProvider.PAYSTACK ? "pay" : "man"}`;
   const bytes = new Uint8Array(12);
   globalThis.crypto.getRandomValues(bytes);
   const token = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");

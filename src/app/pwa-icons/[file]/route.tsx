@@ -1,5 +1,5 @@
 import { ImageResponse } from "next/og";
-import { LOGO_ICON_ASPECT, LOGO_ICON_DATA_URI } from "@/lib/brand-icon";
+import { AppIconMark } from "@/lib/app-icon";
 
 // The two app icons the web manifest names besides `/icon` (task 0104): a 192 px one (Chrome will not offer to install without an icon of at least 192 and one of at least 512) and a 512 px
 // "maskable" one. The picture is the school's logo on white, as in src/app/icon.tsx.
@@ -29,8 +29,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ fil
         borderRadius: `${spec.radius}px`,
       }}
     >
-      {/* eslint-disable-next-line @next/next/no-img-element -- drawn by the image generator, not shown in a page */}
-      <img src={LOGO_ICON_DATA_URI} width={spec.logo} height={Math.round(spec.logo / LOGO_ICON_ASPECT)} alt="" />
+      <AppIconMark width={spec.logo} />
     </div>,
     { width: spec.size, height: spec.size, headers: { "Cache-Control": "public, max-age=86400" } },
   );

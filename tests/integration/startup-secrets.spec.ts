@@ -21,6 +21,7 @@ const BASE = {
   // IS in the environment, even empty, is never overwritten by the file, so the two the guard is about are set (to nothing) here, and each case below sets what it needs.
   SESSION_SECRET: "",
   AUTH_SECRET: "",
+  NEXT_PUBLIC_SCHOOL: "", // the same for the school (task 0196): one named in the file would stop the server before the secrets are looked at. Empty means the school of the build.
 };
 
 function start(extra: Record<string, string>): Promise<{ code: number | null; output: string; timedOut: boolean }> {

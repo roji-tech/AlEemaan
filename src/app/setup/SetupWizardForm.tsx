@@ -10,6 +10,7 @@ import { PasswordField } from "@/components/ui/PasswordField";
 import { TextField } from "@/components/ui/TextField";
 import { CheckCircleIcon } from "@/components/ui/icons";
 import { PASSWORD_MAX_BYTES, passwordByteLength } from "@/lib/auth/password-policy";
+import { SCHOOL } from "@/schools";
 
 interface SetupWizardFormProps {
   requiresToken: boolean;
@@ -118,8 +119,7 @@ export function SetupWizardForm({ requiresToken, insecureBaseUrl }: SetupWizardF
         <p className="text-xs font-semibold tracking-wider text-brand-fg uppercase">First-run setup</p>
         <h1 className="mt-1 text-2xl font-bold tracking-tight text-fg">Initialize this instance</h1>
         <p className="mt-1.5 text-sm leading-relaxed text-fg-muted">
-          This runs once, on a fresh install. It creates the administrator account and the school&apos;s four branches — Secondary and
-          Primary, English and Arabic — then disables itself.
+          This runs once, on a fresh install. It creates the administrator account and {SCHOOL.setup.sentence} then disables itself.
         </p>
 
         <div className="mt-6 space-y-4 empty:mt-0">

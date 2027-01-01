@@ -38,3 +38,4 @@ Plans and phase records link to the ADR instead of re-arguing the reason.
 | [0013](0013-dev-is-development-master-is-staging-prod-is-production.md) | `dev` is development, `master` is staging, `prod` is production | accepted |
 | [0014](0014-admin-is-one-branch-superadmin-is-a-flag-on-the-person.md) | An ADMIN membership administers one branch; school-wide authority is a flag on the person | accepted |
 | [0015](0015-branch-routes-are-guarded-by-a-combinator-that-names-where-the-branch-comes-from.md) | A route that acts on a branch is wrapped by a combinator that says where the branch comes from and what the caller must be there | **accepted** |
+| [0016](0016-one-codebase-one-school-per-deployment.md) | One codebase for several schools: one deployment is one school, chosen by one variable when it is built | proposed |

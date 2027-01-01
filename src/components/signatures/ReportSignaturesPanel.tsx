@@ -84,7 +84,7 @@ function SchoolSignatures({ branch, showName }: { branch: { id: string; name: st
       setError(null);
       setSettings(reply.data!.settings as SignatureSettings);
       setImages(reply.data!.images as Images);
-      setDefaultStamp(reply.data!.defaultStamp as string);
+      setDefaultStamp(reply.data!.defaultStamp as string | null);
     });
     return () => {
       live = false;
@@ -157,7 +157,9 @@ function SchoolSignatures({ branch, showName }: { branch: { id: string; name: st
               hint={
                 images.stamp
                   ? "Stamped on plain white paper and photographed or scanned."
-                  : "The school's own stamp is printed. Upload one to replace it (stamped on plain white paper, photographed or scanned)."
+                  : defaultStamp
+                    ? "The school's own stamp is printed. Upload one to replace it (stamped on plain white paper, photographed or scanned)."
+                    : "No stamp is printed until you upload one (stamped on plain white paper, photographed or scanned)."
               }
               src={images.stamp}
               fallback={defaultStamp}

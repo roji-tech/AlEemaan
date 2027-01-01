@@ -2,12 +2,13 @@ import type { Metadata } from "next";
 import { AnthemPlayer } from "@/components/site/AnthemPlayer";
 import { SiteIcon, type SiteIconName } from "@/components/site/icons";
 import { PageHeader, WRAP } from "@/components/site/parts";
+import { websiteMetadata, websiteOnly } from "@/lib/school-site/website";
 
 // The school anthem (task 0080), the old static page as React and Tailwind: the Arabic text, its English translation, the recordings and the school's values. The words are the old page's.
-export const metadata: Metadata = {
+export const metadata: Metadata = websiteMetadata({
   title: { absolute: "School Anthem | Aleeman School" },
   description: "The official anthem of Aleeman School of Science & Arabic Study, in Arabic with an English translation.",
-};
+});
 
 const ARABIC: [string, string][] = [
   ["دار الإيمان دار الإيمان", "دار التقوى والإيمان"],
@@ -84,6 +85,7 @@ const ABOUT = [
 ];
 
 export default function AnthemPage() {
+  websiteOnly();
   return (
     <>
       <PageHeader title="School Anthem" text="The Official Anthem of Aleeman School of Science & Arabic Study" />

@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { InstallApp } from "@/components/pwa/InstallApp";
+import { brand } from "@/lib/brand";
 import Link from "next/link";
 
 export interface PortalStudentRecord {
@@ -66,7 +67,7 @@ const COPY: Record<
     admissionLabel: "Student Admission Number, or guardian phone or email",
     admissionPlaceholder: "e.g. 2025/0001 or 08012345678",
     button: "Access Student Portal",
-    title: "AlEemaan Portal",
+    title: `${brand.name} Portal`,
     subtitle: "Results, fees, coursework and progress",
     secret: "Access code, date of birth or guardian phone",
     placeholder: "e.g. ABCD-EFGH, 2014-03-21 or 08012345678",
@@ -122,7 +123,7 @@ export function PortalLoginCard({ onSuccess, door = "ANY", onUseEmail, heading, 
       <div className="text-center mb-6">
         <Link
           href="/"
-          aria-label="AlEemaan School website"
+          aria-label={`${brand.name} School website`}
           className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-brand-strong text-white mb-3 shadow-xs transition-opacity hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
         >
           <svg className="w-8 h-8" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">

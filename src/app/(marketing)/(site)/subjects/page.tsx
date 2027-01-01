@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
 import { SiteIcon, type SiteIconName } from "@/components/site/icons";
 import { PageHeader, WRAP } from "@/components/site/parts";
+import { websiteMetadata, websiteOnly } from "@/lib/school-site/website";
 
 // Subjects and curriculum (task 0080), the old static page as React and Tailwind: the class levels, each with a link to its subject list (a PDF the school keeps in Google Drive; the links are the old page's). The old page
 // opened the PDF from a button with an inline script; here it is a link that opens in a new tab.
-export const metadata: Metadata = {
+export const metadata: Metadata = websiteMetadata({
   title: { absolute: "Subjects & Curriculum | Aleeman School" },
   description: "The subject lists for every class at Aleeman School, from Nursery to Senior Secondary.",
-};
+});
 
 const PRIMARY_PDF = "https://drive.google.com/file/d/1bc0n8e0IY3hdFhgQhHFD1idt8mE-Q463/view?usp=drivesdk";
 const SECONDARY_PDF = "https://drive.google.com/file/d/1YEY0OAJToxSHJvJwfrGicowHc_ycdDs5/view?usp=drivesdk";
@@ -64,6 +65,7 @@ const SECTIONS: Section[] = [
 ];
 
 export default function SubjectsPage() {
+  websiteOnly();
   return (
     <>
       <PageHeader

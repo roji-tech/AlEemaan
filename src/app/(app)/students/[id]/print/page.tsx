@@ -14,6 +14,7 @@ import { PrintButton } from "@/components/people/PrintButton";
 import { initialsOf } from "@/components/shell/nav";
 import { ArabicText } from "@/components/ui/ArabicText";
 import { ArrowLeftIcon } from "@/components/ui/icons";
+import { SCHOOL } from "@/schools";
 
 export const metadata: Metadata = { title: "Student profile" };
 export const dynamic = "force-dynamic";
@@ -83,8 +84,10 @@ export default async function PupilProfileSheet({ params }: { params: Promise<{ 
         className="mx-auto w-full max-w-[210mm] rounded-lg bg-white p-5 text-sm leading-snug text-neutral-900 shadow-card sm:p-[12mm] print:max-w-none print:rounded-none print:p-0 print:text-[10.5pt] print:shadow-none"
       >
         <header className="flex items-center gap-4 border-b-2 border-neutral-900 pb-3">
-          {/* eslint-disable-next-line @next/next/no-img-element -- a small static file that must be there when the print dialog opens */}
-          <img src="/school-site/aleeman-logo.png" alt="" width={606} height={412} className="h-16 w-auto shrink-0" />
+          {SCHOOL.logo && (
+            // eslint-disable-next-line @next/next/no-img-element -- a small static file that must be there when the print dialog opens
+            <img src={SCHOOL.logo.src} alt="" width={SCHOOL.logo.width} height={SCHOOL.logo.height} className="h-16 w-auto shrink-0" />
+          )}
           <div className="min-w-0 flex-1">
             <p className="text-lg font-bold wrap-break-word uppercase sm:text-xl">{school.schoolName}</p>
             {motto && <p className="text-neutral-600 italic">{motto}</p>}

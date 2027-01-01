@@ -78,6 +78,8 @@ process.env.EMAIL_FILE = EMAIL_FILE;
 process.env.APP_ENV = "production";
 process.env.DEV_TOOLS = "";
 process.env.DEV_TOOLS_TOKEN = "";
+// The suites are written for AlEemaan's build, also when a developer's own .env names another school (task 0196). A build made for another school then refuses to start, and says why.
+process.env.NEXT_PUBLIC_SCHOOL = "aleemaan";
 // No test talks to the public breach service (and its answers must not decide a test): the check is off everywhere
 // except the one server (and the in-process tests) that point it at the local stand-in.
 process.env.PWNED_PASSWORD_CHECK = "off";

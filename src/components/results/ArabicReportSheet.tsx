@@ -14,12 +14,16 @@ import {
   sheetNames,
   type ArabicLayout,
 } from "@/lib/results/arabic-sheet";
+import { SCHOOL } from "@/schools";
 
 // The school's printed Arabic report sheet (task 0137), one drawing for the primary, junior secondary and senior secondary sheets: the layout code only changes the level line and the Arabic
 // names beside the subjects. Laid out as the paper is: letterhead in both languages, the pupil's lines, one table read RIGHT TO LEFT (number, subject, marks, grade, remark), attendance, grand
 // total and percentage under the subjects, then the overall grade and the three signatures. Drawn as paper (white, black) in both themes; sized to print on one A4 page.
 
 const naskh = Noto_Naskh_Arabic({ subsets: ["arabic"], variable: "--font-arabic", display: "swap" });
+
+/// The school's name at the top of the sheet, in both languages (`src/schools/<school>.ts`).
+const HEADING = SCHOOL.reportCard.arabicSheet;
 
 const AR = "font-(family-name:--font-arabic)";
 const CELL = "border border-black px-1 py-1 align-middle break-words sm:px-1.5 print:px-1.5 print:py-[4px]";
@@ -148,8 +152,8 @@ export function ArabicReportSheet({ card, origin }: { card: Card; origin: string
     >
       <header className="grid grid-cols-1 items-start gap-2 text-center sm:grid-cols-[1fr_auto_1fr] sm:text-left print:grid-cols-[1fr_auto_1fr] print:text-left">
         <div>
-          <h2 className="text-2xl font-extrabold tracking-wide uppercase">Al-Eeman</h2>
-          <p className="text-[12px] font-bold uppercase">School of Science and Arabic Studies</p>
+          <h2 className="text-2xl font-extrabold tracking-wide uppercase">{HEADING.en.name}</h2>
+          {HEADING.en.rest && <p className="text-[12px] font-bold uppercase">{HEADING.en.rest}</p>}
           {card.school.address && <p className="text-[10px]">{card.school.address}</p>}
           {card.school.phone && <p className="text-[10px]">Tel: {card.school.phone}</p>}
           <div className="mt-2 text-center">
@@ -160,13 +164,20 @@ export function ArabicReportSheet({ card, origin }: { card: Card; origin: string
         </div>
         <div className="order-first flex flex-col items-center sm:order-none print:order-none">
           <Ar className="text-[11px]">بسم الله الرحمن الرحيم</Ar>
-          {options?.logo !== false && (
-            <SiteImage src="/school-site/aleeman-logo.png" alt="" width={120} height={81} className="mt-1 h-20 w-auto" loading="eager" />
+          {options?.logo !== false && SCHOOL.logo && (
+            <SiteImage
+              src={SCHOOL.logo.src}
+              alt=""
+              width={120}
+              height={Math.floor((120 * SCHOOL.logo.height) / SCHOOL.logo.width)}
+              className="mt-1 h-20 w-auto"
+              loading="eager"
+            />
           )}
         </div>
         <div lang="ar" dir="rtl" className={`${AR} text-center`}>
-          <p className="text-2xl font-bold">مدرسة الإيمان</p>
-          <p className="text-[15px] font-bold">للعلوم والدراسات العربية</p>
+          <p className="text-2xl font-bold">{HEADING.ar.name}</p>
+          {HEADING.ar.rest && <p className="text-[15px] font-bold">{HEADING.ar.rest}</p>}
           <p className="mt-2 text-[13px] font-semibold">إدارة الامتحانات</p>
           <p className="text-xl font-bold">كشف الدرجات</p>
           <p className="text-[15px] font-semibold">{level.ar}</p>
