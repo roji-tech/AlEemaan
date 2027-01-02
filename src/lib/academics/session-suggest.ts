@@ -18,4 +18,4 @@ export function suggestSession(today: Date, existing: readonly string[]): Sessio
 }
 
 /// How many terms a new session starts with in a branch: the Arabic branches use two, the others three (the server applies the same rule when the form does not send a number).
-export const defaultTermCount = (branchName: string): number => (branchName.toLowerCase().includes("arabic") ? 2 : 3);
+export const defaultTermCount = (branchName: string): number => (/arab/i.test(branchName) ? 2 : 3);

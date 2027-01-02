@@ -11,11 +11,21 @@ import { TextField } from "@/components/ui/TextField";
 import { useNotice } from "@/components/ui/Toaster";
 import { useCollectionView } from "@/components/ui/useCollectionView";
 import { ViewToggle } from "@/components/ui/ViewToggle";
-import { BuildingIcon, PencilIcon, PlusIcon, TrashIcon } from "@/components/ui/icons";
+import { BuildingIcon, PlusIcon } from "@/components/ui/icons";
+import { BranchName } from "@/components/branches/BranchName";
+import { BranchNameFields } from "@/components/branches/BranchNameFields";
 import { BranchDeleteDialog, BranchRenameDialog, type BranchRef } from "@/components/branches/BranchDialogs";
 import { peopleLabel } from "@/lib/branches/labels";
 
-export type BranchRow = { id: string; name: string; code: string; members: number; admins: number };
+export type BranchRow = {
+  id: string;
+  name: string;
+  code: string;
+  arabicText: string | null;
+  arabicLeads: boolean | null;
+  members: number;
+  admins: number;
+};
 
 const NAME_MAX = 100; // mirrors the API's `createBranchSchema`
 
@@ -29,6 +39,8 @@ export function BranchesView({ branches, deletedName = null }: { branches: Branc
 
   const [creating, setCreating] = useState(false);
   const [name, setName] = useState("");
+  const [arabic, setArabic] = useState("");
+  const [arabicLeads, setArabicLeads] = useState<boolean | null>(null);
   const [nameError, setNameError] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -63,6 +75,8 @@ export function BranchesView({ branches, deletedName = null }: { branches: Branc
   function closeForm() {
     setCreating(false);
     setName("");
+    setArabic("");
+    setArabicLeads(null);
     setNameError(null);
     setFormError(null);
     // The "New branch" button is never disabled, so — unlike the form's own controls, which are
@@ -89,7 +103,7 @@ export function BranchesView({ branches, deletedName = null }: { branches: Branc
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "same-origin",
-        body: JSON.stringify({ name: trimmed }),
+        body: JSON.stringify({ name: trimmed, arabicText: arabic.trim(), arabicLeads }),
       });
 
       if (res.status === 401) {
@@ -163,6 +177,13 @@ export function BranchesView({ branches, deletedName = null }: { branches: Branc
               autoFocus
               disabled={pending}
             />
+            <BranchNameFields
+              arabicText={arabic}
+              arabicLeads={arabicLeads}
+              onArabicText={setArabic}
+              onArabicLeads={setArabicLeads}
+              disabled={pending}
+            />
             {formError && <Alert variant="error">{formError}</Alert>}
             <div className="flex flex-wrap gap-3">
               <Button type="submit" loading={pending}>
@@ -198,7 +219,8 @@ export function BranchesView({ branches, deletedName = null }: { branches: Branc
                     <BuildingIcon className="h-5 w-5" />
                   </ItemTile>
                 }
-                title={branch.name}
+                title={<BranchName {...branch} />}
+                name={branch.name}
                 subtitle={peopleLabel(branch.admins, branch.members)}
                 facts={[{ label: "Code", value: branch.code }]}
                 href={`/branches/${branch.id}`}
@@ -206,24 +228,14 @@ export function BranchesView({ branches, deletedName = null }: { branches: Branc
                 actions={[
                   {
                     id: "rename",
-                    label: (
-                      <>
-                        <PencilIcon className="h-4 w-4" />
-                        Rename
-                      </>
-                    ),
+                    label: "Rename",
                     ariaLabel: `Rename ${branch.name}`,
                     variant: "ghost",
                     onClick: () => setRenaming(branch),
                   },
                   {
                     id: "delete",
-                    label: (
-                      <>
-                        <TrashIcon className="h-4 w-4" />
-                        Delete
-                      </>
-                    ),
+                    label: "Delete",
                     ariaLabel: `Delete ${branch.name}`,
                     variant: "danger",
                     onClick: () => setDeleting(branch),
@@ -243,7 +255,10 @@ export function BranchesView({ branches, deletedName = null }: { branches: Branc
           onClose={() => setRenaming(null)}
           onSaved={(saved) => {
             setRenaming(null);
-            setNotice({ variant: "success", text: `The branch is now called “${saved}”.` });
+            setNotice({
+              variant: "success",
+              text: saved === renaming.name ? "The branch was saved." : `The branch is now called “${saved}”.`,
+            });
             router.refresh();
           }}
         />

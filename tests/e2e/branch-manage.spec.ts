@@ -42,6 +42,16 @@ test("a branch row opens the branch's own page, and the page leads back", async 
   await expect(page).toHaveURL(/\/branches$/);
 });
 
+// The menu draws each action's icon itself: a label that brings its own showed two per option.
+test("the row menu shows one icon beside each option", async ({ page }) => {
+  const branch = await db.branch.create({ data: { name: unique("Icons") } });
+  await openList(page);
+  await page.getByRole("button", { name: `Actions for ${branch.name}` }).click();
+  for (const name of [`Rename ${branch.name}`, `Delete ${branch.name}`]) {
+    await expect(page.getByRole("button", { name }).locator("svg")).toHaveCount(1);
+  }
+});
+
 test("rename from the list: a taken name is refused inside the dialog, a new one is saved and shown", async ({ page }) => {
   const branch = await db.branch.create({ data: { name: unique("Before") } });
   const other = await db.branch.create({ data: { name: unique("Taken") } });
@@ -215,4 +225,50 @@ test("a branch with nobody says so and points to the Users page", async ({ page 
   await page.getByRole("link", { name: `${branch.name}, open` }).click();
   await expect(page.getByText("Nobody belongs to this branch yet.")).toBeVisible();
   await expect(page.getByRole("link", { name: "Manage people on the Users page" })).toBeVisible();
+});
+
+test("an Arabic name is entered from the branch's page and can lead", async ({ page }) => {
+  const branch = await db.branch.create({ data: { name: unique("Bilingual") } });
+  await openList(page);
+  await page.goto(`/branches/${branch.id}`);
+  await page.getByRole("button", { name: "Rename" }).click();
+  await dialog(page).getByLabel("Arabic name (optional)").fill("المدرسة");
+  await dialog(page).getByLabel("Names in this branch").selectOption({ label: "Arabic first" });
+  await expectAccessible(page, "the rename dialog with an Arabic name");
+  await dialog(page).getByRole("button", { name: "Save name" }).click();
+  await expect(page.getByText("The branch was saved.")).toBeVisible();
+  const heading = page.getByRole("heading", { level: 1 });
+  await expect(heading).toHaveText(`المدرسة${branch.name}`);
+  await expect(heading.locator('[lang="ar"]')).toHaveText("المدرسة");
+});
+
+test("the branch's page counts what is in it, and says when there is nothing", async ({ page }) => {
+  const branch = await db.branch.create({ data: { name: unique("Counted") } });
+  await openList(page);
+  await page.goto(`/branches/${branch.id}`);
+  await expect(page.getByText("There is no current session yet.")).toBeVisible();
+  await expect(page.getByText("No invoices have been issued yet.")).toBeVisible();
+
+  await db.classGroup.create({ data: { branchId: branch.id, name: "JSS 1" } });
+  const pupil = await db.studentRecord.create({
+    data: {
+      branchId: branch.id,
+      firstName: "Amina",
+      lastName: "Bello",
+      gender: "FEMALE",
+      dateOfBirth: new Date("2014-03-21"),
+      admissionNo: unique("ADM"),
+    },
+  });
+  await db.attendanceRecord.create({
+    data: { branchId: branch.id, studentId: pupil.id, date: new Date(new Date().toISOString().slice(0, 10)), status: "PRESENT" },
+  });
+  await page.reload();
+  await expect(page.locator("dt", { hasText: /^Pupils$/ }).locator("xpath=following-sibling::dd")).toHaveText("1");
+  await expect(page.locator("dt", { hasText: /^Classes$/ }).locator("xpath=following-sibling::dd")).toHaveText("1");
+  await expect(page.getByRole("list", { name: "Pupils by gender" }).getByRole("listitem").first()).toContainText("Female1");
+  await expect(page.getByRole("list", { name: "Attendance by day" }).getByRole("listitem")).toHaveCount(1);
+  await expect(page.getByRole("list", { name: "Attendance by day" })).toContainText("100% (1 of 1)");
+  await expectAccessible(page, "the single-branch page with figures");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 });

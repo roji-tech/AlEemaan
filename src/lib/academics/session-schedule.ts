@@ -20,7 +20,7 @@ export const kindNoun = (kind: PeriodKindName, plural = false): string =>
   kind === "SEMESTER" ? (plural ? "semesters" : "semester") : plural ? "terms" : "term";
 
 /// The usual number of terms in a branch: the Arabic branches use two, the others three (the same rule the server has always applied).
-export const usualCount = (branchName: string): number => (branchName.toLowerCase().includes("arabic") ? 2 : 3);
+export const usualCount = (branchName: string): number => (/arab/i.test(branchName) ? 2 : 3);
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 /// Is this a real calendar day (not 2027-02-30, not a time, not a bare year)?

@@ -1,7 +1,6 @@
 "use client";
 
 import { useSearchQuery } from "@/components/ui/useSearchQuery";
-import { ArabicText } from "@/components/ui/ArabicText";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNotice } from "@/components/ui/Toaster";
@@ -24,6 +23,7 @@ import type { PendingSubject } from "@/lib/academics/subject-catalog-rules";
 import { Pill } from "@/components/academics/StaffDetails";
 import { AddToBranchesDialog, CatalogEntryDialog, TagChips, type CatalogEntry } from "@/components/academics/SubjectCatalogDialogs";
 import { subjectCatalogEntity } from "@/lib/bulk/subject-catalog";
+import { Lead, Second } from "@/components/names/Names";
 
 // The school's subject catalogue, for a superadmin (task 0119): every subject the school teaches with the branches that offer it, the tags that group them, and the ways to add them to
 // branches. Presentation only: the catalogue API refuses anyone who is not a superadmin, and every change comes back in words. The list is loaded whole (it is the school's subjects: tens of
@@ -181,11 +181,12 @@ export function SubjectCatalogPanel({ branches }: { branches: BranchChoice[] }) 
                 <BookOpenIcon className="h-5 w-5" />
               </ItemTile>
             }
-            title={e.name}
+            name={e.name}
+            title={<Lead english={e.name} arabic={e.arabicText} />}
             subtitle={
               e.code || e.arabicText ? (
                 <>
-                  <ArabicText value={e.arabicText} className="mr-2" />
+                  <Second english={e.name} arabic={e.arabicText} className="mr-2" />
                   {e.code && <span className="font-mono text-xs">{e.code}</span>}
                 </>
               ) : undefined

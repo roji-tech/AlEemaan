@@ -33,7 +33,7 @@ export type SchoolProfile = {
   defaultName: string;
   /// The branches the first-run set-up page makes, and how its text names them: `sentence` stands between "It creates the administrator account and" and "then disables itself." More branches are added
   /// later on the Branches page.
-  setup: { branches: readonly string[]; sentence: string };
+  setup: { branches: readonly { name: string; code?: string }[]; sentence: string };
   /// The small letters the reference of a school-fee payment begins with ("alm": `alm_pay_…`, `alm_man_…`); a program's payments begin with `prg_` in every school. In capitals they stand in the receipt
   /// number of a program's payment when the first four characters of its branch's name hold no letter A to Z and no figure.
   referencePrefix: string;

@@ -1,6 +1,5 @@
 "use client";
 
-import { ArabicText } from "@/components/ui/ArabicText";
 import { ArabicTextField } from "@/components/ui/ArabicTextField";
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Alert } from "@/components/ui/Alert";
@@ -15,6 +14,7 @@ import { SelectField } from "@/components/ui/SelectField";
 import { TextField } from "@/components/ui/TextField";
 import { getJson, problemFor, sendJson, type Reply } from "@/components/auth/postJson";
 import { say, type BranchChoice, type Notice } from "@/components/academics/common";
+import { SchoolDaysCard, useSchoolDays } from "@/components/academics/SchoolDays";
 import { EditDatesDialog, PeriodDatesFields, problemAt } from "@/components/academics/SessionDates";
 import { SessionTerms, day } from "@/components/academics/SessionTerms";
 import { SessionTimeline } from "@/components/academics/SessionTimeline";
@@ -36,6 +36,7 @@ import {
   type PeriodKindName,
 } from "@/lib/academics/session-schedule";
 import { suggestSession } from "@/lib/academics/session-suggest";
+import { Lead, Second } from "@/components/names/Names";
 
 // The Sessions tab of Academics (task 0093): a school year with its terms. Presentation only - the academics API checks who may change what and audits every change; each outcome
 // (a name that already exists, a signed-out person, a lost connection) has its own honest message.
@@ -137,6 +138,9 @@ export function SessionsPanel({
     await load();
     return reply;
   }
+  // The days this branch holds classes (task 0200): shown here, and used by the break announcement.
+  const school = useSchoolDays(branchId);
+
   // Breaks (task 0098): the one being added or changed, and the announcement offered once a new one is saved.
   const [breakTarget, setBreakTarget] = useState<BreakTarget | null>(null);
   const [announce, setAnnounce] = useState<AnnounceTarget | null>(null);
@@ -178,6 +182,18 @@ export function SessionsPanel({
         {notice && <Alert variant={notice.variant}>{notice.text}</Alert>}
         {error && <Alert variant="error">{error}</Alert>}
       </div>
+
+      <SchoolDaysCard
+        branchId={branchId}
+        branchName={branch.name}
+        canEdit={branch.canEdit}
+        days={school.days}
+        problem={school.problem}
+        onSaved={(days) => {
+          school.setDays(days);
+          setNotice({ variant: "success", text: "School days saved." });
+        }}
+      />
 
       <section aria-labelledby="sessions-heading" className="space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
@@ -222,8 +238,9 @@ export function SessionsPanel({
                     <CalendarIcon className="h-5 w-5" />
                   </ItemTile>
                 }
-                title={s.label}
-                subtitle={s.arabicText ? <ArabicText value={s.arabicText} /> : undefined}
+                name={s.label}
+                title={<Lead english={s.label} arabic={s.arabicText} branchId={branchId} />}
+                subtitle={s.arabicText ? <Second english={s.label} arabic={s.arabicText} branchId={branchId} /> : undefined}
                 badges={<StatusBadge status={s.status} />}
                 actions={
                   branch.canEdit
@@ -345,6 +362,7 @@ export function SessionsPanel({
               label: saved.label,
               startDate: saved.startDate,
               endDate: saved.endDate,
+              schoolDays: school.days ?? undefined,
             });
         }}
       />

@@ -2,7 +2,6 @@
 
 import { useState, type FormEvent } from "react";
 import { Alert } from "@/components/ui/Alert";
-import { ArabicText } from "@/components/ui/ArabicText";
 import { Button } from "@/components/ui/Button";
 import { Collection, Item, ItemTile } from "@/components/ui/Collection";
 import { Dialog } from "@/components/ui/Dialog";
@@ -11,6 +10,7 @@ import { TextField } from "@/components/ui/TextField";
 import { sendJson } from "@/components/auth/postJson";
 import { say } from "@/components/academics/common";
 import type { PendingSubject } from "@/lib/academics/subject-catalog-rules";
+import { Lead, Second } from "@/components/names/Names";
 
 // "Waiting for approval" on the subject catalogue (task 0157): subjects a branch added that the catalogue does not have. The superadmin approves one with its code, or rejects it. Presentation
 // only: the API decides who may, works the list out again, and answers in words.
@@ -46,8 +46,9 @@ export function PendingSubjects({ pending, onDone }: { pending: PendingSubject[]
                 <BookOpenIcon className="h-5 w-5" />
               </ItemTile>
             }
-            title={p.name}
-            subtitle={p.arabicText ? <ArabicText value={p.arabicText} /> : undefined}
+            name={p.name}
+            title={<Lead english={p.name} arabic={p.arabicText} />}
+            subtitle={p.arabicText ? <Second english={p.name} arabic={p.arabicText} /> : undefined}
             facts={[{ label: "In", value: p.branches.map((b) => (b.code ? `${b.branchName} (${b.code})` : b.branchName)).join(", ") }]}
             actionsStyle="buttons"
             actions={[

@@ -8,17 +8,11 @@ import { SelectField } from "@/components/ui/SelectField";
 import { TextField } from "@/components/ui/TextField";
 import { sendJson } from "@/components/auth/postJson";
 import { say } from "@/components/academics/common";
+import { classSchoolDays } from "@/lib/academics/school-days-rules";
+import { getDayName } from "@/lib/timetable/rules";
 
 // "The same period on several days": one class, subject, teacher, time and room, repeated on the days ticked (Slice UI1, over POST /timetable/batch). All the
-// periods are scheduled together or none are: if any one clashes with a period already there, the server refuses the lot and says which.
-
-const DAYS = [
-  { n: 1, label: "Monday" },
-  { n: 2, label: "Tuesday" },
-  { n: 3, label: "Wednesday" },
-  { n: 4, label: "Thursday" },
-  { n: 5, label: "Friday" },
-];
+// periods are scheduled together or none are: if any one clashes with a period already there, the server refuses the lot and says which. The days offered are those the chosen class is held.
 
 export function BatchSlotsModal({
   open,
@@ -26,26 +20,34 @@ export function BatchSlotsModal({
   classArms,
   subjects,
   teachers,
+  schoolDays,
+  initialArmId,
   onClose,
   onSaved,
 }: {
   open: boolean;
   branchId: string;
-  classArms: { id: string; name: string }[];
+  classArms: { id: string; name: string; schoolDays: number[] }[];
   subjects: { id: string; name: string }[];
   teachers: { id: string; name: string }[];
+  schoolDays: readonly number[];
+  /// The class the timetable is filtered to, if it is: the dialog opens on it.
+  initialArmId?: string;
   onClose: () => void;
   onSaved: () => void;
 }) {
-  const [classArmId, setClassArmId] = useState(classArms[0]?.id ?? "");
+  const [classArmId, setClassArmId] = useState(initialArmId ?? classArms[0]?.id ?? "");
   const [subjectId, setSubjectId] = useState(subjects[0]?.id ?? "");
   const [staffRecordId, setStaffRecordId] = useState(teachers[0]?.id ?? "");
   const [startTime, setStartTime] = useState("08:00");
   const [endTime, setEndTime] = useState("09:00");
   const [room, setRoom] = useState("");
-  const [days, setDays] = useState<number[]>([]);
+  const [ticked, setDays] = useState<number[]>([]);
   const [problem, setProblem] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const offered = classSchoolDays(classArms.find((a) => a.id === classArmId)?.schoolDays ?? [], schoolDays);
+  // A day ticked for one class is not carried to a class that is not held on it.
+  const days = ticked.filter((day) => offered.includes(day));
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -124,15 +126,15 @@ export function BatchSlotsModal({
           <fieldset>
             <legend className="mb-2 text-xs font-semibold tracking-wide text-fg-2 uppercase">Days</legend>
             <div className="flex flex-wrap gap-x-4 gap-y-2">
-              {DAYS.map((d) => (
-                <label key={d.n} className="flex min-h-11 items-center gap-2 text-sm text-fg">
+              {offered.map((day) => (
+                <label key={day} className="flex min-h-11 items-center gap-2 text-sm text-fg">
                   <input
                     type="checkbox"
-                    checked={days.includes(d.n)}
-                    onChange={(e) => setDays((all) => (e.target.checked ? [...all, d.n].sort() : all.filter((x) => x !== d.n)))}
+                    checked={days.includes(day)}
+                    onChange={(e) => setDays((all) => (e.target.checked ? [...all, day].sort() : all.filter((x) => x !== day)))}
                     disabled={pending}
                   />
-                  {d.label}
+                  {getDayName(day)}
                 </label>
               ))}
             </div>
