@@ -28,6 +28,8 @@ test.afterAll(async () => {
 });
 
 let counter = 0;
+/// Each queued row is a millisecond younger than the one before it. Two rows written within the same millisecond have no order between them, so "oldest first" was a coin toss for them.
+const QUEUED_FROM = Date.now() - 60 * 60 * 1000;
 const queue = async (
   n: number,
   seed: { phone?: string; status?: NotificationDispatchStatus; updatedAt?: Date; branchId?: string } = {},
@@ -42,6 +44,7 @@ const queue = async (
         recipientAddress: seed.phone ?? `0803${String(counter).padStart(7, "0")}`,
         body: `Message ${counter}`,
         status: seed.status ?? NotificationDispatchStatus.QUEUED,
+        createdAt: new Date(QUEUED_FROM + counter),
         ...(seed.updatedAt ? { updatedAt: seed.updatedAt } : {}),
       },
     });

@@ -114,7 +114,7 @@ export function PortalResultsTab({ reportCards, blockedByUnpaidFees, outstanding
     <div className="space-y-6">
       {/* Term selector and actions: not printed */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-surface border border-line rounded-2xl p-4 shadow-sm print:hidden">
-        <div className="flex items-center gap-3">
+        <div className="flex w-full min-w-0 flex-col gap-1.5 sm:w-auto sm:flex-row sm:items-center sm:gap-3">
           <label htmlFor="periodSelect" className="text-xs font-semibold text-fg-muted whitespace-nowrap">
             Select Academic Term:
           </label>
@@ -122,7 +122,7 @@ export function PortalResultsTab({ reportCards, blockedByUnpaidFees, outstanding
             id="periodSelect"
             value={activeCard.period.id}
             onChange={(e) => setSelectedPeriodId(e.target.value)}
-            className="px-3.5 py-1.5 rounded-xl bg-surface-2 border border-line text-fg text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-ring cursor-pointer"
+            className="min-h-11 w-full min-w-0 max-w-full sm:w-auto px-3.5 py-1.5 rounded-xl bg-surface-2 border border-line text-fg text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-ring cursor-pointer"
           >
             {reportCards.map((c) => (
               <option key={c.period.id} value={c.period.id}>

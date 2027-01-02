@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { InstallApp } from "@/components/pwa/InstallApp";
+import { EyeIcon, EyeOffIcon } from "@/components/ui/icons";
 import { brand } from "@/lib/brand";
 import Link from "next/link";
 
@@ -90,6 +91,7 @@ export function PortalLoginCard({ onSuccess, door = "ANY", onUseEmail, heading, 
   const copy = COPY[door];
   const [admissionNo, setAdmissionNo] = useState("");
   const [secret, setSecret] = useState("");
+  const [shown, setShown] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -190,19 +192,32 @@ export function PortalLoginCard({ onSuccess, door = "ANY", onUseEmail, heading, 
           <label htmlFor="secret" className="block text-xs font-semibold text-fg-2 uppercase tracking-wider mb-1.5">
             {copy.secret}
           </label>
-          <input
-            id="secret"
-            type="text"
-            required
-            autoComplete="current-password"
-            autoCapitalize="characters"
-            spellCheck={false}
-            value={secret}
-            onChange={(e) => setSecret(e.target.value)}
-            placeholder={copy.placeholder}
-            aria-describedby="secret-hint"
-            className="w-full px-3.5 py-2.5 rounded-xl bg-field border border-line text-fg placeholder:text-fg-muted/60 text-sm focus:outline-none focus:ring-2 focus:ring-ring transition-shadow"
-          />
+          {/* A code is used again and again, so it is hidden as it is typed (task 0197). */}
+          <div className="relative">
+            <input
+              id="secret"
+              type={shown ? "text" : "password"}
+              required
+              autoComplete="current-password"
+              autoCapitalize="characters"
+              spellCheck={false}
+              value={secret}
+              onChange={(e) => setSecret(e.target.value)}
+              placeholder={copy.placeholder}
+              aria-describedby="secret-hint"
+              className="min-h-11 w-full py-2.5 pr-12 pl-3.5 rounded-xl bg-field border border-line text-fg placeholder:text-fg-muted/60 text-sm focus:outline-none focus:ring-2 focus:ring-ring transition-shadow"
+            />
+            <button
+              type="button"
+              onClick={() => setShown((v) => !v)}
+              aria-label={shown ? "Hide code" : "Show code"}
+              aria-pressed={shown}
+              aria-controls="secret"
+              className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-xl text-fg-muted hover:text-fg focus-visible:outline-2 focus-visible:outline-ring"
+            >
+              {shown ? <EyeOffIcon className="h-5 w-5" /> : <EyeIcon className="h-5 w-5" />}
+            </button>
+          </div>
           <p id="secret-hint" className="text-xs text-fg-muted mt-1.5">
             {copy.hint}
           </p>

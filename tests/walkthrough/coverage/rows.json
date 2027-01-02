@@ -5522,5 +5522,21 @@
       "src/components/landing/LandingPage.tsx"
     ],
     "status": "planned"
+  },
+  {
+    "id": "AUD-01",
+    "area": "Settings",
+    "feature": "The activity log: a superadmin reads who changed what, filters it and opens what changed",
+    "route": "/activity",
+    "roles": [
+      "Superadmin"
+    ],
+    "kind": "positive",
+    "proof": "Open Activity log from the menu, choose an action, and open What changed on an entry",
+    "source": [
+      "src/app/(app)/activity/page.tsx",
+      "src/components/activity/ActivityView.tsx"
+    ],
+    "status": "planned"
   }
 ]

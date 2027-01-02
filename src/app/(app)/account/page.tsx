@@ -17,6 +17,8 @@ import { SessionsPanel } from "@/components/auth/SessionsPanel";
 import { TwoStepPanel } from "@/components/auth/TwoStepPanel";
 import { mfaConfigured } from "@/lib/auth/mfa/secret-box";
 import { getMfaStatus } from "@/lib/auth/mfa/service";
+import { twoStepOwed } from "@/lib/auth/admin-two-step";
+import { Alert } from "@/components/ui/Alert";
 import { Card } from "@/components/ui/Card";
 import { openRequestFor, requiredLevelFor } from "@/lib/auth/email-change-approval";
 
@@ -30,6 +32,7 @@ export default async function AccountPage() {
   const { session, memberships } = await requirePageSession();
   const { name, email } = session.user;
   const mfa = await getMfaStatus(session.userId);
+  const held = await twoStepOwed(session.userId);
   const [level, waiting] = await Promise.all([requiredLevelFor(session.userId), openRequestFor(session.userId)]);
   // The person's own staff records, one per branch (task 0143): only branches they are still a member of, as the file page itself requires.
   const records = await prisma.staffRecord.findMany({
@@ -44,6 +47,15 @@ export default async function AccountPage() {
   return (
     <div className="space-y-8">
       <PageHeader title="Account" description="Your profile and where you belong." />
+
+      {held && (
+        <Alert variant="warning">
+          Set up two-step verification to continue. Your school requires it for administrators.{" "}
+          <a href="#two-step" className="inline-flex min-h-11 items-center font-semibold underline">
+            Set it up below
+          </a>
+        </Alert>
+      )}
 
       <Card>
         <h2 className="text-lg font-semibold text-fg">Profile</h2>
@@ -122,7 +134,9 @@ export default async function AccountPage() {
       </Card>
 
       <Card>
-        <h2 className="text-lg font-semibold text-fg">Two-step verification</h2>
+        <h2 id="two-step" className="text-lg font-semibold text-fg">
+          Two-step verification
+        </h2>
         <p className="mt-1 text-sm text-fg-muted">Protect your account with a code from an authenticator app, as well as your password.</p>
         <TwoStepPanel available={mfaConfigured()} enabled={mfa.enabled} recoveryCodesRemaining={mfa.recoveryCodesRemaining} />
       </Card>

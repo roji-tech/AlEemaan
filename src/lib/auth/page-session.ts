@@ -6,6 +6,7 @@ import { prisma } from "@/lib/db";
 import { ROLE_LABELS } from "@/lib/roles";
 import { loadPageOverrides } from "@/lib/shell-pages";
 import { getUserMemberships } from "./memberships";
+import { twoStepOwed } from "./admin-two-step";
 import { lookupSession } from "./session";
 import { RETURN_TO_HEADER, loginPathFor } from "./return-to";
 
@@ -14,15 +15,15 @@ const ROLE_PRECEDENCE: readonly Role[] = [Role.ADMIN, Role.TEACHING_STAFF, Role.
 
 /// The session guard for PAGES (the API's is `withAuth`). Not signed in → /login. Wrapped in React's
 /// `cache`, so the layout that draws the shell and the page inside it ask in the same request and
-/// the database is hit once. **Every page must call this itself**: a layout doesn't re-render on a
-/// client-side navigation between its pages, so it is display, never the guard.
+/// the database is hit once. **Every page must call `requirePageSession` (below) itself**: a layout doesn't
+/// re-render on a client-side navigation between its pages, so it is display, never the guard.
 ///
 /// `session.user.pages` is what the shell is told to show or hide for this person on top of their role.
 ///
 /// `isAdmin` follows the API's rule (`withAuth({ roles: [ADMIN] })`): the person administers at least one branch (an ADMIN membership) or is
 /// a superadmin. `isSuperAdmin` is school-wide authority (branches, school settings, other administrators); see ADR 0012 and the
 /// branch-administrator design. Both are display and routing; the API behind every page enforces the real rule.
-export const requirePageSession = cache(async () => {
+export const readPageSession = cache(async () => {
   const session = await lookupSession();
   // A student or parent whose branch has switched their sign-in off (task 0091): to sign-in with the reason, not back to the page they were on (they could not stay on it).
   if (session === "closed") redirect("/login?closed=1");
@@ -49,4 +50,14 @@ export const requirePageSession = cache(async () => {
     isSuperAdmin,
     roleLabel: primary ? ROLE_LABELS[primary] : "No role yet",
   };
+});
+
+/// What every signed-in PAGE calls. Task 0197: an administrator who still has to set up two-step verification has the Account page and nothing else. The proxy says which
+/// page this is; a request it did not see (one marked as a prefetch) is held as well. The shell's LAYOUT uses `readPageSession`: a layout that sends someone to a page
+/// inside itself is replayed by the browser's router for ever, and the screen stays blank.
+export const requirePageSession = cache(async () => {
+  const page = await readPageSession();
+  const path = (await headers()).get(RETURN_TO_HEADER);
+  if (!/^\/account(\?|$)/.test(path ?? "") && (await twoStepOwed(page.session.userId))) redirect("/account?setup=two-step");
+  return page;
 });

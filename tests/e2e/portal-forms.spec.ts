@@ -41,7 +41,8 @@ test.describe.configure({ timeout: 120_000 });
 const DOB = "2013-05-10";
 const GUARDIAN_PHONE = "08011110001";
 const dialog = (page: Page) => page.getByRole("dialog");
-const panel = (page: Page) => page.getByRole("tabpanel");
+// The portal's sections are tabs too (task 0197), so the Forms section's own panel is the inner of the two.
+const panel = (page: Page) => page.getByRole("tabpanel").last();
 const item = (page: Page, text: string): Locator => panel(page).getByRole("listitem").filter({ hasText: text });
 
 let tag = "";

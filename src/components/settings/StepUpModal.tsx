@@ -22,7 +22,10 @@ export function StepUpModal({
   change,
   saving,
   error,
+  description = "Changing who may approve results needs your password or authenticator code again.",
 }: {
+  /// Why a fresh proof is asked for, when it is not about results approval.
+  description?: string;
   open: boolean;
   onClose: () => void;
   onConfirm: (proof: StepUpProof) => Promise<void>;
@@ -32,13 +35,22 @@ export function StepUpModal({
   error: string | null;
 }) {
   return (
-    <Dialog open={open} onClose={onClose} title="Confirm it's you" description="Changing who may approve results needs your password or authenticator code again.">
-      {open && change && <StepUpForm onClose={onClose} onConfirm={onConfirm} hasMfa={hasMfa} change={change} saving={saving} error={error} />}
+    <Dialog open={open} onClose={onClose} title="Confirm it's you" description={description}>
+      {open && change && (
+        <StepUpForm onClose={onClose} onConfirm={onConfirm} hasMfa={hasMfa} change={change} saving={saving} error={error} />
+      )}
     </Dialog>
   );
 }
 
-function StepUpForm({ onClose, onConfirm, hasMfa, change, saving, error }: Omit<Parameters<typeof StepUpModal>[0], "open" | "change"> & { change: StepUpChange }) {
+function StepUpForm({
+  onClose,
+  onConfirm,
+  hasMfa,
+  change,
+  saving,
+  error,
+}: Omit<Parameters<typeof StepUpModal>[0], "open" | "change"> & { change: StepUpChange }) {
   const [proof, setProof] = useState("");
   const [useRecovery, setUseRecovery] = useState(false);
 
@@ -84,7 +96,14 @@ function StepUpForm({ onClose, onConfirm, hasMfa, change, saving, error }: Omit<
           </button>
         </div>
       ) : (
-        <PasswordField label="Your password" name="stepUp" value={proof} onChange={(e) => setProof(e.target.value)} autoComplete="current-password" required />
+        <PasswordField
+          label="Your password"
+          name="stepUp"
+          value={proof}
+          onChange={(e) => setProof(e.target.value)}
+          autoComplete="current-password"
+          required
+        />
       )}
 
       <div className="flex items-center justify-end gap-3 pt-2">

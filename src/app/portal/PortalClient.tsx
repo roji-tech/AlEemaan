@@ -15,6 +15,7 @@ import { PortalPracticeTab } from "@/components/portal/PortalPracticeTab";
 import { PortalProgressTab } from "@/components/portal/PortalProgressTab";
 import type { FamilyOverview } from "@/lib/programs/progress-family";
 import { allowedTabs, type Access, type PortalTab } from "@/lib/portal/access";
+import { Tabs, panelId, tabId } from "@/components/ui/Tabs";
 
 interface OverviewState {
   student: PortalStudentRecord;
@@ -94,6 +95,15 @@ interface InvoiceState {
 
 // the sections of the portal: those the sign-in's access gives, Forms, which only a pupil has (the forms routes refuse a guardian), and Practice, for whoever has a practice level
 type PageTab = PortalTab | "forms" | "practice" | "progress";
+const TAB_LABELS: Record<PageTab, string> = {
+  overview: "Overview",
+  results: "Academic Results",
+  finance: "Fees & Billing",
+  lms: "Coursework (LMS)",
+  forms: "Forms",
+  practice: "Practice",
+  progress: "Progress",
+};
 
 function PortalContent({ door }: { door: Door }) {
   const [loading, setLoading] = useState(true);
@@ -224,6 +234,8 @@ function PortalContent({ door }: { door: Door }) {
   }, [authenticated, selectedStudentId, shownTab, accessByStudent]);
 
   const handleTabChange = (tab: PageTab) => {
+    // Choosing the open section again changes nothing: its data would not be fetched again, and the page said "Loading" for good.
+    if (tab === shownTab) return;
     setTabLoading(true);
     setActiveTab(tab);
   };
@@ -318,157 +330,71 @@ function PortalContent({ door }: { door: Door }) {
             actor={actor}
           />
         )}
-        <div
-          role="tablist"
-          aria-label="Student Portal Sections"
-          className="flex overflow-x-auto rounded-xl bg-surface p-1 border border-line mb-6 gap-1 shadow-xs print:hidden"
-        >
-          {tabs.includes("overview") && (
-            <button
-              type="button"
-              role="tab"
-              aria-selected={shownTab === "overview"}
-              onClick={() => handleTabChange("overview")}
-              className={`flex-1 min-w-30 py-2.5 px-3 rounded-lg text-xs font-bold transition-all text-center cursor-pointer focus-visible:outline-2 focus-visible:outline-brand ${
-                shownTab === "overview" ? "bg-brand-strong text-white shadow-xs" : "text-fg-muted hover:text-fg hover:bg-surface-2"
-              }`}
-            >
-              Overview
-            </button>
-          )}
-          {tabs.includes("results") && (
-            <button
-              type="button"
-              role="tab"
-              aria-selected={shownTab === "results"}
-              onClick={() => handleTabChange("results")}
-              className={`flex-1 min-w-30 py-2.5 px-3 rounded-lg text-xs font-bold transition-all text-center cursor-pointer focus-visible:outline-2 focus-visible:outline-brand ${
-                shownTab === "results" ? "bg-brand-strong text-white shadow-xs" : "text-fg-muted hover:text-fg hover:bg-surface-2"
-              }`}
-            >
-              Academic Results
-            </button>
-          )}
-          {tabs.includes("finance") && (
-            <button
-              type="button"
-              role="tab"
-              aria-selected={shownTab === "finance"}
-              onClick={() => handleTabChange("finance")}
-              className={`flex-1 min-w-30 py-2.5 px-3 rounded-lg text-xs font-bold transition-all text-center cursor-pointer focus-visible:outline-2 focus-visible:outline-brand ${
-                shownTab === "finance" ? "bg-brand-strong text-white shadow-xs" : "text-fg-muted hover:text-fg hover:bg-surface-2"
-              }`}
-            >
-              Fees & Billing
-            </button>
-          )}
-          {tabs.includes("lms") && (
-            <button
-              type="button"
-              role="tab"
-              aria-selected={shownTab === "lms"}
-              onClick={() => handleTabChange("lms")}
-              className={`flex-1 min-w-30 py-2.5 px-3 rounded-lg text-xs font-bold transition-all text-center cursor-pointer focus-visible:outline-2 focus-visible:outline-brand ${
-                shownTab === "lms" ? "bg-brand-strong text-white shadow-xs" : "text-fg-muted hover:text-fg hover:bg-surface-2"
-              }`}
-            >
-              Coursework (LMS)
-            </button>
-          )}
-          {mayForms && (
-            <button
-              type="button"
-              role="tab"
-              aria-selected={shownTab === "forms"}
-              onClick={() => handleTabChange("forms")}
-              className={`flex-1 min-w-30 py-2.5 px-3 rounded-lg text-xs font-bold transition-all text-center cursor-pointer focus-visible:outline-2 focus-visible:outline-brand ${
-                shownTab === "forms" ? "bg-brand-strong text-white shadow-xs" : "text-fg-muted hover:text-fg hover:bg-surface-2"
-              }`}
-            >
-              Forms
-            </button>
-          )}
-          {mayPractice && (
-            <button
-              type="button"
-              role="tab"
-              aria-selected={shownTab === "practice"}
-              onClick={() => handleTabChange("practice")}
-              className={`flex-1 min-w-30 py-2.5 px-3 rounded-lg text-xs font-bold transition-all text-center cursor-pointer focus-visible:outline-2 focus-visible:outline-brand ${
-                shownTab === "practice" ? "bg-brand-strong text-white shadow-xs" : "text-fg-muted hover:text-fg hover:bg-surface-2"
-              }`}
-            >
-              Practice
-            </button>
-          )}
-          {mayProgress && (
-            <button
-              type="button"
-              role="tab"
-              aria-selected={shownTab === "progress"}
-              onClick={() => handleTabChange("progress")}
-              className={`flex-1 min-w-30 py-2.5 px-3 rounded-lg text-xs font-bold transition-all text-center cursor-pointer focus-visible:outline-2 focus-visible:outline-brand ${
-                shownTab === "progress" ? "bg-brand-strong text-white shadow-xs" : "text-fg-muted hover:text-fg hover:bg-surface-2"
-              }`}
-            >
-              Progress
-            </button>
-          )}
-        </div>
+        {/* The strip the staff screens use: it fades at the edge that has more (on a phone these did not fit and nothing said so), keeps the chosen one in view and takes the arrow keys. */}
+        <Tabs
+          label="Student Portal Sections"
+          prefix="portal"
+          tabs={allTabs.map((id) => ({ id, label: TAB_LABELS[id] }))}
+          active={shownTab}
+          onChange={handleTabChange}
+          className="mb-6 print:hidden"
+        />
 
         {/* Tab Body */}
-        {tabLoading ? (
-          <div className="py-16 text-center text-fg-muted text-sm font-medium flex items-center justify-center gap-2">
-            <svg className="animate-spin h-5 w-5 text-brand-fg" fill="none" viewBox="0 0 24 24">
-              <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-              <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
-            </svg>
-            Loading student records...
-          </div>
-        ) : (
-          <div>
-            {shownTab === "overview" && overviewData && (
-              <PortalOverviewTab overview={overviewData} onNavigateTab={(tab) => handleTabChange(tab)} tabs={tabs} />
-            )}
-            {shownTab === "results" && (
-              <PortalResultsTab
-                reportCards={resultsData}
-                blockedByUnpaidFees={resultsBlocked}
-                outstandingBalance={resultsBalance}
-                onNavigateToBilling={tabs.includes("finance") ? () => handleTabChange("finance") : undefined}
-              />
-            )}
-            {shownTab === "finance" && <PortalFinanceTab invoices={financeData} student={currentStudent} />}
-            {shownTab === "lms" && (
-              <PortalLmsTab
-                lms={lmsData}
-                student={currentStudent}
-                canSubmit={Boolean(currentAccess?.submitWork)}
-                canQuiz={Boolean(currentAccess?.takeQuizzes)}
-                onChanged={async () => {
-                  const res = await fetch(`/api/v1/portal/students/${selectedStudentId}/lms`);
-                  if (res.ok) setLmsData({ quizzes: [], ...(await res.json()).data });
-                }}
-              />
-            )}
-            {shownTab === "forms" && mayForms && <PortalFormsTab studentId={selectedStudentId} />}
-            {shownTab === "progress" && mayProgress && progressData && (
-              <PortalProgressTab
-                studentId={selectedStudentId}
-                data={progressData}
-                actor={actor}
-                onChanged={() => setProgressVersion((v) => v + 1)}
-              />
-            )}
-            {shownTab === "practice" && mayPractice && (
-              <PortalPracticeTab
-                studentId={selectedStudentId}
-                actor={actor}
-                level={currentAccess!.practice === "FULL" ? "FULL" : "SUMMARY"}
-              />
-            )}
-          </div>
-        )}
+        <div role="tabpanel" id={panelId("portal", shownTab)} aria-labelledby={tabId("portal", shownTab)}>
+          {tabLoading ? (
+            <div className="py-16 text-center text-fg-muted text-sm font-medium flex items-center justify-center gap-2">
+              <svg className="animate-spin h-5 w-5 text-brand-fg" fill="none" viewBox="0 0 24 24">
+                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
+              </svg>
+              Loading student records...
+            </div>
+          ) : (
+            <div>
+              {shownTab === "overview" && overviewData && (
+                <PortalOverviewTab overview={overviewData} onNavigateTab={(tab) => handleTabChange(tab)} tabs={tabs} />
+              )}
+              {shownTab === "results" && (
+                <PortalResultsTab
+                  reportCards={resultsData}
+                  blockedByUnpaidFees={resultsBlocked}
+                  outstandingBalance={resultsBalance}
+                  onNavigateToBilling={tabs.includes("finance") ? () => handleTabChange("finance") : undefined}
+                />
+              )}
+              {shownTab === "finance" && <PortalFinanceTab invoices={financeData} student={currentStudent} />}
+              {shownTab === "lms" && (
+                <PortalLmsTab
+                  lms={lmsData}
+                  student={currentStudent}
+                  canSubmit={Boolean(currentAccess?.submitWork)}
+                  canQuiz={Boolean(currentAccess?.takeQuizzes)}
+                  onChanged={async () => {
+                    const res = await fetch(`/api/v1/portal/students/${selectedStudentId}/lms`);
+                    if (res.ok) setLmsData({ quizzes: [], ...(await res.json()).data });
+                  }}
+                />
+              )}
+              {shownTab === "forms" && mayForms && <PortalFormsTab studentId={selectedStudentId} />}
+              {shownTab === "progress" && mayProgress && progressData && (
+                <PortalProgressTab
+                  studentId={selectedStudentId}
+                  data={progressData}
+                  actor={actor}
+                  onChanged={() => setProgressVersion((v) => v + 1)}
+                />
+              )}
+              {shownTab === "practice" && mayPractice && (
+                <PortalPracticeTab
+                  studentId={selectedStudentId}
+                  actor={actor}
+                  level={currentAccess!.practice === "FULL" ? "FULL" : "SUMMARY"}
+                />
+              )}
+            </div>
+          )}
+        </div>
       </main>
     </div>
   );
