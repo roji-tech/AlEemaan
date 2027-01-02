@@ -58,7 +58,7 @@ test("from another signed-out screen the logo takes the visitor back to the star
   await expect(page.getByRole("heading", { level: 1, name: "AL-EEMAN SCHOOL OF SCIENCE & ARABIC STUDIES" })).toBeVisible();
   if (isMobile) await page.getByRole("button", { name: "Open the menu" }).click(); // on a phone the links are behind the menu button
   await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Sign in", exact: true }).click();
-  await expect(page).toHaveURL(/\/login$/);
+  await expect(page).toHaveURL(/\/select-role$/); // the page that asks who is signing in (the website's "Sign in" since the portals, task 0086)
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 });
 

@@ -8,10 +8,7 @@ test.beforeAll(async () => {
   await seedInstance();
 });
 
-test("a click on a link shows 'Loading the page' inside the shell while the next page is prepared, then the page", async ({
-  page,
-  isMobile,
-}) => {
+test("a click on a link shows 'Loading the page' inside the shell while the next page is prepared, then the page", async ({ page }) => {
   const admin = await createUser({ role: Role.ADMIN });
   await signInThroughUi(page, admin);
   await expect(page.getByRole("heading", { level: 1, name: /Welcome/ })).toBeVisible();
@@ -21,7 +18,7 @@ test("a click on a link shows 'Loading the page' inside the shell while the next
     await new Promise((resolve) => setTimeout(resolve, 2000));
     await route.continue();
   });
-  if (isMobile) await page.getByRole("button", { name: "More" }).click();
+  // "Users" is one of an administrator's own links: in the sidebar, and in a phone's tab bar
   await page.getByRole("link", { name: "Users", exact: true }).first().click();
   await expect(page.getByRole("status").filter({ hasText: "Loading the page" })).toBeAttached();
   await expect(page.getByRole("heading", { level: 1, name: "Users" })).toBeVisible({ timeout: 15_000 });

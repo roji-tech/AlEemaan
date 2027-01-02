@@ -33,7 +33,7 @@ function buttonLabel(url: string): string {
   if (path.startsWith("/reset-password")) return "Choose a new password";
   if (path.startsWith("/accept-invite")) return "Accept the invitation";
   if (path.startsWith("/confirm-email")) return "Confirm the new address";
-  if (path.endsWith("/login") || path.startsWith("/forgot-password")) return "Open AlEemaan";
+  if (path.endsWith("/login") || path.startsWith("/forgot-password")) return `Open ${brand.name}`;
   return "Open the link";
 }
 

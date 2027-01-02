@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import type { Locator, Page } from "@playwright/test";
 import { test, expect } from "../support/fixtures";
 import { Role, createUser, db, resetDatabase, seedInstance } from "../support/db";
+import { transitionsDone } from "../support/theme";
 import { clickAction, signInThroughUi } from "./helpers";
 
 // Task 0100, the maintainer's screenshots of 2026-11-18: the three-dots menu of a row, the rows themselves at the widths they were seen at (850 px squeezed a pupil's name into a column
@@ -25,6 +26,7 @@ const sideways = (page: Page) => page.evaluate(() => document.documentElement.sc
 
 /// Is every button of an open list the topmost thing at its own centre (nothing from another row drawn over it), and is the whole list on the screen?
 async function listIsUsable(menu: Locator) {
+  await transitionsDone(menu.page()); // the list moves into place and is raised above the page; measured before that, the header is still over its first item
   return menu.evaluate((ul) => {
     const box = ul.getBoundingClientRect();
     const onScreen = box.left >= 0 && box.right <= window.innerWidth && box.top >= 0 && box.bottom <= window.innerHeight;

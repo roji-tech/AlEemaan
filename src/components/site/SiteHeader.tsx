@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { SITE_NAV, SITE_SIGN_IN } from "@/lib/school-site/nav";
+import { SCHOOL } from "@/schools";
 import { SiteIcon } from "./icons";
 
 // The school website's header (task 0080): the logo, the links, and a menu button on a narrow screen. The menu closes on a link, on Escape and on a press outside it; the bar's shadow deepens once the page is scrolled.
@@ -47,14 +48,10 @@ export function SiteHeader() {
           prefetch={false}
           className="flex shrink-0 items-center text-xl font-bold whitespace-nowrap text-[#006400] transition-transform hover:scale-105 sm:text-2xl"
         >
-          <SiteImage
-            src="/school-site/aleeman-logo.png"
-            alt="Aleeman School logo"
-            width={66}
-            height={45}
-            className="mr-3 h-[45px] w-auto"
-          />
-          <span>Aleeman School</span>
+          {SCHOOL.logo && (
+            <SiteImage src={SCHOOL.logo.src} alt={`${SCHOOL.publicName} logo`} width={66} height={45} className="mr-3 h-[45px] w-auto" />
+          )}
+          <span>{SCHOOL.publicName}</span>
         </Link>
         <button
           type="button"

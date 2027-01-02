@@ -22,6 +22,9 @@ certificate).
 | `pnpm exec playwright test <file> --headed` | Watch a spec run. `PWDEBUG=1` for the inspector. |
 | `pnpm exec playwright show-report` / `show-trace <trace.zip>` | After a failure: HTML report, or the trace (DOM snapshots, network, console). |
 
+The suites are written for AlEemaan's build, and `tests/support/env.ts` tells the test servers so. With another school in your `.env`, build with `NEXT_PUBLIC_SCHOOL=aleemaan` first
+(`NEXT_PUBLIC_SCHOOL=aleemaan pnpm test`); the servers refuse a build made for another school.
+
 The four ports in `tests/support/env.ts` (`HTTP_PORT`, `HTTPS_APP_PORT`, `TLS_PORT`, `DEVTOOLS_PORT`) must be free (the config never reuses a running server, so a stale one
 can't be tested by accident).
 

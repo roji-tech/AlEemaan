@@ -126,6 +126,8 @@ async function captureAtFullWidth(element: HTMLElement): Promise<Awaited<ReturnT
   host.style.width = `${CARD_FULL_WIDTH_PX}px`;
   host.style.pointerEvents = "none";
   const copy = element.cloneNode(true) as HTMLElement;
+  // What is only for the screen (a "swipe to see more" sentence shown on a phone) takes no room in the file: it would also move the lines a long card may be cut at.
+  copy.querySelectorAll("[data-screen-only]").forEach((node) => node.remove());
   host.appendChild(copy);
   document.body.appendChild(host);
   try {

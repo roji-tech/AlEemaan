@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import { notSetUp, standInAllowed } from "./stand-in";
+import { SCHOOL } from "@/schools";
 
 export interface TermiiSendParams {
   to: string; // Recipient phone number
@@ -84,7 +85,7 @@ export async function sendTermiiMessage(params: TermiiSendParams): Promise<Termi
 
   const normalizedTo = normalizeNigerianPhoneNumber(to);
   const apiKey = process.env.TERMII_API_KEY;
-  const senderId = process.env.TERMII_SENDER_ID || "ALEEMAAN";
+  const senderId = process.env.TERMII_SENDER_ID || SCHOOL.messages.smsSender;
 
   // No key: the stand-in only where nothing real is expected to leave (tests, dev tools on). Anywhere else, in production, a send with no key is a failed send that says so (task 0053).
   if (!apiKey && !standInAllowed()) {

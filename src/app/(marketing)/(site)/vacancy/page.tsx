@@ -2,13 +2,14 @@ import type { Metadata } from "next";
 import { SiteIcon, type SiteIconName } from "@/components/site/icons";
 import { BTN, PageHeader, SectionHeader, WRAP } from "@/components/site/parts";
 import { SITE_CONTACT } from "@/lib/school-site/nav";
+import { websiteMetadata, websiteOnly } from "@/lib/school-site/website";
 
 // Careers and vacancies (task 0080), the old static page as React and Tailwind. A role opens as a native `<details>` (no script). "Apply" opens WhatsApp with the position already written in the message, as the old
 // page's WhatsApp links did; the old page's script that filled a form it no longer had is not needed.
-export const metadata: Metadata = {
+export const metadata: Metadata = websiteMetadata({
   title: { absolute: "Careers & Vacancies | Aleeman School" },
   description: "Current teaching and administrative vacancies at Aleeman School of Science & Arabic Study, Ibadan.",
-};
+});
 
 const WA = "2348153005393";
 const wa = (text: string) => `https://wa.me/${WA}?text=${encodeURIComponent(text)}`;
@@ -177,6 +178,7 @@ function List({ title, items }: { title: string; items: string[] }) {
 }
 
 export default function VacancyPage() {
+  websiteOnly();
   return (
     <>
       <PageHeader title="Careers & Vacancies" text="Join a team that is shaping the future of education in Ibadan" />

@@ -12,6 +12,7 @@ import { TextField } from "@/components/ui/TextField";
 import { problemFor, sendJson } from "@/components/auth/postJson";
 import { say } from "@/components/academics/common";
 import { DURATIONS } from "@/components/programs/model";
+import { SCHOOL } from "@/schools";
 
 // Starting a program (a super admin's act). The server checks every field again; this form only collects them and shows what the server says.
 
@@ -160,7 +161,7 @@ function Body({ branches, onClose }: { branches: Branch[]; onClose: () => void }
             label="Name of its own branch"
             value={ownBranchName}
             onChange={(e) => setOwnBranchName(e.target.value)}
-            placeholder={name || "For example Daarul-Hadeeth"}
+            placeholder={name || `For example ${SCHOOL.programExample}`}
             maxLength={100}
             error={fields["ownBranch.name"]}
           />

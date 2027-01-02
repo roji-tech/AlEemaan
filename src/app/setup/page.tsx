@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import { brand } from "@/lib/brand";
 import { isSetupComplete } from "@/lib/setup/status";
 import { SetupWizardForm } from "./SetupWizardForm";
 
-export const metadata: Metadata = { title: "Set up AlEemaan" };
+export const metadata: Metadata = { title: `Set up ${brand.name}` };
 export const dynamic = "force-dynamic";
 
 export default async function SetupPage() {

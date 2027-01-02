@@ -1,5 +1,5 @@
-/* AlEemaan's brand tokens — one of only TWO per-repo brand files (the other is
-   lib/brand.ts, the strings). Everything else in the UI is shared, code-identical,
+/* The brand tokens, the same for every school of this repo for now (task 0196). Brand-specific
+   besides: lib/brand.ts, lib/brand-icon.ts and src/schools/. Everything else in the UI is shared, code-identical,
    with Octalve Edu, and reads these variables through the Tailwind theme in globals.css.
 
    Values are the design artifact's ("Octalve Edu & AlEemaan — UI Design"): sea green.

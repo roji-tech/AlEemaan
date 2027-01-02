@@ -5,8 +5,8 @@ import { Alert } from "@/components/ui/Alert";
 import { CheckboxField } from "@/components/ui/CheckboxField";
 import { getJson, sendJson } from "@/components/auth/postJson";
 
-// Task 0113 (task 0094 D7): per branch, whether families may still sign in with the date of birth (pupil) or the guardian's whole phone number or e-mail, besides the access codes.
-// On until the branch's codes are out (Students > a pupil's Access code, or Print access slips for a class); then turn it off, and only the codes work.
+// Task 0113 (task 0094 D7): per branch, whether families may also sign in with the date of birth (pupil) or the guardian's whole phone number or e-mail, besides the access codes.
+// Off unless an administrator chooses it (task 0197). The codes come from Students > a pupil's Access code, or Print access slips for a class.
 type Row = { id: string; name: string; legacyPortalSecrets: boolean };
 
 export function FamilySecretsPanel() {
@@ -40,8 +40,8 @@ export function FamilySecretsPanel() {
           Date of birth and phone sign-in
         </h2>
         <p className="mt-1 text-sm text-fg-muted">
-          Besides their access codes, families may sign in with the pupil&apos;s date of birth or the guardian&apos;s whole phone number or
-          e-mail. Those are easier to guess: once a branch&apos;s codes are handed out, turn this off and only the codes work.
+          Families sign in with their access codes. A branch can also let them use the pupil&apos;s date of birth or the guardian&apos;s
+          whole phone number or e-mail. Those are easier to guess, so leave this off unless families cannot use codes yet.
         </p>
       </div>
       {error && <Alert variant="error">{error}</Alert>}

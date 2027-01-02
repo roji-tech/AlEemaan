@@ -4,13 +4,14 @@ import { AlumniGrid } from "@/components/site/AlumniGrid";
 import { SiteIcon } from "@/components/site/icons";
 import { BTN, PageHeader, SectionLabel, WRAP } from "@/components/site/parts";
 import { ALUMNI } from "@/lib/school-site/alumni";
+import { websiteMetadata, websiteOnly } from "@/lib/school-site/website";
 
 // Old students (task 0080), the old static page as React and Tailwind. The ten example alumni the old page drew are not carried over (src/lib/school-site/alumni.ts says why); the page shows "Alumni Records Coming Soon"
 // until the school adds real, confirmed people.
-export const metadata: Metadata = {
+export const metadata: Metadata = websiteMetadata({
   title: { absolute: "Our Old Students | Aleeman School" },
   description: "Celebrating the achievements of Aleeman School's alumni.",
-};
+});
 
 const FACTS = [
   { n: "16+", l: "Years of Excellence" },
@@ -20,6 +21,7 @@ const FACTS = [
 ];
 
 export default function OldStudentsPage() {
+  websiteOnly();
   return (
     <>
       <PageHeader

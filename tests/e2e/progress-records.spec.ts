@@ -265,9 +265,14 @@ test.describe("a supervisor", () => {
     await goToRecord(page, w.seed.program.id);
     await page.getByRole("button", { name: "Week grid" }).click();
     const grid = page.getByRole("region", { name: "Week grid" });
-    // the week of today might start after the entries (they are yesterday and the day before): go back a week when nothing waits here
-    if ((await grid.getByRole("button", { name: "Verify the week" }).count()) === 0)
+    // the week of today might start after the entries (they are yesterday and the day before): go back a week when nothing waits here.
+    // count() does not wait, so the week has to have arrived first: while it is loading the button is not there either.
+    await expect(grid.getByRole("heading", { level: 3 })).toBeVisible();
+    await expect(grid.getByText("Loading…")).toHaveCount(0);
+    if ((await grid.getByRole("button", { name: "Verify the week" }).count()) === 0) {
       await grid.getByRole("button", { name: "Earlier week" }).click();
+      await expect(grid.getByText("Loading…")).toHaveCount(0);
+    }
     const verifyButton = grid.getByRole("button", { name: "Verify the week" });
     const waiting = await db.progressEntry.count({ where: { status: "SUBMITTED" } });
     expect(waiting).toBe(2);

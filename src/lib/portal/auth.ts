@@ -1,11 +1,12 @@
 import crypto from "node:crypto";
 import { portalSecret } from "./secret";
 import type { Actor } from "./access";
+import { SCHOOL } from "@/schools";
 
 export const PORTAL_SESSION_MAX_AGE_SECONDS = 7 * 24 * 60 * 60; // 7 days
 
 const isHttps = (process.env.APP_URL ?? "").startsWith("https://");
-export const PORTAL_COOKIE_NAME = isHttps ? "__Host-aleemaan.portal-session" : "aleemaan.portal-session";
+export const PORTAL_COOKIE_NAME = isHttps ? `__Host-${SCHOOL.id}.portal-session` : `${SCHOOL.id}.portal-session`;
 
 export const PORTAL_COOKIE_OPTIONS = {
   httpOnly: true,

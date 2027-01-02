@@ -5,9 +5,10 @@ import { validate, type Parsed } from "@/lib/api/validate";
 import { withAuth, type AuthContext } from "@/lib/auth/with-auth";
 import { withBranch } from "@/lib/auth/with-branch";
 import { structureCall } from "@/lib/academics/structure-http";
-import { DEFAULT_STAMP_DATA_URI } from "@/lib/signatures/default-stamp";
+import { defaultStampOf } from "@/lib/signatures/default-stamp";
 import { SIZE_STEPS, STAMP_POSITIONS } from "@/lib/signatures/rules";
 import { saveSignatureSettings, schoolSignatures, signatureSettingsOf } from "@/lib/signatures/service";
+import { SCHOOL } from "@/schools";
 
 // Signatures and the stamp on report cards (task 0146), one school at a time. Administrators of the branch and superadmins.
 //
@@ -38,7 +39,7 @@ export const GET = withAuth(
           ok({
             settings: await signatureSettingsOf(query.branchId),
             images: await schoolSignatures(query.branchId),
-            defaultStamp: DEFAULT_STAMP_DATA_URI,
+            defaultStamp: defaultStampOf(SCHOOL.id),
           }),
         ),
     ),

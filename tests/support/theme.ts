@@ -7,18 +7,32 @@ import type { Page } from "@playwright/test";
 // that is fine in both. A spec that scans straight after flipping the theme fails now and then, on a different screen each run. So: flip the theme HERE, and this returns only once
 // every running colour transition has finished.
 //
+// Once is not enough. With "reduce motion" (how the specs run) globals.css gives EVERY element a 0.01 ms transition, so a nested element only starts changing colour after its parent
+// has finished: new transitions keep appearing, one level at a time. The same rule applies to a position or a stacking order that has just changed (a menu that has just opened).
+// `transitionsDone` returns once two frames in a row have no transition running.
+//
 // Only transitions are waited for. An infinite animation (the loading spinner) never "finishes" and would hang this. `getAnimations()` brings the style up to date first, so the
-// transitions that the flip has just started exist by the time it returns; the flip and the wait share one evaluate so no frame can slip between them.
+// transitions that a change has just started exist by the time it returns.
+export async function transitionsDone(page: Page): Promise<void> {
+  await page.evaluate(async () => {
+    for (let quiet = 0, round = 0; quiet < 2 && round < 200; round++) {
+      const running = document.getAnimations().filter((animation) => animation instanceof CSSTransition);
+      if (running.length === 0) {
+        quiet++;
+        await new Promise((frame) => requestAnimationFrame(frame));
+      } else {
+        quiet = 0;
+        await Promise.all(running.map((animation) => animation.finished.catch(() => undefined)));
+      }
+    }
+  });
+}
+
 export async function setTheme(page: Page, theme: string): Promise<void> {
-  await page.evaluate(async (next) => {
+  await page.evaluate((next) => {
     document.documentElement.dataset.theme = next;
-    await Promise.all(
-      document
-        .getAnimations()
-        .filter((animation) => animation instanceof CSSTransition)
-        .map((animation) => animation.finished.catch(() => undefined)),
-    );
   }, theme);
+  await transitionsDone(page);
 }
 
 /// The theme the page is in now (the default is dark), to put it back after a scan in both.

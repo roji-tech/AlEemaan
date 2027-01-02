@@ -147,7 +147,15 @@ test.describe("desktop: the sidebar in sections", () => {
     const assessment = nav.locator(`#${await sectionButton(page, "Assessment").getAttribute("aria-controls")}`);
     await expect(assessment.getByRole("link")).toHaveText(["Results", "Question bank", "Forms"]);
     const administration = nav.locator(`#${await sectionButton(page, "Administration").getAttribute("aria-controls")}`);
-    await expect(administration.getByRole("link")).toHaveText(["Branches", "Settings", "Academics", "Finance", "Approvals", "Users"]);
+    await expect(administration.getByRole("link")).toHaveText([
+      "Branches",
+      "Settings",
+      "Academics",
+      "Finance",
+      "Approvals",
+      "Users",
+      "Activity log",
+    ]);
   });
 
   test("folding a section hides its pages from the screen and the keyboard; unfolding brings them back; the choice is remembered in a cookie", async ({

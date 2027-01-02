@@ -2,18 +2,20 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { PORTAL_ICONS } from "@/components/auth/portalIcons";
 import { PageHeader, WRAP } from "@/components/site/parts";
+import { PlainFrame } from "@/components/site/PlainFrame";
 import { hostFromHeaders } from "@/lib/auth/csrf";
 import { loginOpenAnywhere } from "@/lib/auth/login-switch";
 import { signInChoices, type OpenAnywhere } from "@/lib/auth/login-switch-rules";
 import { classifyHost, PORTAL_COPY, portalOrigin, readPortalConfig, type Portal } from "@/lib/portals";
+import { SCHOOL } from "@/schools";
 
 // Sign in, on the school's website: a button for each kind of person, so nobody lands on a sign-in form that is not theirs. With the sign-in portals off (PORTALS_ENABLED=false) every
 // button is the school's one sign-in form, on this same address; on, each button is its own portal's address (parent., student., staff. of the school's domain, or the names set in
 // the environment). Administrators are not advertised here: they have their own address. It is a website page, so on a portal it is sent to the school's own host.
 // The parent and the student buttons follow the sign-in switches (task 0091): while no branch has one on, its button is not shown (task 0109), the way the portal's own page says it is closed.
 export const metadata: Metadata = {
-  title: { absolute: "Sign in | Aleeman School" },
-  description: "Sign in to Aleeman School's online portal as a parent, a student or a member of staff.",
+  title: { absolute: `Sign in | ${SCHOOL.publicName}` },
+  description: `Sign in to ${SCHOOL.publicName}'s online portal as a parent, a student or a member of staff.`,
 };
 // Depends on the host the visitor came to and on the sign-in switches, never statically cached.
 export const dynamic = "force-dynamic";
@@ -45,7 +47,7 @@ export default async function SignInPage() {
   });
 
   return (
-    <>
+    <PlainFrame>
       <PageHeader title="Sign in" text="Choose how you sign in to the school's online portal." />
       <section className="px-5 py-16">
         <div className={WRAP}>
@@ -76,6 +78,6 @@ export default async function SignInPage() {
           </ul>
         </div>
       </section>
-    </>
+    </PlainFrame>
   );
 }
