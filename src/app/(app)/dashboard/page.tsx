@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import type { ComponentType, SVGProps } from "react";
-import { listPending } from "@/lib/academics/subject-catalog-pending";
+import { Suspense, type ComponentType, type SVGProps } from "react";
+import { NeedsAttention, NeedsAttentionWaiting } from "@/components/dashboard/NeedsAttention";
 import { prisma } from "@/lib/db";
 import { requirePageSession } from "@/lib/auth/page-session";
 import { adminScope, mayAdminister } from "@/lib/auth/branch-access";
@@ -112,6 +112,11 @@ export default async function OverviewPage() {
             Ask your school administrator to add you to a branch.
           </p>
         )}
+        {staffBranches.length > 0 && (
+          <Suspense fallback={<NeedsAttentionWaiting />}>
+            <NeedsAttention userId={session.userId} admin={false} />
+          </Suspense>
+        )}
         {teaches && (
           <>
             <Figures teaching={teaching} />
@@ -177,9 +182,6 @@ export default async function OverviewPage() {
   const total = (m: Map<string, number>) => [...m.values()].reduce((n, v) => n + v, 0);
   const withSession = branches.filter((b) => sessionOf.has(b.id)).length;
 
-  // New branch subjects a superadmin has yet to approve into the catalogue (task 0157).
-  const waitingSubjects = scope.superAdmin ? (await listPending()).length : 0;
-
   // What is missing, branch by branch, for the branches this person administers: no active session first (it is what stops pupils being placed in a class), then classes, subjects, pupils.
   const todos: Todo[] = branches
     .filter((b) => mayAdminister(scope, b.id))
@@ -237,20 +239,6 @@ export default async function OverviewPage() {
           ]
         : []),
     ])
-    .concat(
-      waitingSubjects > 0
-        ? [
-            {
-              key: "catalogue-approval",
-              rank: 0.5,
-              title: `${plural(waitingSubjects, "new subject", "new subjects")} waiting for approval`,
-              why: "Added in a branch. Approve each into the catalogue with its code, or reject it.",
-              cta: "Review",
-              href: "/academics?tab=catalogue",
-            },
-          ]
-        : [],
-    )
     .sort((a, b) => a.rank - b.rank);
   const shownTodos = todos.slice(0, 6);
 
@@ -270,6 +258,10 @@ export default async function OverviewPage() {
   return (
     <div className="space-y-8">
       <PageHeader title={`Welcome, ${firstName}`} description="Your school at a glance." />
+
+      <Suspense fallback={<NeedsAttentionWaiting />}>
+        <NeedsAttention userId={session.userId} admin />
+      </Suspense>
 
       {teaching.classes.length > 0 && (
         <>

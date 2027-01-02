@@ -1057,4 +1057,12 @@ Asked: "why can't I see the stamp image default image on prod yet". A branch wit
 
 ## TASK-0198: Features to add (plan only, requested 2027-01-01)
 
-[Task file](0198-features-to-add-plan.md). The missing features in phases: six quick gains, families paying fees online, reports for the head teacher, results refinements, then larger modules one at a time. Proposed; nothing is built. The maintainer chooses the order and answers its four decisions.
+[Task file](0198-features-to-add-plan.md). The missing features in phases: six quick gains, then score transfer and question import for online tests, families paying fees online, reports for the head teacher, results refinements, then larger modules one at a time. Features not scheduled are listed as later, not ruled out. The maintainer chooses the order and answers its four decisions.
+
+## TASK-0199: "Needs attention" on the overview (requested 2027-01-02)
+
+[Task file](0199-overview-needs-attention.md). Item A1 of the feature plan: the overview says what is waiting for the person signed in, each line opening the screen that clears it. No migration, no new API route.
+
+## TASK-0200: branches and classes choose their school days (requested 2027-01-02)
+
+[Task file](0200-school-days.md). The days a branch holds classes are set on Academics, Sessions (Monday to Friday until changed), and a class that differs keeps its own (Academics, Classes). The register line of "Needs attention" and the timetable follow the class's days; the break announcement's "Classes resume on" date follows the branch's. One additive migration (`20270102060000_class_school_days`); one new API route.

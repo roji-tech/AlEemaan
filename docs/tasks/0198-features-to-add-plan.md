@@ -1,6 +1,6 @@
 # 0198: Features to add (plan)
 
-- **Status:** Proposed. Nothing here is built. The maintainer chooses the order.
+- **Status:** In progress: A1 is built (0199, with school days, 0200). The maintainer chooses the order. Everything is listed; section 7 is for later, not ruled out.
 - **Requested:** 2027-01-01 ("fix our problems first, then plan the missing features"; the fixes are task 0197).
 - **Audience:** the maintainer.
 
@@ -11,6 +11,7 @@
 | Phase | What | Size | Why this order | Needs from the maintainer |
 | --- | --- | --- | --- | --- |
 | **A** | Six quick gains: "needs attention" on the overview, sign in again without losing work, latest result on the family overview, blank sheets to print, timetable print, a message when results are published | Small to Medium each | Mostly built on data that exists; no money moves | Message provider keys, for A6 only |
+| **A+** | Online tests: score transfer to the mark sheet (A7) and question import from a file (A8), straight after the quick gains (maintainer, 2027-01-02) | Small to Medium each | Saves teachers retyping | — |
 | **B** | Families pay fees online | Medium | The server side of payments exists; money arrives faster | Live Paystack keys; decision D1 |
 | **C** | Reports for the head teacher | Medium | The data is already in the results and registers | — |
 | **D** | Results: absence marks, richer promotion rules, mid-term report, more on the report card | Medium | Touches stored results, so after the simpler work | Decision D2 |
@@ -43,6 +44,17 @@ Each item below ships on its own: design confirmed, tests seen to fail first, de
 - **Today:** message templates for "results published" exist; nothing sends them on publish.
 - **Design:** a per-branch switch, off to start with. Publishing queues one message per guardian (not per child), after the transaction, through the existing queue and delivery log. Unpublish and publish again does not send twice.
 - **Needs:** SMS or e-mail provider keys on the hosted site. `docs/open-items.md` recorded on 2026-11-12 that none were set.
+
+## 2b. Online tests, straight after the quick gains
+
+### A7. Score transfer: a quiz's marks into the mark sheet (Small to Medium)
+- **Today:** quizzes are marked by the app, but the teacher retypes each score into the mark sheet.
+- **Add:** from a quiz, choose the class and the part of the assessment scheme; the column is filled for the pupils who took it, scaled to the part's maximum. The teacher checks the sheet before it is saved.
+- **Rules:** only someone who may enter that sheet's marks; only sheets still open for entry; a pupil who did not take the quiz is left as they are; a mark already typed is replaced only after saying so; audited.
+
+### A8. Import questions from a file (Small to Medium)
+- **Today:** questions are typed one at a time.
+- **Add:** import from Excel or CSV with a template, then from Word or pasted text. Every row is shown with its problems before anything is saved. Imported questions go through the same review as typed ones.
 
 ## 3. Phase B: families pay fees online (Medium)
 
@@ -78,18 +90,23 @@ Each item below ships on its own: design confirmed, tests seen to fail first, de
 | Early years records | Milestones in place of marks, if the nursery classes want it |
 | Website editor | News, staff and gallery pages edited without a developer |
 
-## 7. Not planned, and why
+## 7. Later: may be built in future
 
-| Feature | Why not now |
+Nothing here is ruled out (maintainer, 2027-01-02). The second column is what has to be settled before each one starts.
+
+| Feature | Before it starts |
 | --- | --- |
-| AI comments, lesson notes, tutor, mark-sheet photo reading | Sends school data to an outside service and costs money each month: a product decision first (D4) |
-| Exam timetable and timetable generator | Large, and the printable timetable (A5) covers the daily need |
-| Parents registering themselves | Easy to abuse; the office and guardian import already cover it |
-| Front desk register, complaints desk, newsletters, parent follow-up scoring | Announcements and messaging cover the part a school uses daily |
-| Offline exam program, anti-cheat extras, points and badges | Little benefit for the work |
-| A separate Android app | The web app can be installed on a phone |
-| Past examination questions | Needs the right to use them |
-| Alumni records, enrolment checker, in-app help videos | Later, if asked for |
+| AI: report card comments, lesson notes and plans, tutor, chat, question generation, essay marking, reading a photographed mark sheet | School data would go to an outside service and it costs money each month: decision D4 |
+| Exam timetable and timetable generator | A design of its own; the printable timetable (A5) covers the daily need meanwhile |
+| Online test extras: live monitor during a test, anti-cheat (full screen, tab-switch record) | Decide how strict; a browser can only deter |
+| Offline exam program for a computer lab | A large piece of work on its own |
+| Past examination questions (JAMB, WAEC, NECO) | The right to use them |
+| Parents registering themselves, with approval | Protection against abuse; the office and guardian import cover it today |
+| Front desk: visitors, appointments, enquiries, calls, complaints, post, lost property (gate pass is in phase E) | Which of these the school would really use |
+| Parent follow-up: complaints with deadlines, follow-ups, feedback; newsletters | As above |
+| Points, badges and leaderboard for pupils | A school that wants them |
+| A separate Android app | The web app can already be installed on a phone |
+| Alumni records, enrolment checker, in-app help videos and changelog | When asked for |
 
 ## 8. Decisions
 
