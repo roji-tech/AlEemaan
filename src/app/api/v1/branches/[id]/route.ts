@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
+import { arabicText } from "@/lib/arabic-text";
 import { fail, ok } from "@/lib/api/envelope";
 import { validate } from "@/lib/api/validate";
 import { withAuth, type AuthContext } from "@/lib/auth/with-auth";
@@ -13,10 +14,13 @@ import { branchHoldings } from "@/lib/branches/holdings";
 type Ctx = { params: Promise<{ id: string }> };
 const NAME = z.string().trim().min(1, "Branch name is required").max(100, "Use at most 100 characters.");
 
-const view = (b: { id: string; name: string; code: string; createdAt: Date }) => ({
+const SHOWN = { id: true, name: true, code: true, arabicText: true, arabicLeads: true, createdAt: true } as const;
+const view = (b: { id: string; name: string; code: string; arabicText: string | null; arabicLeads: boolean | null; createdAt: Date }) => ({
   id: b.id,
   name: b.name,
   code: b.code,
+  arabicText: b.arabicText,
+  arabicLeads: b.arabicLeads,
   createdAt: b.createdAt.toISOString(),
 });
 
@@ -24,7 +28,7 @@ export const GET = withAuth(
   async (_req, _auth: AuthContext, ctx: Ctx) => {
     const { id } = await ctx.params;
     if (!isPlausibleId(id)) return notFound("branch");
-    const branch = await prisma.branch.findUnique({ where: { id }, select: { id: true, name: true, code: true, createdAt: true } });
+    const branch = await prisma.branch.findUnique({ where: { id }, select: SHOWN });
     if (!branch) return notFound("branch");
     const [holdings, branches] = await Promise.all([branchHoldings(prisma, id), prisma.branch.count()]);
     const onlyBranch = branches <= 1;
@@ -34,41 +38,48 @@ export const GET = withAuth(
 );
 
 export const PATCH = withAuth(
-  validate({ body: z.strictObject({ name: NAME }) }, async (_req, auth: AuthContext, ctx: Ctx, { body }) => {
-    const { id } = await ctx.params;
-    if (!isPlausibleId(id)) return notFound("branch");
-    try {
-      const result = await prisma.$transaction(async (tx) => {
-        const before = await tx.branch.findUnique({ where: { id }, select: { id: true, name: true, code: true, createdAt: true } });
-        if (!before) return null;
-        if (before.name === body.name) return { branch: before, changed: false };
-        const branch = await tx.branch.update({
-          where: { id },
-          data: { name: body.name },
-          select: { id: true, name: true, code: true, createdAt: true },
+  validate(
+    { body: z.strictObject({ name: NAME, arabicText: arabicText.optional(), arabicLeads: z.boolean().nullable().optional() }) },
+    async (_req, auth: AuthContext, ctx: Ctx, { body }) => {
+      const { id } = await ctx.params;
+      if (!isPlausibleId(id)) return notFound("branch");
+      try {
+        const result = await prisma.$transaction(async (tx) => {
+          const before = await tx.branch.findUnique({ where: { id }, select: SHOWN });
+          if (!before) return null;
+          // A field left out keeps what is stored.
+          const changes = (["name", "arabicText", "arabicLeads"] as const).filter(
+            (key) => body[key] !== undefined && body[key] !== before[key],
+          );
+          if (changes.length === 0) return { branch: before, changed: false };
+          const branch = await tx.branch.update({
+            where: { id },
+            data: body,
+            select: SHOWN,
+          });
+          await tx.auditLog.create({
+            data: {
+              actorUserId: auth.userId,
+              action: changes.includes("name") ? "BRANCH_RENAMED" : "BRANCH_UPDATED",
+              targetType: "Branch",
+              targetId: id,
+              beforeValue: Object.fromEntries(changes.map((key) => [key, before[key]])),
+              afterValue: Object.fromEntries(changes.map((key) => [key, branch[key]])),
+            },
+          });
+          return { branch, changed: true };
         });
-        await tx.auditLog.create({
-          data: {
-            actorUserId: auth.userId,
-            action: "BRANCH_RENAMED",
-            targetType: "Branch",
-            targetId: id,
-            beforeValue: { name: before.name },
-            afterValue: { name: branch.name },
-          },
-        });
-        return { branch, changed: true };
-      });
-      if (!result) return notFound("branch");
-      return ok({ branch: view(result.branch), changed: result.changed });
-    } catch (error) {
-      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
-        return fail("A branch with this name already exists", 409, "DUPLICATE_NAME");
+        if (!result) return notFound("branch");
+        return ok({ branch: view(result.branch), changed: result.changed });
+      } catch (error) {
+        if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+          return fail("A branch with this name already exists", 409, "DUPLICATE_NAME");
+        }
+        console.error("[BRANCH_RENAME_ERROR]", error);
+        return fail("An unexpected error occurred. Please try again.", 500, "INTERNAL");
       }
-      console.error("[BRANCH_RENAME_ERROR]", error);
-      return fail("An unexpected error occurred. Please try again.", 500, "INTERNAL");
-    }
-  }),
+    },
+  ),
   { superAdmin: true },
 );
 

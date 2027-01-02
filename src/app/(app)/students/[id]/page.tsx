@@ -78,6 +78,7 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
           Students
         </Link>
         <ProfileHeader
+          branchId={student.branchId}
           photo={
             // Whoever may correct the details may also set the photograph (task 0144), where this deployment can store one.
             editor && photosAvailable() ? (

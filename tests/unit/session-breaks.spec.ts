@@ -71,6 +71,22 @@ test.describe("the announcement", () => {
     expect(resumeDay("2026-10-31")).toBe("2026-11-02"); // Saturday -> Monday
   });
 
+  test("a branch's own school days decide when classes resume", () => {
+    expect(resumeDay("2026-10-30", [1, 2, 3, 4, 5, 6])).toBe("2026-10-31"); // Friday -> Saturday is a school day
+    expect(resumeDay("2026-10-29", [1, 2, 3, 4, 7])).toBe("2026-11-01"); // Thursday -> Sunday, in a Sunday to Thursday week
+    expect(announcementExpiry("2026-10-30", [6])).toBe("2026-10-31T23:59:59.000Z");
+    const draft = breakAnnouncement({
+      label: "Mid-term break",
+      periodLabel: "1st Term",
+      sessionLabel: "2026/2027",
+      branchName: "Weekend",
+      startDate: "2026-10-26",
+      endDate: "2026-10-30",
+      schoolDays: [6, 7],
+    });
+    expect(draft.body).toContain("Classes resume on Saturday 31 October 2026.");
+  });
+
   test("days read in full, in UTC (no time zone moves one)", () => {
     expect(longDay("2026-10-26")).toBe("Monday 26 October 2026");
     expect(longDay("2027-01-01")).toBe("Friday 1 January 2027");

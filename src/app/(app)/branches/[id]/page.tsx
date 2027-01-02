@@ -6,6 +6,8 @@ import { PageHeader } from "@/components/shell/PageHeader";
 import { isPlausibleId } from "@/lib/members/http";
 import { branchHoldings } from "@/lib/branches/holdings";
 import { BranchDetailView } from "./BranchDetailView";
+import { BranchFigures } from "@/components/branches/BranchFigures";
+import { branchFigures } from "@/lib/branches/figures";
 
 export const metadata: Metadata = { title: "Branch" };
 export const dynamic = "force-dynamic";
@@ -34,7 +36,10 @@ export default async function BranchPage({ params }: { params: Promise<{ id: str
   }
   const { id } = await params;
   const branch = isPlausibleId(id)
-    ? await prisma.branch.findUnique({ where: { id }, select: { id: true, name: true, code: true, createdAt: true } })
+    ? await prisma.branch.findUnique({
+        where: { id },
+        select: { id: true, name: true, code: true, arabicText: true, arabicLeads: true, createdAt: true },
+      })
     : null;
   // A sentence of this page's own (with the way back to All branches) and not the general not-found page. A malformed id
   // and an unknown one get the same words.
@@ -52,9 +57,10 @@ export default async function BranchPage({ params }: { params: Promise<{ id: str
       </div>
     );
   }
-  const [holdings, branches, memberships] = await Promise.all([
+  const [holdings, branches, figures, memberships] = await Promise.all([
     branchHoldings(prisma, id),
     prisma.branch.count(),
+    branchFigures(id),
     // Everyone with a place in this branch, deactivated people included (marked as such). Capped: a branch has hundreds of people at most, and the Users page is the tool for more.
     prisma.membership.findMany({
       where: { branchId: id },
@@ -65,7 +71,8 @@ export default async function BranchPage({ params }: { params: Promise<{ id: str
   ]);
   return (
     <BranchDetailView
-      branch={{ id: branch.id, name: branch.name, code: branch.code, createdAt: branch.createdAt.toISOString() }}
+      branch={{ ...branch, createdAt: branch.createdAt.toISOString() }}
+      figures={<BranchFigures figures={figures} />}
       holdings={holdings}
       onlyBranch={branches <= 1}
       people={memberships.map((m) => ({

@@ -85,6 +85,7 @@ export default async function StaffPage({ params }: { params: Promise<{ id: stri
           {administers ? "Staff" : "Account"}
         </Link>
         <ProfileHeader
+          branchId={staff.branchId}
           photo={
             photosAvailable() ? (
               <PhotoEditor name={name} initials={initials} photo={photo} endpoint={`/api/v1/staff/${staff.id}/photo`} />

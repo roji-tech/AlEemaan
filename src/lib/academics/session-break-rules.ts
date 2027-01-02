@@ -4,6 +4,7 @@
 // A day is the text "YYYY-MM-DD" (a calendar day, never a clock time). Such days compare correctly as plain text, so no time zone can move one.
 
 import { addDays, isDay, type Day, type PeriodDates } from "./session-schedule";
+import { DEFAULT_SCHOOL_DAYS, isoWeekday } from "./school-days-rules";
 
 export type BreakDates = PeriodDates & { label: string };
 export type BreakProblem = { path: "label" | "startDate" | "endDate"; message: string };
@@ -49,13 +50,10 @@ export function breaksOutside<T extends BreakDates>(dates: PeriodDates, breaks: 
   return breaks.filter((b) => b.startDate < dates.startDate || b.endDate > dates.endDate);
 }
 
-/// The weekday of a day (0 = Sunday), counted in UTC.
-const weekday = (day: Day): number => new Date(`${day}T00:00:00.000Z`).getUTCDay();
-
-/// The day classes start again: the day after the break ends, or the Monday after when that is a Saturday or a Sunday (the school week is Monday to Friday; the person can correct the text).
-export function resumeDay(endDate: Day): Day {
+/// The day classes start again: the first of the branch's school days after the break ends (Monday to Friday unless the branch chose others, task 0200; the person can correct the text).
+export function resumeDay(endDate: Day, schoolDays: readonly number[] = DEFAULT_SCHOOL_DAYS): Day {
   let next = addDays(endDate, 1);
-  while (weekday(next) === 0 || weekday(next) === 6) next = addDays(next, 1);
+  for (let skipped = 0; skipped < 6 && !schoolDays.includes(isoWeekday(next)); skipped++) next = addDays(next, 1);
   return next;
 }
 
@@ -71,14 +69,16 @@ export function breakAnnouncement(input: {
   periodLabel: string;
   sessionLabel: string;
   branchName: string;
+  schoolDays?: readonly number[];
 }): { title: string; body: string } {
   const one = input.startDate === input.endDate;
   const when = one ? `on ${longDay(input.startDate)}` : `from ${longDay(input.startDate)} to ${longDay(input.endDate)}`;
   return {
     title: `${input.label}: ${one ? longDay(input.startDate) : `${longDay(input.startDate)} to ${longDay(input.endDate)}`}`,
-    body: `${input.branchName} will have no classes ${when} for the ${input.label.toLowerCase()} in the ${input.periodLabel} of ${input.sessionLabel}. Classes resume on ${longDay(resumeDay(input.endDate))}.`,
+    body: `${input.branchName} will have no classes ${when} for the ${input.label.toLowerCase()} in the ${input.periodLabel} of ${input.sessionLabel}. Classes resume on ${longDay(resumeDay(input.endDate, input.schoolDays))}.`,
   };
 }
 
 /// When the announcement stops showing: the end of the day classes resume (an ISO instant, as the announcements API takes it).
-export const announcementExpiry = (endDate: Day): string => `${resumeDay(endDate)}T23:59:59.000Z`;
+export const announcementExpiry = (endDate: Day, schoolDays?: readonly number[]): string =>
+  `${resumeDay(endDate, schoolDays)}T23:59:59.000Z`;

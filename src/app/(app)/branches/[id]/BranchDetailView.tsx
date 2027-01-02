@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import type { Role } from "@prisma/client";
 import { Collection, Item, ItemInitials } from "@/components/ui/Collection";
 import { ListToolbar } from "@/components/ui/ListToolbar";
@@ -18,9 +18,10 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { ArrowLeftIcon, PencilIcon, TrashIcon } from "@/components/ui/icons";
 import { BranchDeleteDialog, BranchRenameDialog } from "@/components/branches/BranchDialogs";
+import { BranchName } from "@/components/branches/BranchName";
 import type { Holding } from "@/lib/branches/holdings";
 
-type Branch = { id: string; name: string; code: string; createdAt: string };
+type Branch = { id: string; name: string; code: string; arabicText: string | null; arabicLeads: boolean | null; createdAt: string };
 
 type Person = {
   id: string;
@@ -38,11 +39,13 @@ const STATUS_TEXT: Record<Person["status"], string> = {
 
 export function BranchDetailView({
   branch,
+  figures,
   holdings,
   onlyBranch,
   people,
 }: {
   branch: Branch;
+  figures: ReactNode;
   holdings: Holding[];
   onlyBranch: boolean;
   people: Person[];
@@ -66,7 +69,7 @@ export function BranchDetailView({
         All branches
       </Link>
       <PageHeader
-        title={branch.name}
+        title={<BranchName {...branch} />}
         description={`Code ${branch.code} · created ${new Date(branch.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}`}
         actions={
           <div className="flex flex-wrap gap-2">
@@ -82,6 +85,8 @@ export function BranchDetailView({
         }
       />
       {notice && <Alert variant={notice.variant}>{notice.text}</Alert>}
+
+      {figures}
 
       <Card>
         <h2 className="text-lg font-semibold text-fg">What this branch holds</h2>
@@ -111,7 +116,7 @@ export function BranchDetailView({
         onClose={() => setRenaming(false)}
         onSaved={(name) => {
           setRenaming(false);
-          setNotice({ variant: "success", text: `The branch is now called “${name}”.` });
+          setNotice({ variant: "success", text: name === branch.name ? "The branch was saved." : `The branch is now called “${name}”.` });
           router.refresh();
         }}
       />
