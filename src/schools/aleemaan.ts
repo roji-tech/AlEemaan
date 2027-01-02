@@ -87,7 +87,12 @@ export const aleemaan: SchoolProfile = {
   defaultName: "Al-Eemaan Schools",
   setup: {
     // The four legacy sections, unified into one school (PRD §3).
-    branches: ["Secondary (English)", "Primary (English)", "Secondary (Arabic)", "Primary (Arabic)"],
+    branches: [
+      { name: "General Primary", code: "GENPRI" },
+      { name: "General Secondary", code: "GENSEC" },
+      { name: "Arabiyyah Primary", code: "ARBPRI" },
+      { name: "Arabiyyah Secondary", code: "ARBSEC" },
+    ],
     sentence: "the school's four branches — Secondary and Primary, English and Arabic —",
   },
   logo: { src: "/school-site/aleeman-logo.png", width: 606, height: 412 },

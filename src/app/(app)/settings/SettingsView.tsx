@@ -25,6 +25,7 @@ import { FamilySecretsPanel } from "@/components/settings/FamilySecretsPanel";
 import { AdminTwoStepPanel } from "@/components/settings/AdminTwoStepPanel";
 import { StaffPermissionsPanel } from "@/components/settings/StaffPermissionsPanel";
 import type { BranchLoginRow } from "@/lib/auth/login-switch-rules";
+import { ArabicNamesPanel } from "@/components/settings/ArabicNamesPanel";
 
 type SchoolSettingsState = {
   name: string;
@@ -218,6 +219,7 @@ export function SettingsView({ initialSettings, branches, initialSessions, hasMf
         {/* Tab 1: Profile */}
         {activeTab === "profile" && (
           <div className="space-y-4">
+            <ArabicNamesPanel />
             <div className="max-w-xs">
               <SelectField
                 label="Edit details for"

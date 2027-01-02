@@ -143,12 +143,13 @@ export async function POST(req: NextRequest) {
       await nameSeededMasters(tx);
       await keepOwnCards(tx);
       const branches = [];
-      for (const branchName of INITIAL_BRANCHES) {
+      for (const { name: branchName, code } of INITIAL_BRANCHES) {
         branches.push(
           await tx.branch.upsert({
             where: { name: branchName },
             update: {},
-            create: { name: branchName },
+            // Without a code of the school's own, the database makes one from the name.
+            create: { name: branchName, code },
           }),
         );
       }

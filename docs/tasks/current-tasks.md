@@ -1066,3 +1066,7 @@ Asked: "why can't I see the stamp image default image on prod yet". A branch wit
 ## TASK-0200: branches and classes choose their school days (requested 2027-01-02)
 
 [Task file](0200-school-days.md). The days a branch holds classes are set on Academics, Sessions (Monday to Friday until changed), and a class that differs keeps its own (Academics, Classes). The register line of "Needs attention" and the timetable follow the class's days; the break announcement's "Classes resume on" date follows the branch's. One additive migration (`20270102060000_class_school_days`); one new API route.
+
+## TASK-0201: Branch codes, Arabic branch names, figures on the branch page (requested 2027-01-02)
+
+[Task file](0201-branch-names-arabic-and-figures.md). Built on `claude/branch-menu-and-arabic`.

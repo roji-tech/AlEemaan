@@ -1,6 +1,5 @@
 "use client";
 
-import { ArabicText } from "@/components/ui/ArabicText";
 import { ArabicTextField } from "@/components/ui/ArabicTextField";
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Alert } from "@/components/ui/Alert";
@@ -37,6 +36,7 @@ import {
   type PeriodKindName,
 } from "@/lib/academics/session-schedule";
 import { suggestSession } from "@/lib/academics/session-suggest";
+import { Lead, Second } from "@/components/names/Names";
 
 // The Sessions tab of Academics (task 0093): a school year with its terms. Presentation only - the academics API checks who may change what and audits every change; each outcome
 // (a name that already exists, a signed-out person, a lost connection) has its own honest message.
@@ -238,8 +238,9 @@ export function SessionsPanel({
                     <CalendarIcon className="h-5 w-5" />
                   </ItemTile>
                 }
-                title={s.label}
-                subtitle={s.arabicText ? <ArabicText value={s.arabicText} /> : undefined}
+                name={s.label}
+                title={<Lead english={s.label} arabic={s.arabicText} branchId={branchId} />}
+                subtitle={s.arabicText ? <Second english={s.label} arabic={s.arabicText} branchId={branchId} /> : undefined}
                 badges={<StatusBadge status={s.status} />}
                 actions={
                   branch.canEdit

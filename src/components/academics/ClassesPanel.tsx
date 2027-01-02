@@ -1,7 +1,6 @@
 "use client";
 
 import { useSearchQuery } from "@/components/ui/useSearchQuery";
-import { ArabicText } from "@/components/ui/ArabicText";
 import { ArabicTextField } from "@/components/ui/ArabicTextField";
 import { OptionalSubjectsDialog } from "@/components/academics/OptionalSubjectsDialog";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
@@ -42,6 +41,7 @@ import { CategoriesDialog } from "@/components/academics/CategoriesDialog";
 import { SubjectCategoriesDialog } from "@/components/academics/SubjectCategoriesDialog";
 import type { SubjectRule } from "@/lib/academics/arm-subjects-rules";
 import { toneOf, type Category } from "@/components/academics/class-category-types";
+import { Lead, Second } from "@/components/names/Names";
 import { ClassSchoolDaysDialog, useSchoolDays } from "@/components/academics/SchoolDays";
 import { describeSchoolDays } from "@/lib/academics/school-days-rules";
 
@@ -441,8 +441,15 @@ export function ClassesPanel({
                       <GraduationCapIcon className="h-5 w-5" />
                     </ItemTile>
                   }
-                  title={g.gradeLabel ? `${g.name} (${g.gradeLabel})` : g.name}
-                  subtitle={g.arabicText ? <ArabicText value={g.arabicText} /> : undefined}
+                  name={g.gradeLabel ? `${g.name} (${g.gradeLabel})` : g.name}
+                  title={
+                    <Lead english={g.gradeLabel ? `${g.name} (${g.gradeLabel})` : g.name} arabic={g.arabicText} branchId={branch.id} />
+                  }
+                  subtitle={
+                    g.arabicText ? (
+                      <Second english={g.gradeLabel ? `${g.name} (${g.gradeLabel})` : g.name} arabic={g.arabicText} branchId={branch.id} />
+                    ) : undefined
+                  }
                   factsStyle="stats"
                   badges={
                     g.schoolDays.length > 0 ? (
@@ -749,7 +756,8 @@ export function ClassesPanel({
                       <BookOpenIcon className="h-5 w-5" />
                     </ItemTile>
                   }
-                  title={s.name}
+                  name={s.name}
+                  title={<Lead english={s.name} arabic={s.arabicText ?? s.catalogArabicText} branchId={branch.id} />}
                   onOpen={() =>
                     showClasses(
                       s.name,
@@ -765,7 +773,7 @@ export function ClassesPanel({
                     (branch.departments && s.department) ||
                     (s.tags && s.tags.length > 0) ? (
                       <>
-                        <ArabicText value={s.arabicText ?? s.catalogArabicText} className="mr-2" />
+                        <Second english={s.name} arabic={s.arabicText ?? s.catalogArabicText} branchId={branch.id} className="mr-2" />
                         {s.code && <span className="font-mono text-xs">{s.code}</span>}
                         {branch.departments && s.department && (
                           <span className={s.code ? "ml-2" : undefined}>Department: {s.department.name}</span>

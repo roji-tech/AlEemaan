@@ -1,6 +1,7 @@
 import { test, expect } from "../support/fixtures";
 import { db, resetDatabase } from "../support/db";
 import { alertWith, emailField, fillCredentials, passwordField, signInButton } from "./helpers";
+import { SCHOOL } from "../../src/schools";
 
 // The journey a brand-new deployer actually takes: empty install -> setup
 // wizard -> sign in -> dashboard. Every test starts from a genuinely empty
@@ -139,7 +140,7 @@ test.describe("setup -> sign in -> dashboard", () => {
     await signInButton(page).click();
     await expect(page).toHaveURL(/\/dashboard$/);
     await expect(page.getByRole("heading", { name: "Welcome, Amina" })).toBeVisible();
-    await expect(page.getByText("Secondary (English)").first()).toBeVisible(); // the dashboard names a branch in more than one place
+    await expect(page.getByText(SCHOOL.setup.branches[0].name).first()).toBeVisible(); // the dashboard names a branch in more than one place
     await expect(page.getByRole("region", { name: "Totals" }).getByText("Administrator", { exact: true })).toBeVisible();
 
     // What the wizard wrote is exactly what the UI showed.

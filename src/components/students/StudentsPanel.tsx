@@ -1,7 +1,6 @@
 "use client";
 
 import { useSearchQuery } from "@/components/ui/useSearchQuery";
-import { ArabicText } from "@/components/ui/ArabicText";
 import { ArabicTextField } from "@/components/ui/ArabicTextField";
 import { armLabel, isHiddenArm } from "@/lib/academics/class-label";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
@@ -48,6 +47,7 @@ import { GuardianDropdown } from "@/components/guardians/GuardianDropdown";
 import { PupilScholarshipsDialog } from "@/components/scholarships/PupilScholarshipsDialog";
 import { PupilFeeItemsDialog } from "@/components/finance/PupilFeeItemsDialog";
 import { TONE } from "@/components/ui/tone";
+import { Lead, Second } from "@/components/names/Names";
 
 // The branch's pupils (Slice UI1, over the students API): search, register, edit, archive and restore, and import from a spreadsheet. Presentation only: the API
 // decides who may read and change what, refuses a namesake unless an administrator confirms it (ADR 0011), and audits that confirmation.
@@ -595,10 +595,22 @@ export function StudentsPanel({
                 key={s.id}
                 leading={<ItemInitials text={initialsOf(s.firstName, s.lastName)} src={s.photoUrl} />}
                 href={`/students/${s.id}`}
-                title={`${s.firstName} ${s.middleName ? `${s.middleName} ` : ""}${s.lastName}`}
+                name={`${s.firstName} ${s.middleName ? `${s.middleName} ` : ""}${s.lastName}`}
+                title={
+                  <Lead
+                    english={`${s.firstName} ${s.middleName ? `${s.middleName} ` : ""}${s.lastName}`}
+                    arabic={s.arabicText}
+                    branchId={branch.id}
+                  />
+                }
                 subtitle={
                   <>
-                    <ArabicText value={s.arabicText} className="block w-fit" />
+                    <Second
+                      english={`${s.firstName} ${s.middleName ? `${s.middleName} ` : ""}${s.lastName}`}
+                      arabic={s.arabicText}
+                      branchId={branch.id}
+                      className="block w-fit"
+                    />
                     <span className="block">{`${s.admissionNo} · ${s.gender === "MALE" ? "Male" : "Female"}`}</span>
                     {s.isDraft && s.missing.length > 0 && <span className="block">Missing: {s.missing.join(", ")}</span>}
                   </>

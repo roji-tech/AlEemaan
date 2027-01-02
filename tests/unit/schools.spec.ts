@@ -120,7 +120,12 @@ test("AlEemaan is unchanged by the profiles: what its cookies, papers and messag
   });
   expect([SCHOOL.printName.toUpperCase(), DEFAULT_SCHOOL_NAME.toUpperCase()]).toEqual(["AL-EEMAAN", "AL-EEMAAN SCHOOLS"]);
   expect(SCHOOL.messages).toEqual({ emailFrom: "Al-Eemaan School <notifications@aleemaan.sch.ng>", smsSender: "ALEEMAAN" });
-  expect(SCHOOL.setup.branches).toEqual(["Secondary (English)", "Primary (English)", "Secondary (Arabic)", "Primary (Arabic)"]);
+  expect(SCHOOL.setup.branches.map((b) => `${b.name} ${b.code}`)).toEqual([
+    "General Primary GENPRI",
+    "General Secondary GENSEC",
+    "Arabiyyah Primary ARBPRI",
+    "Arabiyyah Secondary ARBSEC",
+  ]);
   expect([SCHOOL.website, SCHOOL.arabicFrontPage, SCHOOL.initials]).toEqual([true, true, "AE"]);
   expect(SCHOOL.referencePrefix).toBe("alm"); // `alm_pay_…` and `alm_man_…`: tests/unit/finance-rules.spec.ts
   expect(SCHOOL.reportCard.cards.toSorted()).toEqual(LAYOUT_CODES.filter((c) => !["DEFAULT", "LEGACY"].includes(c)).toSorted()); // every printed card there is
@@ -137,7 +142,10 @@ for (const school of all) {
       expect(school.messages.smsSender).toMatch(/^[A-Za-z0-9 ]{3,11}$/); // a sender name is at most 11 characters
       expect(school.printName).toMatch(/^[\x20-\x7e]+$/); // printed with a PDF's built-in font, which has no other letters
       expect(school.setup.branches.length).toBeGreaterThan(0);
-      expect(new Set(school.setup.branches.map((b) => b.toLowerCase())).size).toBe(school.setup.branches.length);
+      expect(new Set(school.setup.branches.map((b) => b.name.toLowerCase())).size).toBe(school.setup.branches.length);
+      const codes = school.setup.branches.flatMap((b) => (b.code ? [b.code] : []));
+      for (const code of codes) expect(code).toMatch(/^[A-Z0-9]{2,6}$/); // the database's own rule
+      expect(new Set(codes).size).toBe(codes.length);
       if (school.logo) expect(fs.existsSync(path.join(ROOT, "public", school.logo.src)), school.logo.src).toBe(true);
     });
 
