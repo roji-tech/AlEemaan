@@ -42,6 +42,8 @@ import { CategoriesDialog } from "@/components/academics/CategoriesDialog";
 import { SubjectCategoriesDialog } from "@/components/academics/SubjectCategoriesDialog";
 import type { SubjectRule } from "@/lib/academics/arm-subjects-rules";
 import { toneOf, type Category } from "@/components/academics/class-category-types";
+import { ClassSchoolDaysDialog, useSchoolDays } from "@/components/academics/SchoolDays";
+import { describeSchoolDays } from "@/lib/academics/school-days-rules";
 
 // The Academics page's lists and dialogs (Slice P1): classes with their arms and subjects, and the branch's subjects. Presentation only - the academics API
 // enforces who may read and change what, and every outcome (duplicate name, archived parent, signed out, offline) has its own honest message.
@@ -71,6 +73,8 @@ type ClassGroup = {
   subjectIds: string[];
   /// For each subject: optional or required, and the categories it is for (none = every arm) (task 0162).
   subjectRules?: SubjectRule[];
+  /// The days this class is held when they differ from the branch's (task 0200); empty = the branch's.
+  schoolDays: number[];
   arms: Arm[];
 };
 /// `department`: where the subject belongs, when the branch uses departments (task 0101 D7); set from the Departments tab.
@@ -149,6 +153,9 @@ export function ClassesPanel({
   const [notice, setNotice] = useNotice();
   // The class whose optional subjects are being set (task 0148).
   const [optionalOf, setOptionalOf] = useState<ClassGroup | null>(null);
+  // The class whose own school days are being set (task 0200), and the branch's days it follows otherwise.
+  const [daysOf, setDaysOf] = useState<ClassGroup | null>(null);
+  const school = useSchoolDays(view === "classes" ? branchId : null);
   // Class categories (task 0162): the branch's list, the window that manages them, the class whose subjects are being set by category and the list filter.
   const [categories, setCategories] = useState<Category[]>([]);
   const [categoriesOpen, setCategoriesOpen] = useState(false);
@@ -437,6 +444,13 @@ export function ClassesPanel({
                   title={g.gradeLabel ? `${g.name} (${g.gradeLabel})` : g.name}
                   subtitle={g.arabicText ? <ArabicText value={g.arabicText} /> : undefined}
                   factsStyle="stats"
+                  badges={
+                    g.schoolDays.length > 0 ? (
+                      <span className="rounded-lg border border-info-line bg-info-bg px-2.5 py-0.5 text-xs font-semibold text-info-fg">
+                        Held on {describeSchoolDays(g.schoolDays)}
+                      </span>
+                    ) : undefined
+                  }
                   facts={[
                     {
                       label: withoutArms || g.arms.length !== 1 ? "arms" : "arm",
@@ -506,6 +520,12 @@ export function ClassesPanel({
                             ariaLabel: `Class page of ${classLabel(g.name, a)}`,
                             onClick: () => router.push(`/my-classes/${a.id}`),
                           })),
+                          {
+                            id: "days",
+                            label: "School days",
+                            ariaLabel: `School days of ${g.name}`,
+                            onClick: () => setDaysOf(g),
+                          },
                           {
                             id: "template",
                             label: "Result template",
@@ -886,6 +906,16 @@ export function ClassesPanel({
           }}
         />
       )}
+      <ClassSchoolDaysDialog
+        target={daysOf}
+        branchDays={school.days}
+        onClose={() => setDaysOf(null)}
+        onSaved={async (text) => {
+          setDaysOf(null);
+          setNotice({ variant: "success", text });
+          await load();
+        }}
+      />
       <NameDialog
         open={editing?.kind === "class"}
         title={editing?.kind === "class" && editing.item ? `Edit ${editing.item.name}` : "New class"}

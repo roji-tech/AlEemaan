@@ -5,18 +5,30 @@ import { useState } from "react";
 import { getDayName, getShortDayName, findSlotClashes, type TimetableSlotInput } from "@/lib/timetable/rules";
 import { SlotEditModal, type SlotDto } from "./SlotEditModal";
 import { BatchSlotsModal } from "./BatchSlotsModal";
+import { classSchoolDays, withDaysInUse } from "@/lib/academics/school-days-rules";
 
 export interface TimetableCanvasProps {
   branchId: string;
   slots: SlotDto[];
-  classArms: { id: string; name: string }[];
+  classArms: { id: string; name: string; schoolDays: number[] }[];
   subjects: { id: string; name: string; code?: string | null }[];
   teachers: { id: string; name: string }[];
+  /// The days the branch holds classes, 1 Monday to 7 Sunday (a class may keep its own: `classArms[].schoolDays`).
+  schoolDays: readonly number[];
   readOnly?: boolean;
   onRefresh: () => void;
 }
 
-export function TimetableCanvas({ branchId, slots, classArms, subjects, teachers, readOnly = false, onRefresh }: TimetableCanvasProps) {
+export function TimetableCanvas({
+  branchId,
+  slots,
+  classArms,
+  subjects,
+  teachers,
+  schoolDays,
+  readOnly = false,
+  onRefresh,
+}: TimetableCanvasProps) {
   // The arm of a slot as the picker writes it (the class and its arm; just the class for a class without arms), not its stored name.
   const armOf = (arm?: { id: string; name: string } | null) =>
     arm ? (classArms.find((a) => a.id === arm.id)?.name ?? armLabel(arm)) : undefined;
@@ -56,10 +68,13 @@ export function TimetableCanvas({ branchId, slots, classArms, subjects, teachers
     return true;
   });
 
-  // Group filtered slots by day (1 to 5 weekdays default, or 1 to 6 if Saturday has slots)
-  const daysToShow = [1, 2, 3, 4, 5];
-  const hasWeekend = filteredSlots.some((s) => s.dayOfWeek === 6 || s.dayOfWeek === 7);
-  const activeDays = hasWeekend ? [1, 2, 3, 4, 5, 6] : daysToShow;
+  // The columns (task 0200): the days of the class being looked at, or every day any class is held; and any other day that already has a lesson.
+  const viewed = selectedArmId === "ALL" ? classArms : classArms.filter((a) => a.id === selectedArmId);
+  const held = viewed.length === 0 ? schoolDays : viewed.flatMap((a) => classSchoolDays(a.schoolDays, schoolDays));
+  const activeDays = withDaysInUse(
+    held,
+    filteredSlots.map((s) => s.dayOfWeek),
+  );
 
   const handleOpenAdd = (day?: number) => {
     if (readOnly) return;
@@ -327,6 +342,8 @@ export function TimetableCanvas({ branchId, slots, classArms, subjects, teachers
         classArms={classArms}
         subjects={subjects}
         teachers={teachers}
+        schoolDays={schoolDays}
+        initialArmId={selectedArmId === "ALL" ? undefined : selectedArmId}
         onClose={() => setBatchOpen(false)}
         onSaved={onRefresh}
       />
@@ -339,7 +356,7 @@ export function TimetableCanvas({ branchId, slots, classArms, subjects, teachers
         onClose={() => setModalOpen(false)}
         onSaved={onRefresh}
         initialSlot={editingSlot}
-        initialDay={selectedDay}
+        initialDay={selectedDay ?? activeDays[0]}
         existingSlots={slots}
         classArms={classArms}
         subjects={subjects}

@@ -43,6 +43,12 @@ export const classGroupPatch = z
     archived: z.boolean().optional(),
     gradeLabel: gradeLabel.optional(),
     arabicText: arabicText.optional(),
+    /// Task 0200: the days this class is held when they differ from its branch's, 1 Monday to 7 Sunday. Empty = the branch's days.
+    schoolDays: z
+      .array(z.number().int().min(1).max(7))
+      .max(7)
+      .transform((days) => [...new Set(days)].sort())
+      .optional(),
   })
   .refine((v) => Object.keys(v).length > 0, "Nothing to change.");
 export const armInput = z.strictObject({
@@ -141,6 +147,7 @@ export async function listClassGroups(branchId: string, includeArchived = false)
     sortOrder: g.sortOrder,
     gradeLabel: g.gradeLabel,
     arabicText: g.arabicText,
+    schoolDays: g.schoolDays,
     archivedAt: g.archivedAt,
     subjectIds: g.offerings.map((o) => o.subjectId),
     /// Task 0162: for each subject, whether it is optional and which categories of arm it is for (none = every arm).
@@ -213,6 +220,7 @@ export async function updateClassGroup(actorUserId: string, id: string, patch: z
         ...(patch.sortOrder !== undefined ? { sortOrder: patch.sortOrder } : {}),
         ...(patch.gradeLabel !== undefined ? { gradeLabel: patch.gradeLabel } : {}),
         ...(patch.arabicText !== undefined ? { arabicText: patch.arabicText } : {}),
+        ...(patch.schoolDays !== undefined ? { schoolDays: patch.schoolDays } : {}),
         ...(patch.archived !== undefined ? { archivedAt: patch.archived ? (before.archivedAt ?? new Date()) : null } : {}),
       },
     });
@@ -226,6 +234,7 @@ export async function updateClassGroup(actorUserId: string, id: string, patch: z
         sortOrder: updated.sortOrder,
         gradeLabel: updated.gradeLabel,
         arabicText: updated.arabicText,
+        schoolDays: updated.schoolDays,
         archived: updated.archivedAt !== null,
       },
       {
@@ -233,6 +242,7 @@ export async function updateClassGroup(actorUserId: string, id: string, patch: z
         sortOrder: before.sortOrder,
         gradeLabel: before.gradeLabel,
         arabicText: before.arabicText,
+        schoolDays: before.schoolDays,
         archived: before.archivedAt !== null,
       },
     );

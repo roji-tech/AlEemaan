@@ -113,6 +113,8 @@ model ClassGroup {
   /// The section this class is in ("Primary", "JSS", "SSS"), used to say where a person approves results (task 0039). Null = in no section. A section and its
   /// classes are of the same branch: the composite key below refuses any other.
   sectionId  String?
+  /// The days this class is held when they differ from the branch's (task 0200): 1 Monday to 7 Sunday. Empty = the branch's days.
+  schoolDays Int[]     @default([])
   archivedAt DateTime?
   createdAt  DateTime  @default(now())
   updatedAt  DateTime  @default(now()) @updatedAt

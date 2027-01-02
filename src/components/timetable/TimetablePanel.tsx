@@ -6,6 +6,7 @@ import { useState, useEffect, useCallback } from "react";
 import { TimetableCanvas } from "./TimetableCanvas";
 import type { SlotDto } from "./SlotEditModal";
 import { classLabel } from "@/lib/academics/class-label";
+import { DEFAULT_SCHOOL_DAYS } from "@/lib/academics/school-days-rules";
 
 export interface TimetablePanelProps {
   /// `canEdit`: the person administers that branch (task 0180: they may in one and not in another).
@@ -16,9 +17,11 @@ export function TimetablePanel({ branches }: TimetablePanelProps) {
   const [selectedBranchId, setSelectedBranchId] = useBranchSelection(branches);
   const isAdmin = branches.some((b) => b.id === selectedBranchId && b.canEdit);
   const [slots, setSlots] = useState<SlotDto[]>([]);
-  const [classArms, setClassArms] = useState<{ id: string; name: string }[]>([]);
+  const [classArms, setClassArms] = useState<{ id: string; name: string; schoolDays: number[] }[]>([]);
   const [subjects, setSubjects] = useState<{ id: string; name: string; code?: string | null }[]>([]);
   const [teachers, setTeachers] = useState<{ id: string; name: string }[]>([]);
+  // The branch's school days (task 0200): the grid's columns. Monday to Friday if they cannot be read.
+  const [schoolDays, setSchoolDays] = useState<readonly number[]>(DEFAULT_SCHOOL_DAYS);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -34,19 +37,22 @@ export function TimetablePanel({ branches }: TimetablePanelProps) {
       if (!slotsRes.ok) throw new Error(slotsData.error?.message || "Failed to load slots");
       setSlots(slotsData.data || []);
 
-      // 2. Fetch academic reference data (arms, subjects, staff)
-      const [armsRes, subsRes, staffRes] = await Promise.all([
+      // 2. Fetch academic reference data (arms, subjects, staff) and the school days
+      const [armsRes, subsRes, staffRes, daysRes] = await Promise.all([
         fetch(`/api/v1/academics/class-groups?branchId=${branchId}`),
         fetch(`/api/v1/academics/subjects?branchId=${branchId}`),
         fetch(`/api/v1/staff?branchId=${branchId}`),
+        fetch(`/api/v1/settings/school-days?branchId=${branchId}`),
       ]);
+      setSchoolDays(daysRes.ok ? (await daysRes.json()).data.days : DEFAULT_SCHOOL_DAYS);
 
       if (armsRes.ok) {
         // There is no list-arms route (GET /academics/arms does not exist, so this used to leave the list empty and no period could ever be scheduled):
         // the arms come with their class from the class-groups list.
         const d = await armsRes.json();
-        const groups: { name: string; arms: { id: string; name: string; isDefault?: boolean }[] }[] = d.data?.classGroups ?? [];
-        setClassArms(groups.flatMap((g) => g.arms.map((a) => ({ id: a.id, name: classLabel(g.name, a) }))));
+        const groups: { name: string; schoolDays: number[]; arms: { id: string; name: string; isDefault?: boolean }[] }[] =
+          d.data?.classGroups ?? [];
+        setClassArms(groups.flatMap((g) => g.arms.map((a) => ({ id: a.id, name: classLabel(g.name, a), schoolDays: g.schoolDays }))));
       }
       if (subsRes.ok) {
         const d = await subsRes.json();
@@ -94,6 +100,7 @@ export function TimetablePanel({ branches }: TimetablePanelProps) {
           classArms={classArms}
           subjects={subjects}
           teachers={teachers}
+          schoolDays={schoolDays}
           readOnly={!isAdmin}
           onRefresh={() => loadData(selectedBranchId)}
         />
