@@ -650,6 +650,22 @@ const TASKS: Destination[] = [
     group: "task",
   },
   {
+    id: "task:school-days",
+    title: "Choose the school days",
+    href: "/academics?tab=sessions",
+    page: "/academics",
+    only: "admin",
+    trail: ["Academics", "Sessions"],
+    summary: "Say which days of the week the branch, or one class, holds classes.",
+    keywords: ["weekend", "saturday", "sunday", "school week", "days of school", "weekend class", "class days"],
+    steps: [
+      "Open Academics, then the Sessions tab.",
+      "Press Change school days, tick the days with classes and save.",
+      "For a class that differs, open the Classes tab and choose School days from its menu.",
+    ],
+    group: "task",
+  },
+  {
     id: "task:close-session",
     title: "Close a session",
     href: "/academics?tab=sessions",

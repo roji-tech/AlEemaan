@@ -14,6 +14,7 @@ import { SelectField } from "@/components/ui/SelectField";
 import { TextField } from "@/components/ui/TextField";
 import { getJson, problemFor, sendJson, type Reply } from "@/components/auth/postJson";
 import { say, type BranchChoice, type Notice } from "@/components/academics/common";
+import { SchoolDaysCard, useSchoolDays } from "@/components/academics/SchoolDays";
 import { EditDatesDialog, PeriodDatesFields, problemAt } from "@/components/academics/SessionDates";
 import { SessionTerms, day } from "@/components/academics/SessionTerms";
 import { SessionTimeline } from "@/components/academics/SessionTimeline";
@@ -137,6 +138,9 @@ export function SessionsPanel({
     await load();
     return reply;
   }
+  // The days this branch holds classes (task 0200): shown here, and used by the break announcement.
+  const school = useSchoolDays(branchId);
+
   // Breaks (task 0098): the one being added or changed, and the announcement offered once a new one is saved.
   const [breakTarget, setBreakTarget] = useState<BreakTarget | null>(null);
   const [announce, setAnnounce] = useState<AnnounceTarget | null>(null);
@@ -178,6 +182,18 @@ export function SessionsPanel({
         {notice && <Alert variant={notice.variant}>{notice.text}</Alert>}
         {error && <Alert variant="error">{error}</Alert>}
       </div>
+
+      <SchoolDaysCard
+        branchId={branchId}
+        branchName={branch.name}
+        canEdit={branch.canEdit}
+        days={school.days}
+        problem={school.problem}
+        onSaved={(days) => {
+          school.setDays(days);
+          setNotice({ variant: "success", text: "School days saved." });
+        }}
+      />
 
       <section aria-labelledby="sessions-heading" className="space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
@@ -346,6 +362,7 @@ export function SessionsPanel({
               label: saved.label,
               startDate: saved.startDate,
               endDate: saved.endDate,
+              schoolDays: school.days ?? undefined,
             });
         }}
       />

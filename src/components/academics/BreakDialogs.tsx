@@ -161,6 +161,8 @@ export type AnnounceTarget = {
   label: string;
   startDate: string;
   endDate: string;
+  /// The branch's school days (task 0200): classes resume on the next of them.
+  schoolDays?: readonly number[];
 };
 
 /// Offered right after a break is added: the ordinary announcement to everyone in the branch, with the text written for the person to read and change.
@@ -225,7 +227,7 @@ function AnnounceForm({
       status: "PUBLISHED",
       isPinned: pinned,
       // It stops showing at the end of the day classes resume.
-      expiresAt: announcementExpiry(dayOf(target.endDate)),
+      expiresAt: announcementExpiry(dayOf(target.endDate), target.schoolDays),
     });
     setPending(false);
     if (!reply.ok) return setFailure(say(reply, "The announcement could not be sent."));

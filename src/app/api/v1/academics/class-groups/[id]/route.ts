@@ -9,7 +9,7 @@ import { notFound, structureCall } from "@/lib/academics/structure-http";
 
 type Context = { params: Promise<{ id: string }> };
 
-// PATCH /api/v1/academics/class-groups/[id] { name?, sortOrder?, archived? }   Administrators of the class's branch. A class of another branch is the same 404 as
+// PATCH /api/v1/academics/class-groups/[id] { name?, sortOrder?, gradeLabel?, arabicText?, schoolDays?, archived? }   Administrators of the class's branch. A class of another branch is the same 404 as
 // an unknown id. `archived: true` archives, `archived: false` restores (DELETE below removes a class nothing uses).
 export const PATCH = withAuth<Context>(
   validate(

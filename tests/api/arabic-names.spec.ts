@@ -29,7 +29,8 @@ test("a superadmin switches it; saving the same again records nothing", async ()
   const cookie = await as({ role: Role.ADMIN });
   expect((await api(URL, { cookie })).json.data).toEqual({ arabicFirst: false });
   const before = await db.auditLog.count({ where: { action: "ARABIC_NAMES_FIRST_CHANGED" } });
-  for (let attempt = 0; attempt < 2; attempt++) expect((await api(URL, { method: "PATCH", body: { arabicFirst: true }, cookie })).status).toBe(200);
+  for (let attempt = 0; attempt < 2; attempt++)
+    expect((await api(URL, { method: "PATCH", body: { arabicFirst: true }, cookie })).status).toBe(200);
   expect((await api(URL, { cookie })).json.data).toEqual({ arabicFirst: true });
   expect(await db.auditLog.count({ where: { action: "ARABIC_NAMES_FIRST_CHANGED" } })).toBe(before + 1);
   expect((await api(URL, { method: "PATCH", body: { arabicFirst: "yes" }, cookie })).status).toBe(400);
