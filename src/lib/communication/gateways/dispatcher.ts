@@ -1,6 +1,7 @@
 import { NotificationChannel } from "@prisma/client";
 import { sendEmail } from "./email";
 import { sendTermiiMessage } from "./termii";
+import { SCHOOL } from "@/schools";
 
 export interface NotificationDispatchPayload {
   dispatchId: string;
@@ -29,7 +30,7 @@ export async function defaultNotificationDispatcher(payload: NotificationDispatc
     case NotificationChannel.EMAIL: {
       const emailRes = await sendEmail({
         to: recipientAddress,
-        subject: subject || "Notification from Al-Eemaan School",
+        subject: subject || `Notification from ${SCHOOL.printName} School`,
         body,
       });
 

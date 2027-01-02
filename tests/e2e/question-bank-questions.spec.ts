@@ -6,6 +6,7 @@ import sharp from "sharp";
 import { test, expect } from "../support/fixtures";
 import { Role, createUser, db, seedInstance, type TestUser } from "../support/db";
 import { api, cookieHeader, loginAs } from "../support/http";
+import { setTheme } from "../support/theme";
 import { signInThroughUi } from "./helpers";
 
 // The question bank's question screens in a real browser (Task 0032 slice 2.3): a teacher writes a question with a picture and sends it, a reviewer approves it, another is sent
@@ -21,19 +22,22 @@ async function expectAccessible(page: Page, what: string) {
   ).toEqual([]);
 }
 async function expectNoHorizontalScroll(page: Page, what: string) {
-  const { scrollWidth, innerWidth } = await page.evaluate(() => ({ scrollWidth: document.documentElement.scrollWidth, innerWidth: window.innerWidth }));
+  const { scrollWidth, innerWidth } = await page.evaluate(() => ({
+    scrollWidth: document.documentElement.scrollWidth,
+    innerWidth: window.innerWidth,
+  }));
   expect(scrollWidth, `horizontal overflow on ${what}`).toBeLessThanOrEqual(innerWidth);
 }
 async function checkBothThemes(page: Page, what: string) {
   await expect(page).toHaveTitle(/\S/);
   const initial = await page.evaluate(() => document.documentElement.dataset.theme ?? "dark");
   for (const theme of ["dark", "light"]) {
-    await page.evaluate((t) => void (document.documentElement.dataset.theme = t), theme);
+    await setTheme(page, theme);
     await page.waitForLoadState("networkidle");
     await expectAccessible(page, `${what} [${theme} theme]`);
     await expectNoHorizontalScroll(page, `${what} [${theme} theme]`);
   }
-  await page.evaluate((t) => void (document.documentElement.dataset.theme = t), initial);
+  await setTheme(page, initial);
 }
 const SHOTS = path.resolve(__dirname, "../../out/screenshots");
 fs.mkdirSync(SHOTS, { recursive: true });
@@ -63,12 +67,18 @@ async function people() {
   const reviewer = await createUser({ role: Role.NON_TEACHING_STAFF, name: `${tag} Reviewer` });
   const exam = await createUser({ role: Role.TEACHING_STAFF, name: `${tag} Exam` });
   await db.questionBankReviewer.create({ data: { userId: reviewer.id, assignedById: sup.id, scope: "GENERAL", branchId: home.id } });
-  await db.questionBankReviewer.create({ data: { userId: exam.id, assignedById: sup.id, scope: "GENERAL", branchId: home.id, isExamApprover: true } });
+  await db.questionBankReviewer.create({
+    data: { userId: exam.id, assignedById: sup.id, scope: "GENERAL", branchId: home.id, isExamApprover: true },
+  });
   return { home, writer, reviewer, exam };
 }
 
-const picture = () => sharp({ create: { width: 120, height: 80, channels: 3, background: "#3366aa" } }).png().toBuffer();
-const promptFor = (n: number) => `${tag} number ${n}: which of these words belongs with the entry w${n}x${n * 13} in the little alphabet book?`;
+const picture = () =>
+  sharp({ create: { width: 120, height: 80, channels: 3, background: "#3366aa" } })
+    .png()
+    .toBuffer();
+const promptFor = (n: number) =>
+  `${tag} number ${n}: which of these words belongs with the entry w${n}x${n * 13} in the little alphabet book?`;
 
 /// A question made through the API (quicker than clicking for the flows that are about something else).
 async function seedQuestion(who: TestUser, homeId: string, n: number, submit = true) {
@@ -76,7 +86,15 @@ async function seedQuestion(who: TestUser, homeId: string, n: number, submit = t
   const created = await api("/api/v1/question-bank/items", {
     method: "POST",
     cookie,
-    body: { branchId: homeId, type: "SINGLE", prompt: promptFor(n), options: [`alpha${n}`, `beta${n}`, `gamma${n}`], correct: 0, subject: "Mathematics", classTags: ["JSS 1"] },
+    body: {
+      branchId: homeId,
+      type: "SINGLE",
+      prompt: promptFor(n),
+      options: [`alpha${n}`, `beta${n}`, `gamma${n}`],
+      correct: 0,
+      subject: "Mathematics",
+      classTags: ["JSS 1"],
+    },
   });
   expect(created.status, created.text).toBe(201);
   const id = created.json.data.item.id as string;
@@ -151,7 +169,11 @@ test.describe("writing, sending and approving", () => {
     expect(audited.map((a) => a.action)).toEqual(["ITEM_CREATED", "IMAGE_ADDED", "ITEM_SUBMITTED"]);
   });
 
-  test("a reviewer sees the queue, approves a question with its subject and classes, and its writer sees it approved", async ({ page, browser, baseURL }) => {
+  test("a reviewer sees the queue, approves a question with its subject and classes, and its writer sees it approved", async ({
+    page,
+    browser,
+    baseURL,
+  }) => {
     const { home, writer, reviewer } = await people();
     await seedQuestion(writer, home.id, 1);
 
@@ -234,7 +256,11 @@ test.describe("writing, sending and approving", () => {
 });
 
 test.describe("exam approvers", () => {
-  test("an exam approver sees the overlap warning and chooses who may see the question; the writer never sees a word about it", async ({ page, browser, baseURL }) => {
+  test("an exam approver sees the overlap warning and chooses who may see the question; the writer never sees a word about it", async ({
+    page,
+    browser,
+    baseURL,
+  }) => {
     const { home, writer, exam } = await people();
     const original = await seedQuestion(writer, home.id, 3);
     // a near copy: the same question with a short sentence added
@@ -242,10 +268,20 @@ test.describe("exam approvers", () => {
     const copy = await api("/api/v1/question-bank/items", {
       method: "POST",
       cookie,
-      body: { branchId: home.id, type: "SINGLE", prompt: `${promptFor(3)} Choose one.`, options: ["alpha3", "beta3", "gamma3"], correct: 0, subject: "Mathematics", classTags: ["JSS 1"] },
+      body: {
+        branchId: home.id,
+        type: "SINGLE",
+        prompt: `${promptFor(3)} Choose one.`,
+        options: ["alpha3", "beta3", "gamma3"],
+        correct: 0,
+        subject: "Mathematics",
+        classTags: ["JSS 1"],
+      },
     });
     expect(copy.status, copy.text).toBe(201);
-    expect((await api(`/api/v1/question-bank/items/${copy.json.data.item.id}/submit`, { method: "POST", cookie, body: {} })).status).toBe(200);
+    expect((await api(`/api/v1/question-bank/items/${copy.json.data.item.id}/submit`, { method: "POST", cookie, body: {} })).status).toBe(
+      200,
+    );
 
     const context = await browser.newContext({ baseURL: baseURL! });
     const examPage = await context.newPage();

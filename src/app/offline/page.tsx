@@ -17,8 +17,7 @@ export default function OfflinePage() {
 
         <h1 className="mt-5 text-lg font-bold text-fg">You are currently offline</h1>
         <p className="mt-2 text-xs leading-relaxed text-fg-muted">
-          {brand.name} is operating in offline mode. You can still use the <strong>Quick Tools</strong> floating dock to perform
-          calculations, take memos, and access student records.
+          {brand.name} could not be reached. Check your internet connection, then try again.
         </p>
 
         <div className="mt-6 flex flex-col gap-2 sm:flex-row sm:justify-center">

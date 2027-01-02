@@ -3,13 +3,15 @@ import { FeesDialog } from "@/components/site/FeesDialog";
 import { SiteIcon, type SiteIconName } from "@/components/site/icons";
 import { PageHeader, WRAP } from "@/components/site/parts";
 import { WhatsAppForm, type FormField } from "@/components/site/WhatsAppForm";
+import { FEES } from "@/lib/school-site/fees";
 import { SITE_CONTACT } from "@/lib/school-site/nav";
+import { websiteMetadata, websiteOnly } from "@/lib/school-site/website";
 
 // Admissions (task 0080), the old static page as React and Tailwind. The old application form said "submitted" and sent nothing; this one opens WhatsApp with the answers written in a message to the school.
-export const metadata: Metadata = {
+export const metadata: Metadata = websiteMetadata({
   title: { absolute: "Admissions | Aleeman School" },
   description: "How to apply to Aleeman School of Science & Arabic Study: the steps, the requirements, the fees and the application form.",
-};
+});
 
 const STEPS = [
   { title: "Inquiry & Visit", text: "Visit our school or contact admissions office" },
@@ -100,6 +102,7 @@ const FORM: FormField[] = [
 ];
 
 export default function AdmissionsPage() {
+  websiteOnly();
   return (
     <>
       <div className="site-print-hide">
@@ -158,7 +161,7 @@ export default function AdmissionsPage() {
               <SiteIcon name="alert" className="mt-0.5 size-4 shrink-0" />
               Fees include: Tuition, textbooks, and basic materials. Boarding fees separate.
             </p>
-            <FeesDialog />
+            <FeesDialog fees={FEES} />
           </div>
         </section>
 

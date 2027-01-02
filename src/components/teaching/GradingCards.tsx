@@ -7,7 +7,7 @@ export function GradingCards({ items, showBranch, part }: { items: Grading[]; sh
   // A subject's own scheme uses its class's grades, so it adds nothing to a list of grades.
   const shown = part === "scale" ? items.filter((g) => !g.subject) : items;
   return (
-    <ul className="grid gap-4 lg:grid-cols-2">
+    <ul className="grid grid-cols-1 gap-4 lg:grid-cols-2">
       {shown.map((g) => (
         <li key={g.key} className="rounded-2xl border border-line bg-surface p-5 shadow-card">
           <h3 className="text-base font-semibold wrap-break-word text-fg">

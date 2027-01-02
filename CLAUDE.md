@@ -37,6 +37,10 @@ School, Ibadan, Nigeria) — one school, four branches (Secondary/Primary × Eng
 run on 5 separate vanilla-HTML/Firebase repos with no shared identity between branches. This is
 **single-tenant** — exactly one school, ever. Do not add multi-tenancy here; that's the other project.
 
+**The same code also runs other schools, one deployment each (task 0196, ADR 0016).** `NEXT_PUBLIC_SCHOOL` picks the school when the app is built (not set: AlEemaan), and what differs is in
+`src/schools/<school>.ts` (adding a school: `docs/DEPLOYMENT.md`, 9.1). So never write a school's name, logo, telephone or account number into shared code: read `SCHOOL` from `@/schools` (`tests/unit/schools.spec.ts` fails when a school's
+name, its town or a picture is written there; it cannot recognise a telephone or account number). What a school has not given is left out, never taken from another. Each school has its own database, so each release migrates every one of them (`docs/DEPLOYMENT.md`, section 9).
+
 **Read `docs/legacy-feature-inventory.md` before assuming you know what the old system does** — it's
 a factual, no-opinion catalog of all 5 legacy repos, extracted from their actual source. The legacy
 repos themselves live at `out/` (gitignored, not in this repo — see `docs/legacy-repos.md` for the
@@ -155,8 +159,8 @@ one-off pattern sources, referenced once for a specific technique and then done:
    porting, read the *raw* diff.
 8. **UI is tokens, not colours.** Components name semantic tokens (`bg-surface`, `text-fg-muted`,
    `border-line`, `bg-brand-strong`, `text-brand-fg`, …) and never palette classes (`slate-400`,
-   `emerald-600`). Exactly two files are brand-specific — `src/app/brand.css` (colours) and
-   `src/lib/brand.ts` (words) — and everything in `src/components/ui` and `src/components/auth` stays
+   `emerald-600`). Brand-specific are `src/app/brand.css` (colours) and
+   `src/lib/brand.ts` (words, which come from the school's profile in `src/schools`), and everything in `src/components/ui` and `src/components/auth` stays
    **code-identical with Octalve Edu's**. Light/dark is a `theme` cookie read on the server
    (`<html data-theme>`), not an inline script — the nonce-based CSP (plan §0.5.B) depends on there being
    none. New UI must pass axe in **both** themes, be ≥ 44 px on phones, and be added to

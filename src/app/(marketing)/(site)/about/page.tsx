@@ -2,12 +2,13 @@ import type { Metadata } from "next";
 import { SiteImage } from "@/components/site/SiteImage";
 import { SiteIcon, type SiteIconName } from "@/components/site/icons";
 import { PageHeader, SectionHeader, SectionLabel, WRAP } from "@/components/site/parts";
+import { websiteMetadata, websiteOnly } from "@/lib/school-site/website";
 
 // About the school (task 0080): the old static page as React and Tailwind. The words are the old page's, as they were (some, such as "over different students", were placeholders there and are for the school to review).
-export const metadata: Metadata = {
+export const metadata: Metadata = websiteMetadata({
   title: { absolute: "About Us | Aleeman School" },
   description: "History, mission, vision and leadership of Aleeman School of Science & Arabic Study, Ibadan.",
-};
+});
 
 const TIMELINE = [
   {
@@ -99,6 +100,7 @@ const FACILITIES: { icon: SiteIconName; title: string; image?: string }[] = [
 ];
 
 export default function AboutPage() {
+  websiteOnly();
   return (
     <>
       <PageHeader title="About Aleeman School" text="History, Mission, Vision & Leadership" />

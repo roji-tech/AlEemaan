@@ -2,10 +2,13 @@ import type { ReactNode } from "react";
 import { ScrollTopButton } from "@/components/site/ScrollTopButton";
 import { SiteFooter } from "@/components/site/SiteFooter";
 import { SiteHeader } from "@/components/site/SiteHeader";
+import { SCHOOL } from "@/schools";
 
 // The frame of the school's own website (task 0080): its header, its footer, the scroll button and the academic-year note. The site has its own light look whatever theme the application is on (`[color-scheme:light]`,
 // fixed colours), because it is the school's public face and not part of the application.
+// A school with no website of its own (task 0196) has only `/select-role` here, which draws its own frame (`PlainFrame`).
 export default function SiteLayout({ children }: { children: ReactNode }) {
+  if (!SCHOOL.website) return children;
   return (
     <div className="min-h-screen bg-[#f9f9f9] font-[Segoe_UI,Tahoma,Geneva,Verdana,sans-serif] leading-relaxed text-[#333] [color-scheme:light]">
       <div className="site-print-hide">

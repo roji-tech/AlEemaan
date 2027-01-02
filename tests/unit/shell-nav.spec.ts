@@ -42,7 +42,7 @@ test.describe("groupNav: sections for each kind of person", () => {
       "Communication",
     ]);
     expect(labels(groups[0].items)).toEqual(["Overview"]);
-    expect(labels(groups[1].items)).toEqual(["Branches", "Settings", "Academics", "Finance", "Approvals", "Users"]);
+    expect(labels(groups[1].items)).toEqual(["Branches", "Settings", "Academics", "Finance", "Approvals", "Users", "Activity log"]);
     expect(labels(groups[2].items)).toEqual(["Students", "Coursework", "Attendance", "Timetable", "Programs"]);
     expect(labels(groups[3].items)).toEqual(["Results", "Question bank", "Forms"]);
     expect(labels(groups[4].items)).toEqual(["Announcements", "Communication"]);
@@ -104,7 +104,17 @@ test.describe("groupNav: sections for each kind of person", () => {
       navFor(false, false, true, true, pagesOf({ included: everything })),
       navFor(false, false, false, true, pagesOf({ included: everything })),
     ]) {
-      for (const adminsOnly of ["Branches", "Settings", "Branch settings", "Academics", "Communication", "Finance", "Approvals", "Users"]) {
+      for (const adminsOnly of [
+        "Branches",
+        "Settings",
+        "Branch settings",
+        "Academics",
+        "Communication",
+        "Finance",
+        "Approvals",
+        "Users",
+        "Activity log",
+      ]) {
         expect(labels(items), adminsOnly).not.toContain(adminsOnly);
       }
     }

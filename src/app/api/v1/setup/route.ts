@@ -1,4 +1,5 @@
 import { ensureReportTemplates } from "@/lib/results/seed-branch";
+import { keepOwnCards, nameSeededMasters } from "@/lib/results/school-seeds";
 import { NextRequest } from "next/server";
 import crypto from "crypto";
 import { z } from "zod";
@@ -11,11 +12,11 @@ import { hashPassword } from "@/lib/auth/password";
 import { checkNewPassword } from "@/lib/auth/password-policy";
 import { isBreachedPassword, BREACHED_MESSAGE } from "@/lib/auth/pwned-password";
 import { readJsonBody } from "@/lib/api/validate";
+import { SCHOOL } from "@/schools";
 
-// The four legacy sections, unified into one school (PRD §3). Seeded once,
-// here, rather than asked for in the form — this is a known, fixed fact
-// about this one deployment, not a generic template for other schools.
-const INITIAL_BRANCHES = ["Secondary (English)", "Primary (English)", "Secondary (Arabic)", "Primary (Arabic)"] as const;
+// Seeded once, here, rather than asked for in the form: the branches are a known, fixed fact about the
+// school this build is for (src/schools/<school>.ts). More can be added afterwards on the Branches page.
+const INITIAL_BRANCHES = SCHOOL.setup.branches;
 
 const setupSchema = z.object({
   name: z.string().trim().min(1, "Administrator name is required"),
@@ -54,7 +55,7 @@ export async function GET() {
 
 /**
  * POST /api/v1/setup
- * One-time bootstrap: seeds the four branches and creates the first ADMIN,
+ * One-time bootstrap: seeds the school's branches and creates the first ADMIN,
  * anchored to the first branch (the ADMIN role itself is meant to reach
  * across every branch at the application layer — a Phase 1 authorization
  * rule, not built yet; see prisma/schema.prisma's Membership model comment).
@@ -139,6 +140,8 @@ export async function POST(req: NextRequest) {
         throw new Error("SETUP_ALREADY_COMPLETED");
       }
 
+      await nameSeededMasters(tx);
+      await keepOwnCards(tx);
       const branches = [];
       for (const branchName of INITIAL_BRANCHES) {
         branches.push(
@@ -155,7 +158,7 @@ export async function POST(req: NextRequest) {
         data: { email, name, passwordHash, isSuperAdmin: true },
       });
 
-      // The school's four report-card templates for each branch (task 0116).
+      // The school's printed report-card templates for each branch (task 0116).
       for (const b of branches) await ensureReportTemplates(b.id, tx);
       await tx.membership.create({
         data: { userId: admin.id, branchId: branches[0].id, role: Role.ADMIN },

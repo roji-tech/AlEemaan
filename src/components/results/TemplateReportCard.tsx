@@ -6,7 +6,9 @@ import type { Card } from "@/components/results/ReportCard";
 import { SignatureImage } from "@/components/signatures/SignatureImage";
 import { classText } from "@/lib/academics/report-card-rules";
 import { cardHeader, splitBrand } from "@/lib/results/card-header";
+import { SCHOOL } from "@/schools";
 import { COMPACT_FROM, columnSum, columnsToShow, partFor } from "@/lib/results/each-ca";
+import { ScrollRegion } from "@/components/results/ScrollRegion";
 
 // The school's four printed report cards (task 0116, redrawn in 0165 and 0166): pre-school, basic, junior secondary and senior secondary. One component draws all four from the card's data, so the
 // subjects, the trait groups, the grade legend and the dates come from the class's template and the pupil's results, never from a list written here. The order and the wording follow the paper
@@ -210,17 +212,22 @@ export function TemplateReportCard({ card, origin }: { card: Card; origin: strin
     >
       <header data-pdf-keep className={`${BAND} print:break-inside-avoid`}>
         <div className="flex items-center gap-3 px-3 pt-2.5 pb-2">
-          <div className="shrink-0 rounded-lg bg-white px-1.5 pt-1 pb-0.5 text-center text-[#124d41]">
-            <SiteImage
-              src="/school-site/aleeman-logo.png"
-              alt=""
-              width={72}
-              height={49}
-              className="mx-auto h-11 w-auto print:h-10"
-              loading="eager"
-            />
-            <p className="text-[6.5px] leading-tight font-bold uppercase">Motto: {header.motto}</p>
-          </div>
+          {/* A school with neither a logo nor a motto yet has no white box (task 0196). */}
+          {(SCHOOL.logo || header.motto) && (
+            <div className="shrink-0 rounded-lg bg-white px-1.5 pt-1 pb-0.5 text-center text-[#124d41]">
+              {SCHOOL.logo && (
+                <SiteImage
+                  src={SCHOOL.logo.src}
+                  alt=""
+                  width={72}
+                  height={Math.round((72 * SCHOOL.logo.height) / SCHOOL.logo.width)}
+                  className="mx-auto h-11 w-auto print:h-10"
+                  loading="eager"
+                />
+              )}
+              {header.motto && <p className="text-[6.5px] leading-tight font-bold uppercase">Motto: {header.motto}</p>}
+            </div>
+          )}
           <div className="min-w-0 flex-1">
             {primary ? (
               <div className="flex flex-wrap items-end gap-x-2">
@@ -231,7 +238,9 @@ export function TemplateReportCard({ card, origin }: { card: Card; origin: strin
               <h2 className="text-[18px] leading-tight font-black uppercase print:text-[14px]">{header.name}.</h2>
             )}
             {/* The address sits directly under the school's name, inside the band (maintainer, 2026-12-09). */}
-            <p className="mt-1 text-[10px] leading-snug font-semibold tracking-wide uppercase print:text-[7.5px]">{header.address}</p>
+            {header.address && (
+              <p className="mt-1 text-[10px] leading-snug font-semibold tracking-wide uppercase print:text-[7.5px]">{header.address}</p>
+            )}
           </div>
         </div>
       </header>
@@ -341,10 +350,9 @@ export function TemplateReportCard({ card, origin }: { card: Card; origin: strin
         {card.subjects.length === 0 && !card.notOffered?.length ? (
           <p className={`rounded border border-dashed ${GREEN.rule} p-3 text-center`}>No published results for this term yet.</p>
         ) : (
-          <div
-            role="region"
-            aria-label="Subjects"
-            tabIndex={0}
+          <ScrollRegion
+            label="Subjects"
+            hintClassName="text-black/70"
             className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1a6b5a] print:overflow-visible"
           >
             <table className={`w-full ${tableWidth} border-collapse text-center print:min-w-0 print:text-[9.5px]`}>
@@ -499,7 +507,7 @@ export function TemplateReportCard({ card, origin }: { card: Card; origin: strin
                 </tr>
               </tbody>
             </table>
-          </div>
+          </ScrollRegion>
         )}
 
         {card.traits && card.traits.length > 0 && (

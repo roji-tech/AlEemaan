@@ -480,8 +480,3 @@ export const FEES: FeesData = {
     },
   ],
 };
-
-/// Naira with thousands separators.
-export function naira(value: FeeValue): string {
-  return typeof value === "number" ? `₦${value.toLocaleString("en-NG")}` : value;
-}

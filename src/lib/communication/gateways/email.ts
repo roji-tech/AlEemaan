@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { notSetUp, standInAllowed } from "./stand-in";
 import { renderEmailHtml } from "@/lib/email/render";
+import { SCHOOL } from "@/schools";
 
 export interface SendEmailParams {
   to: string | string[];
@@ -65,8 +66,7 @@ export async function sendEmail(params: SendEmailParams): Promise<SendEmailResul
   }
 
   const apiKey = process.env.RESEND_API_KEY;
-  const defaultFrom = process.env.EMAIL_FROM || "Al-Eemaan School <notifications@aleemaan.sch.ng>";
-  const from = params.from || defaultFrom;
+  const from = params.from || process.env.EMAIL_FROM || SCHOOL.messages.emailFrom;
 
   // No key: the stand-in only where nothing real is expected to leave (tests, dev tools on). Anywhere else, in production, a send with no key is a failed send that says so (task 0053).
   if (!apiKey && !standInAllowed()) {
@@ -80,7 +80,7 @@ export async function sendEmail(params: SendEmailParams): Promise<SendEmailResul
       mockEmailStore.push({
         id: mockId,
         to,
-        from,
+        from: from ?? "",
         subject: params.subject,
         body: params.body,
         html: params.html,
@@ -93,6 +93,9 @@ export async function sendEmail(params: SendEmailParams): Promise<SendEmailResul
       messageId: mockId,
     };
   }
+
+  // From here on the message really leaves. A school with no address of its own yet (task 0196) never sends as another: without EMAIL_FROM this is a failed send that says so.
+  if (!from) return { success: false, error: notSetUp("Email", "EMAIL_FROM") };
 
   try {
     const res = await fetch("https://api.resend.com/emails", {

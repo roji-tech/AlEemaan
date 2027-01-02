@@ -22,6 +22,7 @@ import { ResultsApprovalPanel } from "@/components/settings/ResultsApprovalPanel
 import { LoginSwitchPanel } from "@/components/settings/LoginSwitchPanel";
 import { BranchProfileEditor } from "@/components/settings/BranchProfilePanel";
 import { FamilySecretsPanel } from "@/components/settings/FamilySecretsPanel";
+import { AdminTwoStepPanel } from "@/components/settings/AdminTwoStepPanel";
 import { StaffPermissionsPanel } from "@/components/settings/StaffPermissionsPanel";
 import type { BranchLoginRow } from "@/lib/auth/login-switch-rules";
 
@@ -196,6 +197,7 @@ export function SettingsView({ initialSettings, branches, initialSessions, hasMf
           <div className="space-y-6">
             <LoginSwitchPanel initial={loginBranches} canBulk />
             <FamilySecretsPanel />
+            <AdminTwoStepPanel />
           </div>
         )}
 

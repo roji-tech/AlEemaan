@@ -88,7 +88,8 @@ export async function seedInstance() {
   });
   const branches = [];
   for (const name of BRANCH_NAMES) {
-    branches.push(await db.branch.upsert({ where: { name }, update: {}, create: { name } }));
+    // The specs sign families in with a date of birth or a phone number, which a branch now has to choose (task 0197; tests/api/family-signin-default.spec.ts is about the product's own default).
+    branches.push(await db.branch.upsert({ where: { name }, update: {}, create: { name, legacyPortalSecrets: true } }));
   }
   // Student and parent sign-in is OFF by default for every branch in the product (task 0091), so a student or a parent a spec signs in would be refused: the test database has the switches ON for
   // EVERY branch that exists (the four seeded ones and any a spec made before creating its users, since `createUser` calls this) unless a spec is about the switches themselves

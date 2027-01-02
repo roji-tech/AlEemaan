@@ -1,4 +1,4 @@
-// The school's own stamp, printed on a report card that has none of its own (task 0178). It is the principal's stamp photographed on paper, cleaned and trimmed the same way an upload is
+// AlEemaan's own stamp, printed on a report card that has none of its own (task 0178). It is the principal's stamp photographed on paper, cleaned and trimmed the same way an upload is
 // (task 0170): transparent all round the ring, 339 x 340 pixels, kept to a 256-colour palette so it is small (about 25 KB). A stamp an administrator uploads in Settings always wins, and the
 // stamp switch (Settings > Report signatures) still takes it off the card. Server only: it reaches a browser inside a card, and in the settings an administrator reads (so they can see what is printed).
 
@@ -348,3 +348,8 @@ const BASE64 =
   "RU5ErkJggg==";
 
 export const DEFAULT_STAMP_DATA_URI = `data:image/png;base64,${BASE64.replace(/\s+/g, "")}`;
+
+/// By school (`src/schools`). A stamp is a school's signature: a school that is not here prints NO stamp until an administrator uploads one, and never another school's (task 0196).
+const DEFAULT_STAMPS: Readonly<Record<string, string>> = { aleemaan: DEFAULT_STAMP_DATA_URI };
+export const defaultStampOf = (schoolId: string): string | null =>
+  Object.hasOwn(DEFAULT_STAMPS, schoolId) ? DEFAULT_STAMPS[schoolId] : null;
