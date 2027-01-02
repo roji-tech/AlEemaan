@@ -84,6 +84,13 @@ const STATUS_LABEL: Record<string, string> = {
   LOCKED: "Locked",
 };
 const fmt = (n: number) => String(Math.round(n * 100) / 100);
+
+// Under 640 px the marks table is a card for each pupil (task 0197): it was 640 px wide and had to be swiped, with the exam box off the screen. The same table and the same boxes,
+// laid out again by CSS; the roles are stated because a table drawn this way can lose them, and a cell shows its column's name above it (`data-label`).
+const CARD_ROW = "max-sm:grid max-sm:grid-cols-3 max-sm:gap-x-2 max-sm:gap-y-2 max-sm:p-3 max-sm:first:border-t-0";
+const CARD_LABEL =
+  "max-sm:before:mb-1 max-sm:before:block max-sm:before:text-xs max-sm:before:font-normal max-sm:before:text-fg-muted max-sm:before:content-[attr(data-label)]";
+const MARK_BOX = "min-h-11 w-20 rounded-lg border bg-field px-2 text-sm text-fg read-only:bg-surface-2 max-sm:w-full";
 const parse = (text: string): number | null => (text.trim() === "" || !/^\d+(\.\d{1,2})?$/.test(text.trim()) ? null : Number(text.trim()));
 
 function bandFor(bands: Band[], percent: number): Band | null {
@@ -429,45 +436,54 @@ export function EntryPanel({
                   role="region"
                   aria-label="Marks entry"
                   tabIndex={0}
-                  className="mt-3 overflow-x-auto rounded-2xl border border-line bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                  className="mt-3 rounded-2xl border border-line bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:overflow-x-auto"
                 >
-                  <table className="w-full min-w-160 text-left text-sm">
+                  <table role="table" className="w-full text-left text-sm max-sm:block sm:min-w-160">
                     <caption className="sr-only">Marks for {sheet.subject.name}</caption>
-                    <thead>
-                      <tr className="text-xs tracking-wide text-fg-2 uppercase">
-                        <th scope="col" className="p-3 font-semibold">
+                    <thead role="rowgroup" className="max-sm:sr-only">
+                      <tr role="row" className="text-xs tracking-wide text-fg-2 uppercase">
+                        <th role="columnheader" scope="col" className="p-3 font-semibold">
                           Student
                         </th>
                         {sheet.scheme.components.map((c) => (
-                          <th key={c.name} scope="col" className="p-3 font-semibold">
+                          <th role="columnheader" key={c.name} scope="col" className="p-3 font-semibold">
                             {c.name} <span className="font-normal normal-case">/{fmt(c.max)}</span>
                           </th>
                         ))}
-                        <th scope="col" className="p-3 font-semibold">
+                        <th role="columnheader" scope="col" className="p-3 font-semibold">
                           Exam <span className="font-normal normal-case">/{fmt(sheet.scheme.examMax)}</span>
                         </th>
-                        <th scope="col" className="p-3 font-semibold">
+                        <th role="columnheader" scope="col" className="p-3 font-semibold">
                           Total
                         </th>
-                        <th scope="col" className="p-3 font-semibold">
+                        <th role="columnheader" scope="col" className="p-3 font-semibold">
                           Grade
                         </th>
-                        <th scope="col" className="p-3 font-semibold">
+                        <th role="columnheader" scope="col" className="p-3 font-semibold">
                           Status
                         </th>
                       </tr>
                     </thead>
-                    <tbody>
+                    <tbody role="rowgroup" className="max-sm:block">
                       {shown.map((r) => {
                         const canEdit = editable(r.st);
                         const locked = r.st.result && !canEdit;
                         return (
-                          <tr key={r.st.id} className="border-t border-line align-top text-fg">
-                            <th scope="row" className="p-3 text-left font-medium">
+                          <tr role="row" key={r.st.id} className={`border-t border-line align-top text-fg ${CARD_ROW}`}>
+                            <th
+                              role="rowheader"
+                              scope="row"
+                              className="p-3 text-left font-medium max-sm:order-1 max-sm:col-span-2 max-sm:p-0"
+                            >
                               {r.st.name}
                             </th>
                             {sheet.scheme.components.map((c, i) => (
-                              <td key={c.name} className="p-2">
+                              <td
+                                role="cell"
+                                key={c.name}
+                                data-label={`${c.name} /${fmt(c.max)}`}
+                                className={`p-2 max-sm:order-3 max-sm:p-0 ${CARD_LABEL}`}
+                              >
                                 <input
                                   aria-label={`${r.st.name} ${c.name}`}
                                   inputMode="decimal"
@@ -477,11 +493,15 @@ export function EntryPanel({
                                   onChange={(e) =>
                                     setCell(r.st.id, (x) => ({ ...x, parts: x.parts.map((p, j) => (j === i ? e.target.value : p)) }))
                                   }
-                                  className={`min-h-11 w-20 rounded-lg border bg-field px-2 text-sm text-fg read-only:bg-surface-2 ${r.invalid[i] ? "border-danger-icon" : "border-line"}`}
+                                  className={`${MARK_BOX} ${r.invalid[i] ? "border-danger-icon" : "border-line"}`}
                                 />
                               </td>
                             ))}
-                            <td className="p-2">
+                            <td
+                              role="cell"
+                              data-label={`Exam /${fmt(sheet.scheme.examMax)}`}
+                              className={`p-2 max-sm:order-3 max-sm:p-0 ${CARD_LABEL}`}
+                            >
                               <input
                                 aria-label={`${r.st.name} Exam`}
                                 inputMode="decimal"
@@ -489,12 +509,20 @@ export function EntryPanel({
                                 readOnly={!canEdit}
                                 aria-invalid={r.invalid[sheet.scheme.components.length] || undefined}
                                 onChange={(e) => setCell(r.st.id, (x) => ({ ...x, exam: e.target.value }))}
-                                className={`min-h-11 w-20 rounded-lg border bg-field px-2 text-sm text-fg read-only:bg-surface-2 ${r.invalid[sheet.scheme.components.length] ? "border-danger-icon" : "border-line"}`}
+                                className={`${MARK_BOX} ${r.invalid[sheet.scheme.components.length] ? "border-danger-icon" : "border-line"}`}
                               />
                             </td>
-                            <td className="p-3 tabular-nums">{r.total !== null ? fmt(r.total) : locked ? fmt(r.st.result!.total) : "—"}</td>
-                            <td className="p-3 font-semibold">{r.band?.letter ?? (locked ? r.st.result!.gradeLetter : "—")}</td>
-                            <td className="p-3 text-xs text-fg-muted">
+                            <td
+                              role="cell"
+                              data-label="Total"
+                              className={`p-3 tabular-nums max-sm:order-4 max-sm:col-start-1 max-sm:p-0 ${CARD_LABEL}`}
+                            >
+                              {r.total !== null ? fmt(r.total) : locked ? fmt(r.st.result!.total) : "—"}
+                            </td>
+                            <td role="cell" data-label="Grade" className={`p-3 font-semibold max-sm:order-4 max-sm:p-0 ${CARD_LABEL}`}>
+                              {r.band?.letter ?? (locked ? r.st.result!.gradeLetter : "—")}
+                            </td>
+                            <td role="cell" className="p-3 text-xs text-fg-muted max-sm:order-2 max-sm:p-0 max-sm:text-right">
                               {r.st.result
                                 ? STATUS_LABEL[r.st.result.status]
                                 : r.partial || r.invalid.some(Boolean)

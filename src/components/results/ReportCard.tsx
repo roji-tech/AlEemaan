@@ -4,6 +4,7 @@ import { isArabicSheet } from "@/lib/results/arabic-sheet";
 import { TemplateReportCard, isTemplateLayout } from "@/components/results/TemplateReportCard";
 import { classText } from "@/lib/academics/report-card-rules";
 import { SignatureImage } from "@/components/signatures/SignatureImage";
+import { ScrollRegion } from "@/components/results/ScrollRegion";
 import type { CardSignatures } from "@/lib/signatures/rules";
 import { columnsToShow, partFor } from "@/lib/results/each-ca";
 
@@ -151,11 +152,10 @@ export function ReportCard({ card, origin }: { card: Card; origin: string }) {
           No published results for this term yet.
         </p>
       ) : (
-        <div
-          role="region"
-          aria-label="Subjects"
-          tabIndex={0}
-          className="mt-4 overflow-x-auto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        <ScrollRegion
+          label="Subjects"
+          wrapperClassName="mt-4"
+          className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
           <table className="w-full min-w-120 text-left text-sm">
             <caption className="sr-only">Subjects, marks and grades</caption>
@@ -230,7 +230,7 @@ export function ReportCard({ card, origin }: { card: Card; origin: string }) {
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollRegion>
       )}
 
       {s.subjectCount > 0 && (

@@ -7,18 +7,18 @@ import { AppShell } from "@/components/shell/AppShell";
 import { SECTIONS } from "@/components/shell/nav";
 import { TermEndingNotice } from "@/components/shell/TermEndingNotice";
 import { termsEndingSoon } from "@/lib/academics/term-ending";
-import { requirePageSession } from "@/lib/auth/page-session";
+import { readPageSession } from "@/lib/auth/page-session";
 import { ownPhoto } from "@/lib/photos/service";
 import { staffKindsOf } from "@/lib/shell-pages";
 import { SIDEBAR_COOKIE, SIDEBAR_SECTIONS_COOKIE, parseFoldedSections, parseSidebarCollapsed } from "@/lib/shell-prefs";
 
 /// Every signed-in page lives in this route group and so inside the shell. The layout only DISPLAYS
 /// who is signed in — a layout isn't re-rendered when someone navigates between the pages it wraps,
-/// so each page calls `requirePageSession()` itself (it is cached per request, so that costs
+/// so each page calls `requirePageSession()` itself (what both read is cached per request, so that costs
 /// nothing extra). The sidebar's two remembered choices are cookies read here, like the theme, so the
 /// first paint already has the right width and the right folded sections.
 export default async function AppLayout({ children }: { children: ReactNode }) {
-  const { session, memberships, roleLabel, isAdmin, isSuperAdmin } = await requirePageSession();
+  const { session, memberships, roleLabel, isAdmin, isSuperAdmin } = await readPageSession();
   const { isTeacher, isStaff } = staffKindsOf(memberships);
   const jar = await cookies();
   // The branch this person last chose (task 0127): theirs, on every browser.

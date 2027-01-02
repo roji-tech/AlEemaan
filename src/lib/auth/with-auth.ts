@@ -6,6 +6,7 @@ import { validateCSRF } from "@/lib/auth/csrf";
 import { lookupSessionFromRequest, type ResolvedSession } from "@/lib/auth/session";
 import { LOGIN_CLOSED_CODE, LOGIN_CLOSED_MESSAGE } from "@/lib/auth/login-switch-rules";
 import { isSuperAdmin } from "@/lib/auth/branch-access";
+import { TWO_STEP_REQUIRED_CODE, TWO_STEP_REQUIRED_MESSAGE, twoStepOwed } from "@/lib/auth/admin-two-step";
 import { sanitizePathParams } from "@/lib/api/ids";
 import { holdsNul, NUL_MESSAGE } from "@/lib/api/no-nul";
 import { readBoundedText } from "@/lib/api/read-body";
@@ -35,6 +36,9 @@ export type WithAuthOptions = {
 };
 
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
+
+/// What a person who still has to set up two-step verification may use (lib/auth/admin-two-step.ts): their own sign-in and account, which is where it is set up.
+const OPEN_WHILE_OWING = ["/api/v1/auth/", "/api/v1/account/"];
 
 /// True when the request's body is JSON that holds a NUL character (lib/api/no-nul.ts). Read from a COPY of the request, so the handler can still read its own body. A body that
 /// is empty, is not JSON, or is longer than the cap for a JSON body is not judged here: the route (or validate()) says what is wrong with it.
@@ -79,6 +83,10 @@ export function withAuth<C = unknown>(
     if (session === "closed") return noStore(fail(LOGIN_CLOSED_MESSAGE, 401, LOGIN_CLOSED_CODE));
     if (!session) {
       return noStore(fail("Authentication required", 401, "UNAUTHENTICATED"));
+    }
+    // Task 0197: before any question of role, so that one refusal covers every route an administrator has.
+    if (!OPEN_WHILE_OWING.some((prefix) => req.nextUrl.pathname.startsWith(prefix)) && (await twoStepOwed(session.userId))) {
+      return noStore(fail(TWO_STEP_REQUIRED_MESSAGE, 403, TWO_STEP_REQUIRED_CODE));
     }
 
     if (roles) {

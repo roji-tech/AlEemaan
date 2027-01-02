@@ -353,6 +353,17 @@ const PAGES: Destination[] = [
     group: "page",
   },
   {
+    id: "/activity",
+    title: "Activity log",
+    href: "/activity",
+    page: "/activity",
+    only: "superadmin",
+    trail: ["Activity log"],
+    summary: "Who changed what, and when.",
+    keywords: ["audit", "history", "log", "changes", "who did it"],
+    group: "page",
+  },
+  {
     id: "/settings",
     title: "Settings",
     href: "/settings",

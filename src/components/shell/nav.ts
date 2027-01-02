@@ -5,6 +5,7 @@ import {
   CalendarIcon,
   CheckCircleIcon,
   ClipboardIcon,
+  ClockIcon,
   CreditCardIcon,
   FileTextIcon,
   ShieldCheckIcon,
@@ -93,6 +94,7 @@ export const NAV: readonly NavItem[] = [
   { label: "Question bank", href: QUESTION_BANK_HREF, icon: FileTextIcon, staffOnly: true, inMore: true, section: "assessment" },
   { label: "Forms", href: "/forms", icon: ClipboardIcon, allStaff: true, inMore: true, section: "assessment" },
   { label: "Users", href: "/users", icon: UsersIcon, adminOnly: true, section: "administration" },
+  { label: "Activity log", href: "/activity", icon: ClockIcon, superAdminOnly: true, inMore: true, section: "administration" },
 ];
 
 export const navFor = (
@@ -181,6 +183,7 @@ export const PAGE_LABELS: Record<string, string> = {
   "/question-bank": "Question bank",
   "/forms": "Forms",
   "/users": "Users",
+  "/activity": "Activity log",
   "/account": "Account",
 };
 

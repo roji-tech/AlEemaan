@@ -16,9 +16,9 @@ model Branch {
   /// a PARENT membership `parentLoginEnabled`, of that very branch). Anyone with another active role, and any superadmin, is never affected.
   studentLoginEnabled Boolean @default(false)
   parentLoginEnabled  Boolean @default(false)
-  /// Task 0113 (task 0094 D7): families of this branch may still sign in with the date of birth (pupil) or the guardian's full phone or e-mail, besides an access code. On until
-  /// the branch's codes are out; an administrator turns it off on Settings > Sign-in access.
-  legacyPortalSecrets Boolean @default(true)
+  /// Task 0113 (task 0094 D7): families of this branch may also sign in with the date of birth (pupil) or the guardian's full phone or e-mail, besides an access code. OFF unless an
+  /// administrator chooses it on Settings > Sign-in access (task 0197; branches that were already open to families when that changed kept what they had).
+  legacyPortalSecrets Boolean @default(false)
 
   profile                 BranchProfile?
   memberships             Membership[]
