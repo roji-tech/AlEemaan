@@ -1054,3 +1054,7 @@ Asked: "why can't I see the stamp image default image on prod yet". A branch wit
 ## TASK-0197: Phone layouts, the offline page, safer sign-in and an activity log (requested 2027-01-01)
 
 [Task file](0197-phones-sign-in-and-activity-log.md). The faults found in a review: phone layouts (ISS-0029; the offline page and the overview's width, ISS-0025 and 0026, came with task 0196), family sign-in taking an access code unless a branch chooses otherwise, an optional school-wide requirement that administrators use two-step verification, and an activity log screen for superadmins. **One migration, `20270101120000_family_signin_code_only` (a column default and one data step): the maintainer runs it on production.**
+
+## TASK-0198: Features to add (plan only, requested 2027-01-01)
+
+[Task file](0198-features-to-add-plan.md). The missing features in phases: six quick gains, families paying fees online, reports for the head teacher, results refinements, then larger modules one at a time. Proposed; nothing is built. The maintainer chooses the order and answers its four decisions.
