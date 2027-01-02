@@ -20,7 +20,7 @@ The parent and student portal's own sign-in and data access, separate from staff
 
 ## API routes: Parent and student portal (`/api/v1/portal/`)
 
-The portal has its own sign-in and does not use staff sessions or `withAuth`: `session` issues an HMAC-signed cookie (`aleemaan.portal-session`, `__Host-` prefixed over https, 7 days) and every other route reads it with `getPortalSession`, answers 401 without a valid one and 403 when the `[studentId]` in the URL is not in the session's `allowedStudentIds` (the pupil plus siblings sharing a guardian phone or email); only the sign-in is rate limited.
+The portal has its own sign-in and does not use staff sessions or `withAuth`: `session` issues an HMAC-signed cookie (`<school id>.portal-session`, `aleemaan.portal-session` for AlEemaan; `__Host-` prefixed over https, 7 days) and every other route reads it with `getPortalSession`, answers 401 without a valid one and 403 when the `[studentId]` in the URL is not in the session's `allowedStudentIds` (the pupil plus siblings sharing a guardian phone or email); only the sign-in is rate limited.
 
 | Method | Route | File | Who | Description |
 | --- | --- | --- | --- | --- |

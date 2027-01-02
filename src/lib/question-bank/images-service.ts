@@ -19,6 +19,7 @@ import {
   type Tx,
 } from "@/lib/question-bank/items-common";
 import { getImageStore, StorageError, StorageNotConfiguredError, STORE_NAMES, type ImageStore, type StoreName } from "@/lib/storage";
+import { SCHOOL } from "@/schools";
 
 // Pictures on question bank items (task 0032 slice 2.2). A picture is part of the question, so adding or removing one is an EDIT: the same people may do it, the version goes up
 // with a snapshot, a reviewer's change leaves an EDITED review row, and the audit row names the picture. Nothing the person sent is stored: `processQuestionImage` draws it again.
@@ -27,7 +28,7 @@ import { getImageStore, StorageError, StorageNotConfiguredError, STORE_NAMES, ty
 const ACCESS_OFF = "The question bank is switched off for your role in this branch.";
 const NO_STORE = fail(503, "STORAGE_NOT_CONFIGURED", "Image storage is not configured.");
 /// Where every picture lives in a store: one folder for this project, then the picture's id and its extension (the Cloudinary store reads the format from it, and refused a key without one).
-const keyFor = (imageId: string, extension: string) => `aleemaan/question-bank/${imageId}.${extension}`;
+const keyFor = (imageId: string, extension: string) => `${SCHOOL.id}/question-bank/${imageId}.${extension}`;
 
 type Judged = { ok: true; asReviewer: boolean } | Fail;
 

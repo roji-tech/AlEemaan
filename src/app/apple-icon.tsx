@@ -1,5 +1,5 @@
 import { ImageResponse } from "next/og";
-import { LOGO_ICON_ASPECT, LOGO_ICON_DATA_URI } from "@/lib/brand-icon";
+import { AppIconMark } from "@/lib/app-icon";
 
 export const size = {
   width: 180,
@@ -23,7 +23,7 @@ export default function AppleIcon() {
         justifyContent: "center",
       }}
     >
-      <img src={LOGO_ICON_DATA_URI} width={LOGO_WIDTH} height={Math.round(LOGO_WIDTH / LOGO_ICON_ASPECT)} alt="" />
+      <AppIconMark width={LOGO_WIDTH} />
     </div>,
     {
       ...size,

@@ -3,13 +3,14 @@ import Link from "next/link";
 import { CurriculumTabs, type Programme } from "@/components/site/CurriculumTabs";
 import { SiteIcon, type SiteIconName } from "@/components/site/icons";
 import { BTN, PageHeader, WRAP } from "@/components/site/parts";
+import { websiteMetadata, websiteOnly } from "@/lib/school-site/website";
 
 // Academic programmes (task 0080), the old `/academics` page as React and Tailwind; it is `/our-academics` here because `/academics` is the application's own page. The subjects are the old page's, as they were.
 // The Quran programme's commented-out "Science Subjects" card and the calendar's commented-out timeline are not drawn.
-export const metadata: Metadata = {
+export const metadata: Metadata = websiteMetadata({
   title: { absolute: "Academic Programs | Aleeman School" },
   description: "Science and Arabic curriculum, subjects and departments at Aleeman School of Science & Arabic Study.",
-};
+});
 
 const PROGRAMMES: Programme[] = [
   {
@@ -141,6 +142,7 @@ const DEPARTMENTS: { icon: SiteIconName; title: string; text: string }[] = [
 ];
 
 export default function AcademicsPage() {
+  websiteOnly();
   return (
     <>
       <PageHeader title="Academic Programs" text="Science & Arabic Curriculum, Subjects & Departments" />

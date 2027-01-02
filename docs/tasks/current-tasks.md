@@ -1046,3 +1046,7 @@ Asked: "why can't I see the stamp image default image on prod yet". A branch wit
 ## TASK-0195: Add guardians from a file before they have a pupil, and warn about those not yet connected (requested 2026-12-18)
 
 [Task file](0195-guardians-without-pupils.md). In Users > Guardians > "Add many" the admission number becomes optional: a row without one makes the guardian only. Such guardians belong to the branch that registered them until a pupil is connected, so that branch's administrator can see and connect them; a notice at the top of the Guardians tab (and a count on the tab) says how many are not connected to any pupil yet, with a button that lists them. Built, in a pull request to dev (2026-12-18). One additive migration, `20261218090000_guardian_registered_branch` (`Guardian.registeredBranchId`): the maintainer runs it on production.
+
+## TASK-0196: One project for several schools, chosen by one setting (requested 2026-12-24)
+
+[Task file](0196-school-profiles.md). `NEXT_PUBLIC_SCHOOL` picks the school when the app is built (not set: AlEemaan); what differs is in `src/schools/<school>.ts`, and the shared code names no school. AlIhsan is the second profile, with only its name, kind of school and town filled in. What a school has not given is left out, never taken from another. Each school has its own deployment and database, so every release migrates each of them ([DEPLOYMENT.md](../DEPLOYMENT.md), section 9; [ADR 0016](../adr/0016-one-codebase-one-school-per-deployment.md), proposed). Built on `claude/school-profiles`, not merged. No migration.

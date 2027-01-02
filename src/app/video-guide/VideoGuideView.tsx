@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { brand } from "@/lib/brand";
 import { videoGuideMedia } from "@/lib/video-guide/media-base";
 
 // Read at build time (NEXT_PUBLIC_): the folder the files are served from, on this site by default.
@@ -78,7 +79,9 @@ export function VideoGuideView() {
               <span className="inline-flex shrink-0 items-center px-2 py-0.5 rounded text-xs font-medium bg-brand-tint text-brand-strong">
                 Product Guide
               </span>
-              <h1 className="min-w-0 text-sm font-semibold tracking-tight text-fg sm:text-base">AlEemaan End-to-End Walkthrough & Tour</h1>
+              <h1 className="min-w-0 text-sm font-semibold tracking-tight text-fg sm:text-base">
+                {brand.name} End-to-End Walkthrough & Tour
+              </h1>
             </div>
           </div>
 
@@ -166,7 +169,7 @@ export function VideoGuideView() {
             <div className="p-6 rounded-2xl border border-line bg-surface shadow-sm">
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div>
-                  <h2 className="text-lg font-bold text-fg">Full AlEemaan Product Tour</h2>
+                  <h2 className="text-lg font-bold text-fg">Full {brand.name} Product Tour</h2>
                   <p className="mt-1 text-xs text-fg-muted leading-relaxed">
                     Unbroken continuous recording across institutional roles (Setup, Administration, Teachers, Students, and Guardians).
                     Real UI interactions paced naturally using the Rushing Human engine.

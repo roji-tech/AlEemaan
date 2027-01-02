@@ -13,6 +13,7 @@ import {
   type PrintableDocument,
   type PrintableQuestion,
 } from "@/lib/question-bank/printing";
+import { SCHOOL } from "@/schools";
 
 export class PrintingServiceError extends Error {
   statusCode: number;
@@ -561,7 +562,7 @@ export async function printPupilPracticeSession(params: {
 
   const doc: PrintableDocument = {
     title: docTitle,
-    branchName: branch?.name || "Al-Eemaan",
+    branchName: branch?.name || SCHOOL.printName,
     watermark,
     date: (session.finishedAt || now).toISOString().substring(0, 10),
     kindLabel: "PUPIL PRACTICE REVIEW",
@@ -678,7 +679,7 @@ export async function printPupilFormResponse(params: {
 
   const doc: PrintableDocument = {
     title: docTitle,
-    branchName: branch?.name || "Al-Eemaan",
+    branchName: branch?.name || SCHOOL.printName,
     watermark,
     date: (response.submittedAt || now).toISOString().substring(0, 10),
     totalPoints: response.score ?? 0,

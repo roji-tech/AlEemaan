@@ -121,7 +121,7 @@ export default async function OverviewPage() {
         )}
         {today.length > 0 && <Branches branches={today} />}
         {others.length > 0 && (
-          <ul className="grid gap-4 sm:grid-cols-2">
+          <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             {others.map((m) => (
               <li key={m.branchId} className={`${TILE} flex items-start gap-4`}>
                 <span
@@ -279,7 +279,7 @@ export default async function OverviewPage() {
       )}
 
       <section aria-label="Totals">
-        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <Stat label="Branches" value={branches.length} icon={BuildingIcon} href="/branches" />
           <Stat label="People with a role" value={peopleCount} icon={UsersIcon} href="/users" />
           <Stat label="Pupils" value={total(pupils)} icon={UserIcon} href="/students" />
@@ -345,7 +345,7 @@ export default async function OverviewPage() {
           </h2>
           <InfoTip tip="overview.quickActions" />
         </div>
-        <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <ul className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {ACTIONS.map((a) => (
             <li key={a.title}>
               <Link href={a.href} prefetch={false} className={`${TILE_LINK} flex items-center gap-4 p-4`}>
@@ -381,7 +381,7 @@ export default async function OverviewPage() {
         {branches.length === 0 ? (
           <p className="mt-4 rounded-2xl border border-dashed border-line-strong p-8 text-center text-sm text-fg-muted">No branches yet.</p>
         ) : (
-          <ul className="mt-4 grid gap-3 sm:grid-cols-2">
+          <ul className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
             {branches.slice(0, 6).map((branch) => (
               <li key={branch.id}>
                 <Link href={`/branches/${branch.id}`} prefetch={false} className={`${TILE_LINK} flex items-start gap-4`}>
@@ -413,7 +413,7 @@ export default async function OverviewPage() {
           <h2 id="elsewhere-heading" className="text-sm font-semibold tracking-wider text-fg-muted uppercase">
             Also in
           </h2>
-          <ul className="mt-4 grid gap-3 sm:grid-cols-2">
+          <ul className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
             {elsewhere.map((m) => (
               <li key={m.branchId} className={`${TILE} flex items-start gap-4`}>
                 <span

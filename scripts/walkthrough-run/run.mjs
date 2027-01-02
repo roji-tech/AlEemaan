@@ -31,6 +31,8 @@ try {
 } catch {
   // no .env - fine
 }
+// The journey is written for AlEemaan (its branches, the name of its portal), whatever school the developer's .env names (task 0196).
+process.env.NEXT_PUBLIC_SCHOOL = "aleemaan";
 
 const PORT = process.env.WALKTHROUGH_PORT || "3320";
 const DEFAULT_DB_NAME = process.env.WALKTHROUGH_DB_NAME || "wip_aleemaan_walkthrough";

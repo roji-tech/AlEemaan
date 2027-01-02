@@ -1,6 +1,7 @@
 "use client";
 
 import { classLabel } from "@/lib/academics/class-label";
+import { SCHOOL } from "@/schools";
 import React from "react";
 import Link from "next/link";
 
@@ -41,9 +42,9 @@ export function PortalHeader({ students, selectedStudentId, onSelectStudent, onS
                 aria-hidden="true"
                 className="w-9 h-9 rounded-xl bg-brand-strong text-white flex items-center justify-center font-bold text-base shadow-xs"
               >
-                AE
+                {SCHOOL.initials}
               </span>
-              <span className="font-bold text-fg tracking-tight text-sm sm:text-base">AlEemaan Portal</span>
+              <span className="font-bold text-fg tracking-tight text-sm sm:text-base">{SCHOOL.brand.name} Portal</span>
             </Link>
             <div>
               <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-surface-2 text-fg border border-line">

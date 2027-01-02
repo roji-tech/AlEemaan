@@ -2,10 +2,11 @@ import { randomBytes } from "node:crypto";
 import { Prisma, SettingScope, SettingStatus } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { adminScope, mayAdminister, resolveBranchRole } from "@/lib/auth/branch-access";
-import { DEFAULT_STAMP_DATA_URI } from "@/lib/signatures/default-stamp";
+import { defaultStampOf } from "@/lib/signatures/default-stamp";
 import { processSignature, SignatureRejectedError } from "@/lib/signatures/image";
 import { readSettings, type CardSignatures, type SignatureKind, type SignatureSettings } from "@/lib/signatures/rules";
 import { getImageStore, StorageError, StorageNotConfiguredError, STORE_NAMES, type ImageStore, type StoreName } from "@/lib/storage";
+import { SCHOOL } from "@/schools";
 
 // Signature and stamp images (task 0146). The school's two (principal, stamp) are an administrator's to set; a class teacher's signature only that teacher's, though an administrator
 // may remove it. The bytes never get an address of their own: a card that may be signed carries them inside it. A report card must never fail because of them.
@@ -134,7 +135,7 @@ async function put(input: {
     throw error;
   }
   const id = `sig_${randomBytes(16).toString("hex")}`;
-  const file = { store: store.name, storageKey: `aleemaan/signatures/${id}.png` };
+  const file = { store: store.name, storageKey: `${SCHOOL.id}/signatures/${id}.png` };
   try {
     await store.put(file.storageKey, picture.png, "image/png");
   } catch (error) {
@@ -268,7 +269,7 @@ export async function signingRecords(userId: string) {
   }
 }
 
-/// What a card carries: only when the school's switch is on. A branch that has uploaded no stamp prints the school's own default stamp (task 0178); one that has uploaded a stamp prints that, and
+/// What a card carries: only when the school's switch is on. A branch that has uploaded no stamp prints the school's own default stamp (task 0178), if this school has one (task 0196); one that has uploaded a stamp prints that, and
 /// if that picture cannot be read the card is printed without a stamp rather than with the wrong one. Whether the card may be signed at all (published, current session) is the card builder's question.
 /// `preview`: an administrator's look at results that are not published yet. It carries the stamp alone, and only while the school asks (task 0181): nobody's signature goes on it.
 export async function signaturesForCard(branchId: string, classTeacherId: string | null, preview = false): Promise<CardSignatures | null> {
@@ -287,13 +288,16 @@ export async function signaturesForCard(branchId: string, classTeacherId: string
       const src = row ? await dataUri(row) : null;
       return src ? { src, size } : null;
     };
+    const ownStamp = defaultStampOf(SCHOOL.id);
     return {
       principal: preview ? null : await of("PRINCIPAL", settings.principal),
       stamp: !settings.stampEnabled
         ? null
         : rows.some((r) => r.kind === "STAMP")
           ? await of("STAMP", settings.stamp)
-          : { src: DEFAULT_STAMP_DATA_URI, size: settings.stamp },
+          : ownStamp
+            ? { src: ownStamp, size: settings.stamp }
+            : null,
       teacher: preview ? null : await of("TEACHER", settings.teacher),
       stampPosition: settings.stampPosition,
     };

@@ -4,6 +4,7 @@ import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { test, expect } from "../support/fixtures";
 import { Role, createUser, db, seedInstance } from "../support/db";
+import { setTheme } from "../support/theme";
 import { refusalToast, signInThroughUi } from "./helpers";
 
 // The question bank's two screens in a real browser (Task 0032 slice 1): choosing reviewers and the switches a superadmin sets and a branch may only narrow. Each flow is
@@ -30,17 +31,27 @@ async function checkBothThemes(page: Page, what: string) {
   await expect(page).toHaveTitle(/\S/);
   const initial = await page.evaluate(() => document.documentElement.dataset.theme ?? "dark");
   for (const theme of ["dark", "light"]) {
-    await page.evaluate((t) => void (document.documentElement.dataset.theme = t), theme);
+    await setTheme(page, theme);
     await page.waitForLoadState("networkidle");
     await expectAccessible(page, `${what} [${theme} theme]`);
     await expectNoHorizontalScroll(page, `${what} [${theme} theme]`);
   }
-  await page.evaluate((t) => void (document.documentElement.dataset.theme = t), initial);
+  await setTheme(page, initial);
 }
 const SHOTS = path.resolve(__dirname, "../../out/screenshots");
 fs.mkdirSync(SHOTS, { recursive: true });
 const dialog = (page: Page) => page.getByRole("dialog");
 const mainNav = (page: Page) => page.getByRole("navigation", { name: "Main" });
+
+/// Follows the Question bank entry of the navigation. On a phone it is in the tab bar or in the More sheet, depending on how many pages the person is offered.
+async function openQuestionBank(page: Page) {
+  const inBar = mainNav(page).getByRole("link", { name: "Question bank" });
+  const more = mainNav(page).getByRole("button", { name: "More", exact: true });
+  await expect(inBar.or(more).first()).toBeVisible();
+  if (await inBar.count()) return inBar.click();
+  await more.click();
+  await dialog(page).getByRole("link", { name: "Question bank" }).click();
+}
 
 // Each flow clicks through a screen and scans it with axe in both themes at several states; on a phone that passes 30 s, as the other long flows in this folder (they set 120 s).
 test.describe.configure({ timeout: 120_000 });
@@ -73,16 +84,10 @@ test.describe("who sees the page", () => {
     page,
     browser,
     baseURL,
-    isMobile,
   }) => {
     const { admin, teacher, pupil } = await people();
     await signInThroughUi(page, admin);
-    if (isMobile) {
-      await mainNav(page).getByRole("button", { name: "More" }).click();
-      await dialog(page).getByRole("link", { name: "Question bank" }).click();
-    } else {
-      await mainNav(page).getByRole("link", { name: "Question bank" }).click();
-    }
+    await openQuestionBank(page);
     await expect(page).toHaveURL(/\/question-bank$/);
     await expect(page.getByRole("heading", { level: 1, name: "Question bank" })).toBeVisible();
 
@@ -113,8 +118,10 @@ test.describe("non-teaching staff", () => {
   // How many Question bank links the navigation offers: the sidebar on a desktop, the More sheet on a phone (closed again afterwards).
   async function bankLinks(page: Page, isMobile: boolean) {
     if (!isMobile) return mainNav(page).getByRole("link", { name: "Question bank" }).count();
-    await mainNav(page).getByRole("button", { name: "More" }).click();
-    const count = await dialog(page).getByRole("link", { name: "Question bank" }).count();
+    // on a phone the entry is in the tab bar when the person has few pages, and in the More sheet otherwise
+    const inBar = await mainNav(page).getByRole("link", { name: "Question bank" }).count();
+    await mainNav(page).getByRole("button", { name: "More", exact: true }).click();
+    const count = inBar + (await dialog(page).getByRole("link", { name: "Question bank" }).count());
     await page.keyboard.press("Escape");
     return count;
   }
@@ -141,12 +148,7 @@ test.describe("non-teaching staff", () => {
     await db.questionBankReviewer.create({ data: { userId: staff.id, assignedById: admin.id, scope: "GENERAL", branchId: home.id } });
     await page.goto("/dashboard");
     expect(await bankLinks(page, isMobile), "a reviewer is offered the entry").toBe(1);
-    if (isMobile) {
-      await mainNav(page).getByRole("button", { name: "More" }).click();
-      await dialog(page).getByRole("link", { name: "Question bank" }).click();
-    } else {
-      await mainNav(page).getByRole("link", { name: "Question bank" }).click();
-    }
+    await openQuestionBank(page);
     await expect(page).toHaveURL(/\/question-bank$/);
     await expect(page.getByRole("button", { name: "Write a question" })).toBeVisible();
     await page.getByRole("tab", { name: "Review queue" }).click();

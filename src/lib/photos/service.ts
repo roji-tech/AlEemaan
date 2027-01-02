@@ -8,6 +8,7 @@ import { photoUrl } from "@/lib/photos/urls";
 import { getImageStore, StorageError, StorageNotConfiguredError, STORE_NAMES, type ImageStore, type StoreName } from "@/lib/storage";
 import { detailsEditor } from "@/lib/students/details";
 import { pupilRestriction } from "@/lib/students/visibility";
+import { SCHOOL } from "@/schools";
 
 // Photographs of pupils, staff and guardians (task 0144). Optional everywhere. Who may SEE one is who may see the person; who may CHANGE one is:
 //   pupil     an administrator of the branch, or the class teacher while the branch lets class teachers correct details (task 0142);
@@ -110,7 +111,7 @@ export async function setPhoto(input: {
   }
   const photoId = `pho_${randomBytes(16).toString("hex")}`;
   // The extension is part of the key: the Cloudinary store reads the format from it.
-  const files = { store: store.name, storageKey: `aleemaan/photos/${photoId}.jpg`, thumbKey: `aleemaan/photos/${photoId}_s.jpg` };
+  const files = { store: store.name, storageKey: `${SCHOOL.id}/photos/${photoId}.jpg`, thumbKey: `${SCHOOL.id}/photos/${photoId}_s.jpg` };
   try {
     await store.put(files.storageKey, pictures.full, "image/jpeg");
     await store.put(files.thumbKey, pictures.small, "image/jpeg");

@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
+import { transitionsDone } from "../support/theme";
 import { test, expect } from "../support/fixtures";
 import { Role, createUser, db, resetDatabase, seedInstance } from "../support/db";
 import { makeClassTeacher, resultsWorld } from "../support/results-world";
@@ -13,6 +14,7 @@ import { signInThroughUi } from "./helpers";
 
 const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 async function expectAccessible(page: Page, what: string) {
+  await transitionsDone(page); // a box just enabled again is still fading back in: scanned then, its text reads as too pale
   const results = await new AxeBuilder({ page }).withTags(WCAG).analyze();
   expect(
     results.violations.map((v) => `${v.id} [${v.impact}] ${v.help}`),

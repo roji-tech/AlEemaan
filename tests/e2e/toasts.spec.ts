@@ -26,13 +26,15 @@ async function withClass(page: Page, name: string) {
 test("archiving a class shows a toast in the corner, not a banner at the top, and the page does not move", async ({ page }) => {
   await withClass(page, "Toast Class");
   const heading = page.getByRole("heading", { level: 2, name: "Classes and arms" });
-  const before = (await heading.boundingBox())!.y;
+  // the place on the PAGE, not in the window: with the only class gone a phone's page is shorter and scrolls, which moves nothing on it
+  const place = async () => (await heading.boundingBox())!.y + (await page.evaluate(() => window.scrollY));
+  const before = await place();
   await clickAction(page, "Archive Toast Class");
 
   const toast = toasts(page).getByRole("status").filter({ hasText: "Toast Class archived." });
   await expect(toast).toBeVisible();
   // the page did not shift down to make room for a banner
-  expect(Math.abs((await heading.boundingBox())!.y - before)).toBeLessThan(2);
+  expect(Math.abs((await place()) - before)).toBeLessThan(2);
   // it sits in the top right corner
   const box = (await toast.boundingBox())!;
   const viewport = page.viewportSize()!;

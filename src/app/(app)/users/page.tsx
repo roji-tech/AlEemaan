@@ -11,6 +11,7 @@ import { branchAdminMaySuspend } from "@/lib/standing/settings-service";
 import { LoginSwitchPanel } from "@/components/settings/LoginSwitchPanel";
 import { FamilySecretsPanel } from "@/components/settings/FamilySecretsPanel";
 import { switchableBranches } from "@/lib/auth/login-switch";
+import { brand } from "@/lib/brand";
 
 export const metadata: Metadata = { title: "Users" };
 export const dynamic = "force-dynamic";
@@ -64,7 +65,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
     <div className="space-y-6">
       <PageHeader
         title="Users"
-        description="The people who can sign in to AlEemaan: invite someone, change a role or branch, or deactivate an account."
+        description={`The people who can sign in to ${brand.name}: invite someone, change a role or branch, or deactivate an account.`}
       />
       {/* Student and parent sign-in, per branch (task 0091). A superadmin finds it under Settings; an administrator cannot open Settings, so it is here, where the people who sign in are managed: their own branches only. */}
       {!isSuperAdmin && <LoginSwitchPanel initial={await switchableBranches(scope)} canBulk={false} />}

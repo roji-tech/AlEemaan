@@ -57,7 +57,7 @@ Two rules sit over every step:
 
 **Keep tests away from the hosted database.** `pnpm test` derives a `<name>_test` database from `DATABASE_URL` and creates it on whatever server that URL points at. Never run the tests, and never keep the hosted URL in a checkout's `.env`, in a shell where you also run tests.
 
-**Keep the functions in the database's region.** Vercel runs the server's functions in one region (Washington, `iad1`, unless told otherwise). Every database query is a network round trip, so a database in another region costs about 100 to 200 ms for each one; a page that makes ten queries, or a bulk save that makes a thousand, is slow or fails (task 0095: 144 pupils ran past the transaction's 60 seconds, `P2028`, with the functions in Washington and the production database in Frankfurt). `vercel.json` therefore sets `"regions": ["fra1"]` (Frankfurt), the region of the production Neon database (`eu-central-1`). **If a database is moved or a staging database is in another region, change that line to the nearest Vercel region** (the list is in the Vercel documentation under "Regions"); the Hobby plan allows one region. The setting applies to every deployment of the project, Preview and Production alike.
+**Keep the functions in the database's region.** Vercel runs the server's functions in one region (Washington, `iad1`, unless told otherwise). Every database query is a network round trip, so a database in another region costs about 100 to 200 ms for each one; a page that makes ten queries, or a bulk save that makes a thousand, is slow or fails (task 0095: 144 pupils ran past the transaction's 60 seconds, `P2028`, with the functions in Washington and the production database in Frankfurt). `vercel.json` therefore sets `"regions": ["fra1"]` (Frankfurt), the region of the production Neon database (`eu-central-1`). **`vercel.json` is one file for every school's project (section 9), so make every school's databases in this region (`eu-central-1`) and do not change the line for one school.** If all the databases are moved, change it to the nearest Vercel region (the list is in the Vercel documentation under "Regions"); the Hobby plan allows one region. The setting applies to every deployment of the project, Preview and Production alike.
 
 ### 3.2 The environment variables
 
@@ -74,6 +74,7 @@ A new variable reaches **new deployments only**: redeploy after adding one (sect
 
 | Name | Needed? | What happens without it | How to make it |
 | --- | --- | --- | --- |
+| `NEXT_PUBLIC_SCHOOL` | For every school but AlEemaan | The build is AlEemaan's. A name that is not a school stops the build (section 9). | The school's id, e.g. `alihsan`. |
 | `DATABASE_URL` | Yes | Nothing works. | The hosted database's connection string. |
 | `SESSION_SECRET` | **Yes, hard** | The server **exits at start-up**; Vercel still shows the deployment "Ready", and every request is a 500 (`MIDDLEWARE_INVOCATION_FAILED`). This happened on 2026-11-09. 32 characters at least, not repetitive. | `openssl rand -base64 48`; a different one in each environment. |
 | `APP_URL` | **Yes** | The session cookie is not `Secure` and does not get the `__Host-` prefix, the page policy does not upgrade insecure requests, and **every link in an email (invitations, password resets) points to `http://localhost:3000`**. | The public address, **`https://`**, no trailing slash. Production: the domain you serve. |
@@ -127,7 +128,7 @@ What the app does with them: the landing and marketing pages (`/`, `/about`, `/a
 ### 3.4 The first sign-in (the first run only)
 
 1. Open `https://<domain>/setup` (it is the page `/` and `/login` send you to while the set-up is not finished). Type the `SETUP_TOKEN`.
-2. The wizard makes the first superadministrator and the four branches (Secondary and Primary, English and Arabic). Use a real address you can read and a long password.
+2. The wizard makes the first superadministrator and the branches of the school's profile (AlEemaan has four: Secondary and Primary, English and Arabic). Use a real address you can read and a long password.
 3. Sign in. Turn on two-step verification under Account → Security.
 4. Settings → the school profile: the school's name, principal, telephone, motto, address, e-mail and website. The report cards use them, and (from task 0070) the landing pages show the motto and contact details when they are filled in.
 5. Invite the branch administrators from Users. This needs the email variables (3.2).
@@ -181,7 +182,7 @@ Today's pending migrations on a new empty database are **four**, applied in orde
 - **Staging** runs by itself when a push to `master` touches `prisma/migrations` or `prisma/schema` (workflow *Migrate staging*), and by hand with `gh workflow run migrate-staging.yml --ref master`. Vercel builds the same push at the same moment, so a migration must be additive: the old code has to run on the new schema for a minute.
 - **Production** is manual only (workflow *Migrate production*): `gh workflow run migrate-production.yml --ref prod -f confirm="migrate production"`, or the Actions tab. **Run it before merging the release into `prod`**, and when the release carries a new migration add `-f source=master` (`prod` does not hold the new migration files until the release is merged, so without it the run applies nothing and still reports success). Run it before merging because Vercel deploys `prod` on its own the moment it merges and nothing orders the two. It shows `migrate status` before, applies the pending migrations, and must end with `Database schema is up to date!`.
 - Each reads `DATABASE_URL` from its own **GitHub Environment** (`staging`, `production`: Settings, Environments), the **direct** address (the workflow refuses an empty one and a `-pooler` one). Each environment only accepts runs from its own branch (`master`, `prod`). To change the address, set the secret again: `gh secret set DATABASE_URL --env production`.
-- **Every pull request** also runs *CI* (typecheck, lint, `tasks:check`, Prettier on the files it changes, a build, and the unit tests on a throwaway Postgres) and, when it touches the schema or the migrations, *Check migrations* (the schema validates, and the migrations produce exactly the schema).
+- **Every pull request** also runs *CI* (typecheck, lint, `tasks:check`, Prettier on the files it changes, a build, the unit tests on a throwaway Postgres, and a build for each other school) and, when it touches the schema or the migrations, *Check migrations* (the schema validates, and the migrations produce exactly the schema).
 - Not automated, on purpose: the deploy itself (Vercel's own, as before), and the full suite (hours).
 
 **Step 4. Set what is new.** Add every new variable from step 2 (3.2) for **Preview** and, with its own value where it is a secret, for **Production**. Remember a variable reaches new deployments only.
@@ -203,7 +204,7 @@ Today's pending migrations on a new empty database are **four**, applied in orde
 **Step 7. Check it is really up.** Read the deployment first, then use the site.
 
 ```bash
-vercel ls al-eemaan --environment production --scope portfolio-frontend-react-team-2     # the newest should be Ready
+vercel ls al-eemaan --environment production --scope portfolio-frontend-react-team-2     # the newest should be Ready; for another school, its project's name
 vercel inspect <deployment address> --scope portfolio-frontend-react-team-2
 vercel logs --deployment <dpl_id> --since 15m --scope portfolio-frontend-react-team-2     # read the first minutes
 ```
@@ -211,7 +212,7 @@ vercel logs --deployment <dpl_id> --since 15m --scope portfolio-frontend-react-t
 A green "Ready" is **not** proof: a missing `SESSION_SECRET` also shows Ready. Do this on staging after step 5 (with its address) and again on production after step 6. In a private window:
 
 - [ ] `/login` answers 200 and shows the sign-in form (a 500 here is almost always a missing secret, section 6).
-- [ ] `/` shows the landing page (signed out); `/ar` the Arabic one.
+- [ ] `/` shows the landing page (signed out); `/ar` the Arabic one (AlEemaan only: another school answers 404 there).
 - [ ] Sign in as the superadministrator; the dashboard opens; two-step verification works.
 - [ ] Open the page that the release changed, and one page that it should not have (Students, Results).
 - [ ] An email arrives: use Users → invite yourself with a second address, or Forgot password.
@@ -230,6 +231,8 @@ A green "Ready" is **not** proof: a missing `SESSION_SECRET` also shows Ready. D
 
 | Symptom | Cause to check first |
 | --- | --- |
+| The build stops with `NEXT_PUBLIC_SCHOOL is "…". It must be one of: …` | The name is mistyped, or this branch does not have that school's profile yet (section 9). |
+| The server stops at its start: `this build is for the school "…", but NEXT_PUBLIC_SCHOOL is "…"` | The variable was changed after the build: build again (Vercel: Redeploy without the existing build cache). If it was set when the build was made, the school has no case in `src/schools/index.ts`. |
 | Every page is a 500, the deployment says Ready, the response header has `x-vercel-error: MIDDLEWARE_INVOCATION_FAILED` | `SESSION_SECRET` missing or weak (the log says "The server cannot start"). Add it for the right environment and redeploy. |
 | Sign-in works on one deployment and not another | A variable set for Production only (or Preview only). `vercel env ls` shows which environment each name is in. |
 | Links in emails open `http://localhost:3000` | `APP_URL` is not set for this environment (3.2). Set it, redeploy, and send the email again. |
@@ -260,3 +263,32 @@ A green "Ready" is **not** proof: a missing `SESSION_SECRET` also shows Ready. D
 [ ] production checks passed, logs read (step 7)
 [ ] HANDOVER updated (step 8)
 ```
+
+## 9. A second school
+
+The same code runs more than one school (task 0196, ADR 0016). **One deployment is one school**: `NEXT_PUBLIC_SCHOOL` picks its profile when the app is built, and each school has its own Vercel project, database, secrets and domain. No school can see another's data, because nothing is shared but the code.
+
+### 9.1 What makes a school
+
+| What | Where | Without it |
+| --- | --- | --- |
+| Names, wording of the start page and the sign-in page, the branches the set-up page makes, the report cards it starts with and their headings, the first letters of school-fee payment references, sender names | `src/schools/<school>.ts` (the fields are explained in `types.ts`); a line in `src/schools/all.ts`; a case in `src/schools/index.ts`; its id in the list `school` of the job `other-schools` in `.github/workflows/ci.yml`; and the school's own words (its name in every spelling, its town) in `MARKS` in `tests/unit/schools.spec.ts`, which is how the tests know its name | No line in `all.ts`: the build stops. No case in `index.ts`: the build is AlEemaan's and refuses to start. `tests/unit/schools.spec.ts` fails when any of the five is forgotten |
+| Logo | A picture under `public/`, named by `logo` in the profile; the same picture for the app icons in `src/lib/brand-icon.ts` | The browser tab and the app icons show the school's initials; report cards and printed profiles print no picture |
+| Stamp printed on report cards until one is uploaded | `src/lib/signatures/default-stamp.ts`. Better: leave it out and upload the stamp in Settings > Report signatures, since a picture in the code can be seen by everybody who can read the repository | No stamp is printed |
+| Its own web pages (About, Admissions, Contact …) | Only AlEemaan has them, in `src/app/(marketing)/(site)`; `website: false` in the profile | Those addresses answer 404, and `/` is the start page with the sign-in links |
+| The film of the video guide (`/video-guide`) | The recorded tour shows AlEemaan, so leave `NEXT_PUBLIC_VIDEO_GUIDE_BASE_URL` unset for another school until it has a recording of its own | The page says that the recording is in progress |
+| Address, telephone, motto, principal | Typed in Settings after the first sign-in. Only the address and motto that the cards print until then are in the profile (`reportCard.header`) | The cards print the address and motto of the profile, or nothing where that is empty |
+
+### 9.2 Putting a school online (once)
+
+1. Fill in its profile, and look at it on your own machine: `NEXT_PUBLIC_SCHOOL=alihsan pnpm dev`, with a `DATABASE_URL` that is **not** another school's.
+2. Make its two databases and apply the migrations (3.1; section 4, step 3).
+3. Vercel: a **new project** from the same repository, Production Branch `prod`. Add `NEXT_PUBLIC_SCHOOL` for Production and Preview, then the variables of 3.2 with this school's **own** values. **Add `--project <the new project's name>` to every `vercel env` command of 3.2**, and read the project's name in its answer: this checkout is linked to AlEemaan's project, and without the option the command changes AlEemaan's settings. Never copy `SESSION_SECRET`, `MFA_ENCRYPTION_KEY`, `DATABASE_URL` or the image store from another school.
+4. Its domain (3.3), its portals (3.3a), then its first sign-in (3.4).
+5. Check: the tab, the icon, `/login` and a preview of each report card ("Preview all" on both Results > Templates and Results > School templates) name this school and no other.
+
+### 9.3 What changes in every release
+
+- A merge into `prod` deploys **every** school's project at once, so **every school's database must be migrated before the merge** (section 4, steps 3 and 6). Both workflows know AlEemaan's databases only: *Migrate production*, and *Migrate staging*, which runs by itself on a merge into `master`. For another school, staging and production alike, use the terminal commands of step 3 with that school's address, or give it its own GitHub Environment and workflow.
+- Step 7's checks are done once for each school.
+- What a school is called is never written in the shared code: `tests/unit/schools.spec.ts` fails when a name or a picture stands in a file under `src`. It cannot recognise a telephone or account number, or a name put together from pieces.

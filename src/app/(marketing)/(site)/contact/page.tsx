@@ -4,13 +4,14 @@ import { SiteIcon, type SiteIconName } from "@/components/site/icons";
 import { BTN, PageHeader, SectionHeader, SectionLabel, WRAP } from "@/components/site/parts";
 import { SCHOOL_MAP_ORIGIN } from "@/lib/school-site/paths";
 import { SITE_CONTACT } from "@/lib/school-site/nav";
+import { websiteMetadata, websiteOnly } from "@/lib/school-site/website";
 
 // Contact (task 0080): the old static page as React and Tailwind. Left out, as they were out or dead on the old page: the commented-out message, tour and departments forms (nothing was ever sent anywhere), and the
 // social links that all pointed at "#". The emergency number dialled +234 801 234 5678 while showing the school's own number; the link now dials the number it shows.
-export const metadata: Metadata = {
+export const metadata: Metadata = websiteMetadata({
   title: { absolute: "Contact Us | Aleeman School" },
   description: "How to reach Aleeman School of Science & Arabic Study in Ibadan: telephone, e-mail, address, office hours and a map.",
-};
+});
 
 const MAP_QUERY = "Green Mosque Opeyemi Street Kamjat Bus Stop Gbagi Market Ibadan Oyo State Nigeria";
 const MAP_EMBED = `${SCHOOL_MAP_ORIGIN}/maps?q=${encodeURIComponent(MAP_QUERY)}&z=17&output=embed`;
@@ -88,6 +89,7 @@ const TOUR: { title: string; text: string }[] = [
 ];
 
 export default function ContactPage() {
+  websiteOnly();
   return (
     <>
       <PageHeader title="Contact Us" text="We're here to answer your questions and help you get started" />

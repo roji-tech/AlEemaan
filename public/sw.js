@@ -1,7 +1,8 @@
 // AlEemaan Progressive Web App Service Worker
-const CACHE_NAME = "aleemaan-pwa-v2";
+const CACHE_NAME = "aleemaan-pwa-v3";
 
-const PRECACHE_RESOURCES = ["/offline", "/brand.css", "/icon", "/apple-icon", "/pwa-icons/icon-192.png"];
+// Every address here must answer 200: the list is kept whole or not at all (tests/api/offline-files.spec.ts asks for each).
+const PRECACHE_RESOURCES = ["/offline", "/icon", "/apple-icon", "/pwa-icons/icon-192.png"];
 
 // Install: Cache offline shell and activate immediately
 self.addEventListener("install", (event) => {

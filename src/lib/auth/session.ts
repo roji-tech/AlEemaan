@@ -3,6 +3,7 @@ import { cookies as nextCookies } from "next/headers";
 import type { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { loginClosedFor, toLoginMembership } from "@/lib/auth/login-switch-rules";
+import { SCHOOL } from "@/schools";
 
 // Hand-rolled database sessions (Auth.js is not used). Synced to Octalve Edu's built-and-
 // verified implementation — domain-implementation-plan.md §0.5.1.6: two-level expiry,
@@ -41,7 +42,7 @@ const MAX_USER_AGENT_LENGTH = 255;
 // "production" mode would otherwise get a 200 from login and no cookie ever
 // set, since browsers silently refuse a Secure cookie over HTTP.
 const isHttps = (process.env.APP_URL ?? "").startsWith("https://");
-export const SESSION_COOKIE_NAME = isHttps ? "__Host-aleemaan.session-token" : "aleemaan.session-token";
+export const SESSION_COOKIE_NAME = isHttps ? `__Host-${SCHOOL.id}.session-token` : `${SCHOOL.id}.session-token`;
 const COOKIE_OPTIONS = {
   httpOnly: true,
   sameSite: "lax" as const,

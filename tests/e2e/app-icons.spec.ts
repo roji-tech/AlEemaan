@@ -69,7 +69,8 @@ test("the old navy of the Apple touch icon is gone", async ({ page }) => {
 });
 
 test("the tab icon (/favicon.ico) is the school's logo, its largest picture 256 px, with no navy", async ({ page }) => {
-  const icon = await look(page, "/favicon.ico");
+  // With a query: Playwright drops a browser's request for exactly "/favicon.ico" while a test intercepts requests, and tests/support/fixtures.ts does.
+  const icon = await look(page, "/favicon.ico?picture");
   expect(icon.width).toBe(256);
   expect(icon.green).toBeGreaterThan(0.03);
   expect(icon.navy).toBe(0);
