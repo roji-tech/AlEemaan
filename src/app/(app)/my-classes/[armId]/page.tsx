@@ -19,7 +19,6 @@ import { CURRENT_PLACE } from "@/lib/students/visibility";
 import { LIVE_STAFF } from "@/lib/drafts/live";
 import { SubjectTeachers } from "@/components/teaching/SubjectTeachers";
 import { PageHeader } from "@/components/shell/PageHeader";
-import { ArabicText } from "@/components/ui/ArabicText";
 import { CollapsibleSection } from "@/components/ui/CollapsibleSection";
 import { Avatar } from "@/components/ui/Avatar";
 import { ArrowLeftIcon } from "@/components/ui/icons";
@@ -29,6 +28,7 @@ import { GuardianSuggestions } from "@/components/guardians/GuardianSuggestions"
 import { OptionalChooserButton } from "@/components/teaching/OptionalChooserButton";
 import { GradingCards } from "@/components/teaching/GradingCards";
 import { MarksBar, marksStages } from "@/components/teaching/TeachingSections";
+import { Lead, Second } from "@/components/names/Names";
 
 export const metadata: Metadata = { title: "My class" };
 export const dynamic = "force-dynamic";
@@ -177,7 +177,7 @@ export default async function MyClassPage({ params }: { params: Promise<{ armId:
           Overview
         </Link>
         <PageHeader
-          title={label}
+          title={<Lead english={label} arabic={arabic} branchId={arm.branchId} />}
           description={
             <>
               {arm.branch.name} ·{" "}
@@ -208,7 +208,7 @@ export default async function MyClassPage({ params }: { params: Promise<{ armId:
         />
         {arabic && (
           <p className="text-lg text-fg">
-            <ArabicText value={arabic} />
+            <Second english={label} arabic={arabic} branchId={arm.branchId} />
           </p>
         )}
         <nav aria-label={`Work for ${label}`} className="flex flex-wrap gap-2">
@@ -269,7 +269,8 @@ export default async function MyClassPage({ params }: { params: Promise<{ armId:
                 <li key={s.id} className="flex flex-col gap-3 py-3 sm:flex-row sm:items-center sm:justify-between">
                   <div className="min-w-0 sm:flex-1">
                     <p className="font-semibold wrap-break-word text-fg">
-                      {s.name} {arabicName && <ArabicText value={arabicName} />}
+                      <Lead english={s.name} arabic={arabicName} branchId={arm.branchId} />{" "}
+                      {arabicName && <Second english={s.name} arabic={arabicName} branchId={arm.branchId} />}
                     </p>
                     {taking !== undefined && (
                       <p className="text-xs font-semibold text-fg-muted">
@@ -381,9 +382,9 @@ export default async function MyClassPage({ params }: { params: Promise<{ armId:
                         prefetch={false}
                         className={`rounded after:absolute after:inset-0 after:content-[''] hover:underline ${FOCUS}`}
                       >
-                        {name}
+                        <Lead english={name} arabic={p.arabicText} branchId={arm.branchId} />
                       </Link>{" "}
-                      {p.arabicText && <ArabicText value={p.arabicText} />}
+                      {p.arabicText && <Second english={name} arabic={p.arabicText} branchId={arm.branchId} />}
                     </p>
                     <p className="text-sm text-fg-muted">
                       {p.admissionNo}

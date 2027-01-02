@@ -36,7 +36,14 @@ export default async function BranchesPage({ searchParams }: { searchParams: Pro
 
   const branches = await prisma.branch.findMany({
     orderBy: { createdAt: "asc" },
-    select: { id: true, name: true, code: true, _count: { select: { memberships: { where: { deactivatedAt: null } } } } },
+    select: {
+      id: true,
+      name: true,
+      code: true,
+      arabicText: true,
+      arabicLeads: true,
+      _count: { select: { memberships: { where: { deactivatedAt: null } } } },
+    },
   });
   // Active administrators per branch (task 0130): the page shows "N admins · M members". Deactivated people are in neither count.
   const adminRows = await prisma.membership.groupBy({
@@ -53,6 +60,8 @@ export default async function BranchesPage({ searchParams }: { searchParams: Pro
         id: b.id,
         name: b.name,
         code: b.code,
+        arabicText: b.arabicText,
+        arabicLeads: b.arabicLeads,
         members: b._count.memberships,
         admins: admins.get(b.id) ?? 0,
       }))}

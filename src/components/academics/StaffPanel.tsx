@@ -3,7 +3,6 @@
 import { useSearchQuery } from "@/components/ui/useSearchQuery";
 import { StaffPermissionsPanel } from "@/components/settings/StaffPermissionsPanel";
 import { CollapsibleSection } from "@/components/ui/CollapsibleSection";
-import { ArabicText } from "@/components/ui/ArabicText";
 import { ArabicTextField } from "@/components/ui/ArabicTextField";
 import { useCallback, useEffect, useState } from "react";
 import { useNotice } from "@/components/ui/Toaster";
@@ -64,6 +63,7 @@ import {
 } from "@/components/academics/StaffAccess";
 import { classLabel } from "@/lib/academics/class-label";
 import { studiedByArm, type SubjectRule } from "@/lib/academics/arm-subjects-rules";
+import { Lead, Second } from "@/components/names/Names";
 
 // The branch's staff and who teaches what (Slice P1d, over the P1c API). A record is how the branch knows a person - including someone who never signs in; a
 // sign-in account is an existing member it can be linked to. Presentation only: the API decides who may read and change what.
@@ -821,7 +821,7 @@ export function StaffPanel({
                     aria-label={`Details of ${who}`}
                     className="rounded text-left hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                   >
-                    {displayName(p)}
+                    <Lead english={displayName(p)} arabic={p.arabicText} branchId={p.branchId} />
                     {p.corpsMember && (
                       <span
                         aria-label="NYSC corps member"
@@ -836,7 +836,7 @@ export function StaffPanel({
                 }
                 subtitle={
                   <>
-                    <ArabicText value={p.arabicText} className="block w-fit" />
+                    <Second english={displayName(p)} arabic={p.arabicText} branchId={p.branchId} className="block w-fit" />
                     <span className="block text-fg-2">{roleLine(p)}</span>
                     {p.isDraft && p.missing.length > 0 && <span className="block">Missing: {p.missing.join(", ")}</span>}
                     {viewAll && <span className="block font-medium">{p.branchName}</span>}

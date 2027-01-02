@@ -34,6 +34,8 @@ Every known or suspected problem, with severity, kind, where it is and how sure 
 | ISS-0027 | P3 | Defect | In the portal, choosing the section that was already open left it on "Loading" for good | Fixed in task 0197 | yes, until released | Reproduced by test | `src/app/portal/PortalClient.tsx` | 2027-01-01 |
 | ISS-0028 | P3 | Defect | An address that does not exist showed the framework's page unstyled: the Content-Security-Policy refuses its inline styles | Fixed in task 0197: the app has its own page | yes, until released | Reproduced by test | `src/app/not-found.tsx` | 2027-01-01 |
 | ISS-0029 | P3 | Defect | On a phone: the portal's results page could be wider than the screen, portal sections and report card columns were off screen with nothing to say so, and marks were entered in a 640 px table | Fixed in task 0197 | yes, until released | Reproduced by test | `src/components/portal/`, `src/components/results/` | 2027-01-01 |
+| ISS-0030 | P3 | Defect | The row menu on Branches showed two icons beside each option: the page put an icon in the label and the menu draws its own | Fixed in task 0201 | yes, until released | Seen by the maintainer | `src/app/(app)/branches/BranchesView.tsx` | 2027-01-02 |
+| ISS-0031 | P3 | Defect | A branch named "Arabiyyah" was offered three terms a year, not two: the app looked for "arabic" in the name | Fixed in task 0201 | yes, until released | Reproduced by test | `src/lib/academics/session-suggest.ts`, `session-schedule.ts` | 2027-01-02 |
 
 ## Priority scale
 | P | Meaning | Examples |

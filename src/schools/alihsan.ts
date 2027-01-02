@@ -55,7 +55,7 @@ export const alihsan: SchoolProfile = {
   publicName: "Ihsan Nursery and Primary School",
   printName: "Al-Ihsan",
   defaultName: "Ihsan Nursery and Primary School",
-  setup: { branches: ["Nursery and Primary"], sentence: "the school's first branch, Nursery and Primary," },
+  setup: { branches: [{ name: "Nursery and Primary" }], sentence: "the school's first branch, Nursery and Primary," },
   logo: null,
   referencePrefix: "ihs",
   programExample: "Evening classes",

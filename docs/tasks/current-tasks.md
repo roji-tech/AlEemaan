@@ -1058,3 +1058,7 @@ Asked: "why can't I see the stamp image default image on prod yet". A branch wit
 ## TASK-0198: Features to add (plan only, requested 2027-01-01)
 
 [Task file](0198-features-to-add-plan.md). The missing features in phases: six quick gains, families paying fees online, reports for the head teacher, results refinements, then larger modules one at a time. Proposed; nothing is built. The maintainer chooses the order and answers its four decisions.
+
+## TASK-0201: Branch codes, Arabic branch names, figures on the branch page (requested 2027-01-02)
+
+[Task file](0201-branch-names-arabic-and-figures.md). Built on `claude/branch-menu-and-arabic`, not yet in a pull request. Numbers 0199 and 0200 are in use on `claude/needs-attention`.

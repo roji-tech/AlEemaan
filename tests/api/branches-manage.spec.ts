@@ -235,3 +235,29 @@ test.describe("DELETE", () => {
     expect((await api(one("nope"), { method: "DELETE", body: { confirmName: "x" }, cookie })).status).toBe(404);
   });
 });
+
+test.describe("the Arabic name", () => {
+  test("is set and cleared with PATCH, left alone when not sent, and recorded", async () => {
+    const branch = await newBranch();
+    const { cookie } = await as({ role: Role.ADMIN });
+    const patch = (body: object) => api(one(branch.id), { method: "PATCH", body: { name: branch.name, ...body }, cookie });
+    const set = await patch({ arabicText: "  المدرسة  ", arabicLeads: true });
+    expect(set.json.data).toMatchObject({ changed: true, branch: { arabicText: "المدرسة", arabicLeads: true } });
+    expect((await patch({})).json.data.changed).toBe(false);
+    expect((await patch({ arabicText: "" })).json.data.branch).toMatchObject({ arabicText: null, arabicLeads: true });
+    expect((await patch({ arabicText: "a\u202eb" })).status).toBe(400);
+    const recorded = await db.auditLog.findMany({ where: { targetId: branch.id }, orderBy: { createdAt: "asc" } });
+    // Null goes back to following the school.
+    expect((await patch({ arabicLeads: null })).json.data.branch.arabicLeads).toBeNull();
+    expect(recorded.map((row) => row.action)).toEqual(["BRANCH_UPDATED", "BRANCH_UPDATED"]);
+    expect(recorded[1].beforeValue).toEqual({ arabicText: "المدرسة" });
+  });
+
+  test("can be given when a branch is created", async () => {
+    const { cookie } = await as({ role: Role.ADMIN });
+    const name = unique("Arabiyyah");
+    const res = await api("/api/v1/branches", { method: "POST", body: { name, arabicText: "العربية", arabicLeads: true }, cookie });
+    expect(res.status).toBe(201);
+    expect(await db.branch.findUniqueOrThrow({ where: { name } })).toMatchObject({ arabicText: "العربية", arabicLeads: true });
+  });
+});

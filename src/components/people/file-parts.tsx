@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { ArabicText } from "@/components/ui/ArabicText";
+import { Lead, Second } from "@/components/names/Names";
 
 // What a person's file page is made of (a pupil's, task 0141; a member of staff's, task 0143), so the two look and behave alike.
 
@@ -23,6 +23,7 @@ export function ProfileHeader({
   name,
   description,
   arabicText,
+  branchId,
   chips,
   actions,
 }: {
@@ -30,6 +31,7 @@ export function ProfileHeader({
   name: string;
   description: ReactNode;
   arabicText?: string | null;
+  branchId?: string | null;
   chips?: ReactNode;
   actions?: ReactNode;
 }) {
@@ -38,11 +40,13 @@ export function ProfileHeader({
       <div className="shrink-0">{photo}</div>
       <div className="w-full min-w-0 space-y-3">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight wrap-break-word text-fg sm:text-3xl">{name}</h1>
+          <h1 className="text-2xl font-bold tracking-tight wrap-break-word text-fg sm:text-3xl">
+            <Lead english={name} arabic={arabicText} branchId={branchId} />
+          </h1>
           <p className="mt-1.5 text-sm leading-relaxed text-fg-muted sm:text-base">{description}</p>
           {arabicText && (
             <p className="mt-1 text-lg text-fg">
-              <ArabicText value={arabicText} />
+              <Second english={name} arabic={arabicText} branchId={branchId} />
             </p>
           )}
         </div>

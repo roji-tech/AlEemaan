@@ -11,6 +11,8 @@ import { readPageSession } from "@/lib/auth/page-session";
 import { ownPhoto } from "@/lib/photos/service";
 import { staffKindsOf } from "@/lib/shell-pages";
 import { SIDEBAR_COOKIE, SIDEBAR_SECTIONS_COOKIE, parseFoldedSections, parseSidebarCollapsed } from "@/lib/shell-prefs";
+import { NameOrderProvider } from "@/components/names/Names";
+import { nameOrder } from "@/lib/names/arabic-first";
 
 /// Every signed-in page lives in this route group and so inside the shell. The layout only DISPLAYS
 /// who is signed in — a layout isn't re-rendered when someone navigates between the pages it wraps,
@@ -26,32 +28,35 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
     (await prisma.user.findUnique({ where: { id: session.userId }, select: { lastBranchId: true } }))?.lastBranchId ?? null;
   const photo = await ownPhoto(session.userId);
   const ending = await termsEndingSoon(session.userId);
+  const names = await nameOrder();
 
   return (
-    <BulkJobsProvider>
-      <BranchMemoryProvider initial={remembered}>
-        <AppShell
-          user={{
-            name: session.user.name,
-            email: session.user.email,
-            photo,
-            roleLabel,
-            isAdmin,
-            isSuperAdmin,
-            isTeacher,
-            isStaff,
-            pages: session.user.pages,
-          }}
-          sidebarCollapsed={parseSidebarCollapsed(jar.get(SIDEBAR_COOKIE)?.value)}
-          foldedSections={parseFoldedSections(
-            jar.get(SIDEBAR_SECTIONS_COOKIE)?.value,
-            SECTIONS.map((section) => section.id),
-          )}
-          banner={ending.terms.length > 0 ? <TermEndingNotice terms={ending.terms} nameBranches={ending.nameBranches} /> : null}
-        >
-          {children}
-        </AppShell>
-      </BranchMemoryProvider>
-    </BulkJobsProvider>
+    <NameOrderProvider order={names}>
+      <BulkJobsProvider>
+        <BranchMemoryProvider initial={remembered}>
+          <AppShell
+            user={{
+              name: session.user.name,
+              email: session.user.email,
+              photo,
+              roleLabel,
+              isAdmin,
+              isSuperAdmin,
+              isTeacher,
+              isStaff,
+              pages: session.user.pages,
+            }}
+            sidebarCollapsed={parseSidebarCollapsed(jar.get(SIDEBAR_COOKIE)?.value)}
+            foldedSections={parseFoldedSections(
+              jar.get(SIDEBAR_SECTIONS_COOKIE)?.value,
+              SECTIONS.map((section) => section.id),
+            )}
+            banner={ending.terms.length > 0 ? <TermEndingNotice terms={ending.terms} nameBranches={ending.nameBranches} /> : null}
+          >
+            {children}
+          </AppShell>
+        </BranchMemoryProvider>
+      </BulkJobsProvider>
+    </NameOrderProvider>
   );
 }

@@ -6,8 +6,9 @@ import { Button } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
 import { TextField } from "@/components/ui/TextField";
 import type { Holding } from "@/lib/branches/holdings";
+import { BranchNameFields } from "./BranchNameFields";
 
-export type BranchRef = { id: string; name: string };
+export type BranchRef = { id: string; name: string; arabicText?: string | null; arabicLeads?: boolean | null };
 const NAME_MAX = 100; // mirrors the API
 
 type Detail = { holdings: Holding[]; onlyBranch: boolean; canDelete: boolean };
@@ -53,6 +54,8 @@ function RenameForm({
   onSaved: (name: string) => void;
 }) {
   const [name, setName] = useState(branch.name);
+  const [arabic, setArabic] = useState(branch.arabicText ?? "");
+  const [arabicLeads, setArabicLeads] = useState(branch.arabicLeads ?? null);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
@@ -61,7 +64,8 @@ function RenameForm({
     if (pending) return;
     const trimmed = name.trim();
     if (!trimmed) return setError("Enter a branch name.");
-    if (trimmed === branch.name) return onClose();
+    if (trimmed === branch.name && arabic.trim() === (branch.arabicText ?? "") && arabicLeads === (branch.arabicLeads ?? null))
+      return onClose();
     setPending(true);
     setError(null);
     try {
@@ -69,7 +73,7 @@ function RenameForm({
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         credentials: "same-origin",
-        body: JSON.stringify({ name: trimmed }),
+        body: JSON.stringify({ name: trimmed, arabicText: arabic.trim(), arabicLeads }),
       });
       if (res.ok) return onSaved(trimmed);
       if (res.status === 409) return setError("A branch with this name already exists.");
@@ -95,6 +99,13 @@ function RenameForm({
         error={error}
         maxLength={NAME_MAX}
         autoComplete="off"
+        disabled={pending}
+      />
+      <BranchNameFields
+        arabicText={arabic}
+        arabicLeads={arabicLeads}
+        onArabicText={setArabic}
+        onArabicLeads={setArabicLeads}
         disabled={pending}
       />
       {code && (

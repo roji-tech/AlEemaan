@@ -6,9 +6,12 @@ import { ok, fail } from "@/lib/api/envelope";
 import { withAuth } from "@/lib/auth/with-auth";
 import { scopeOrForbidden } from "@/lib/members/http";
 import { readJsonBody } from "@/lib/api/validate";
+import { arabicText } from "@/lib/arabic-text";
 
 const createBranchSchema = z.object({
   name: z.string().trim().min(1, "Branch name is required").max(100),
+  arabicText: arabicText.optional(),
+  arabicLeads: z.boolean().nullable().optional(),
 });
 
 /**
@@ -49,7 +52,7 @@ export const POST = withAuth(
 
     try {
       const branch = await prisma.$transaction(async (tx) => {
-        const created = await tx.branch.create({ data: { name: parsed.data.name } });
+        const created = await tx.branch.create({ data: parsed.data });
         // The school's four report-card templates (task 0116), so a new branch has them as the existing ones do.
         await ensureReportTemplates(created.id, tx);
 

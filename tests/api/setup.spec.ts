@@ -1,7 +1,8 @@
 import "../support/env";
 import { test, expect } from "@playwright/test";
-import { BRANCH_NAMES, createUser, db, resetDatabase, seedInstance, uniqueEmail, uniqueIp } from "../support/db";
+import { createUser, db, resetDatabase, seedInstance, uniqueEmail, uniqueIp } from "../support/db";
 import { api, cookieHeader, loginAs } from "../support/http";
+import { SCHOOL } from "../../src/schools";
 
 const SETUP = "/api/v1/setup";
 
@@ -35,7 +36,7 @@ test.describe("POST /api/v1/setup — success and what it creates", () => {
 
     expect(res.status).toBe(201);
     expect(res.json.data.admin).toMatchObject({ name: "Amina Yusuf", email: "amina@aleemaan.test" }); // normalised
-    expect(res.json.data.branches.map((b: { name: string }) => b.name)).toEqual([...BRANCH_NAMES]);
+    expect(res.json.data.branches.map((b: { name: string }) => b.name)).toEqual(SCHOOL.setup.branches.map((b) => b.name));
 
     const user = await db.user.findUniqueOrThrow({ where: { email: "amina@aleemaan.test" } });
     expect(user.passwordHash).toMatch(/^\$2[aby]\$12\$/);
@@ -55,7 +56,14 @@ test.describe("POST /api/v1/setup — success and what it creates", () => {
     const login = await loginAs({ email: "amina@aleemaan.test", password: body.password });
     expect(login.status).toBe(200);
     const me = await api("/api/v1/auth/me", { cookie: cookieHeader(login.token!) });
-    expect(me.json.data.memberships[0]).toMatchObject({ role: "ADMIN", branchName: "Secondary (English)" });
+    expect(me.json.data.memberships[0]).toMatchObject({ role: "ADMIN", branchName: "General Primary" });
+    const made = await db.branch.findMany({ orderBy: { code: "asc" }, select: { name: true, code: true } });
+    expect(made.map((b) => `${b.name} ${b.code}`)).toEqual([
+      "Arabiyyah Primary ARBPRI",
+      "Arabiyyah Secondary ARBSEC",
+      "General Primary GENPRI",
+      "General Secondary GENSEC",
+    ]);
   });
 
   test("a second attempt is refused — the wizard disables itself", async () => {
